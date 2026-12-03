@@ -35,6 +35,21 @@
         /* storage unavailable */
     }
 
+    // View distance: tiles drawn around the camera (the original game draws 25). The client reads the same key at startup.
+    const DISTANCES = [
+        [25, 'View distance: normal'],
+        [35, 'View distance: far'],
+        [45, 'View distance: very far'],
+        [50, 'View distance: max']
+    ];
+    const DKEY = 'singleplayer.viewDistance';
+    let distance = 25;
+    try {
+        distance = Number(localStorage.getItem(DKEY)) || distance;
+    } catch {
+        /* storage unavailable */
+    }
+
     const VIEW = [8, 11, 512, 334]; // where the client draws the 3D world
 
     const VERT = `
@@ -551,5 +566,17 @@ void main() {
             };
             controls.append(' | ', rsel);
         }
+        const dsel = document.createElement('select');
+        for (const [value, label] of DISTANCES) dsel.add(new Option(label, String(value), false, value === distance));
+        dsel.onchange = () => {
+            distance = Number(dsel.value);
+            try {
+                localStorage.setItem(DKEY, String(distance));
+            } catch {
+                /* storage unavailable */
+            }
+            window.setViewDistance?.(distance);
+        };
+        controls.append(' | ', dsel);
     });
 })();
