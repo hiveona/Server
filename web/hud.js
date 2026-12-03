@@ -17,7 +17,7 @@
     const CHAT = { x: 8, y: 352, w: 505, h: 120 };
     const LAYOUT_KEY = 'hud.layout';
     const VIEW_KEY = 'hud.view';
-    const PORTRAIT_FILL = 0.65; // share of a portrait screen the 3D view covers
+    const PORTRAIT_FILL = 1; // share of a portrait screen the 3D view covers (all of it; the HUD floats on top)
 
     // icon paths (24x24, stroked)
     const ICON = {
@@ -696,9 +696,8 @@
             const portrait = H > W;
             // windows like the bank, shops and the character designer need the whole picture
             const fill = viewMode === 'fill' && !windowOpen;
-            // The 3D view is a wide 512x334 picture. Filling a tall portrait screen with it would zoom
-            // in ~8x and crop most of it away, so in portrait it covers the top part of the screen
-            // (PORTRAIT_FILL of the height) and the controls sit in the space below.
+            // The 3D view is a wide 512x334 picture. In portrait it fills the whole screen height
+            // (PORTRAIT_FILL), cropping the sides; pinch to zoom out for a wider look.
             const fillH = portrait ? Math.min(H, Math.max(W * (VIEW.h / VIEW.w), H * PORTRAIT_FILL)) : H;
             const s = fill ? Math.max(W / VIEW.w, fillH / VIEW.h) : Math.min(W / VIEW.w, H / VIEW.h);
             const vw = VIEW.w * s;
