@@ -30,7 +30,7 @@ const argSeed = process.argv.indexOf('--seed');
 const SEED = argSeed > -1 ? Number(process.argv[argSeed + 1]) : Math.floor(Math.random() * 1e9);
 
 // floors (map files store floor id + 1)
-const FLOOR = { water: 6, road: 10, pebbles: 12, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27 };
+const FLOOR = { water: 6, road: 22, pebbles: 12, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27 };
 const UNDER = { grass: 48, muddygrass: 49, vmuddygrass: 50, lightgrass: 51, sandygrass: 52, swamp: 53, swamp2: 54, lightrock: 55, darkrock: 56, sand: 68, mud: 63, mud2: 64, seabed: 65 };
 
 // locs
@@ -1016,6 +1016,47 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
 // ---- country roads (the town's own streets are laid above)
 for (const [x, z] of roadTiles) if (!overlay[x][z]) overlay[x][z] = `o${FLOOR.road}`;
 
+// ---- soft path edges: the staircase edges of roads and lanes become diagonals, like hand-made paths.
+// A path tile that sticks out (path on only two neighbouring sides) keeps the half towards them, and a
+// grass tile in a path's inside corner gets the path's half. Shape 1 is the diagonal half tile; its
+// rotation names the half that keeps the overlay (SW 0, NW 1, NE 2, SE 3).
+const PATHS = new Set([`o${FLOOR.road}`, `o${FLOOR.pebbles}`]);
+const pathEdges: [number, number, string][] = [];
+const solid = (x: number, z: number) => !inBounds(x, z) || isWater(x, z) || isBridge[x][z] || roofed[x][z] || (!!overlay[x][z] && !PATHS.has(overlay[x][z]!));
+for (let x = 1; x < N - 1; x++) {
+    for (let z = 1; z < N - 1; z++) {
+        if (isWater(x, z) || isBridge[x][z] || roofed[x][z]) continue;
+        const here = overlay[x][z];
+        if (here && !PATHS.has(here)) continue;
+        // never touch a tile next to a building, a bridge or the water, so doorways and jetties stay square
+        let nearSolid = false;
+        for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) if (solid(x + ox, z + oz)) nearSolid = true;
+        if (nearSolid) continue;
+        const kind = here ?? [overlay[x][z + 1], overlay[x + 1][z], overlay[x][z - 1], overlay[x - 1][z]].find(o => o && PATHS.has(o));
+        if (!kind) continue;
+        const is = (dx: number, dz: number) => overlay[x + dx][z + dz] === kind;
+        const n = is(0, 1);
+        const e = is(1, 0);
+        const s = is(0, -1);
+        const w = is(-1, 0);
+        if ([n, e, s, w].filter(Boolean).length !== 2) continue;
+        let rot = -1;
+        if (s && w && !n && !e) rot = 0;
+        else if (n && w && !s && !e) rot = 1;
+        else if (n && e && !s && !w) rot = 2;
+        else if (s && e && !n && !w) rot = 3;
+        if (rot < 0) continue;
+        // filling an inside corner needs the diagonal tile between the two sides to be path as well
+        if (!here && !is(rot === 0 || rot === 1 ? -1 : 1, rot === 0 || rot === 3 ? -1 : 1)) continue;
+        if (!here && used[x][z]) continue;
+        pathEdges.push([x, z, rot ? `${kind};1;${rot}` : `${kind};1`]);
+    }
+}
+for (const [x, z, o] of pathEdges) overlay[x][z] = o;
+// worn verges: the grass along a path is trodden muddy, and the client blends that into a soft edge
+const verge: boolean[][] = Array.from({ length: N }, () => new Array(N).fill(false));
+for (let x = 1; x < N - 1; x++) for (let z = 1; z < N - 1; z++) if (overlay[x][z] && PATHS.has(overlay[x][z]!.split(';')[0])) for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) verge[x + ox][z + oz] = true;
+
 // ---- trees: clumped forests of a few species, better trees further out
 const tierTree = (d: number, s: number) => {
     if (d > 0.82) return s > 0.6 ? LOC.magic : LOC.yew;
@@ -1212,10 +1253,12 @@ const under = (x: number, z: number) => {
         case 'mountain':
             return elev[x][z] > 0.75 || p > 0.6 ? UNDER.darkrock : UNDER.lightrock;
         case 'hills':
+            if (verge[x][z]) return UNDER.muddygrass;
             return p > 0.66 ? UNDER.lightrock : m > 0.55 ? UNDER.muddygrass : UNDER.sandygrass;
         case 'forest':
             return p > 0.72 ? UNDER.mud : p < 0.36 ? UNDER.grass : UNDER.vmuddygrass;
         default: // meadows, and the villages, which sit in the meadow rather than on a patch of their own
+            if (verge[x][z]) return p > 0.5 ? UNDER.muddygrass : UNDER.vmuddygrass;
             // meadows: soft patches of different grasses, sandier near the coast
             if (elev[x][z] < 0.07 && !nearWater(x, z, 2, true)) return p > 0.5 ? UNDER.sandygrass : UNDER.lightgrass;
             if (p > 0.66) return UNDER.muddygrass;
