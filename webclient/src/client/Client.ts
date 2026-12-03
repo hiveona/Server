@@ -4876,29 +4876,46 @@ export class Client extends GameShell {
                 }
             }
 
-            if (entity.combatCycle > this.loopCycle + 100) {
+            // custom: the NPC you are fighting or talking to shows its name, level and last known health
+            let isTarget: boolean = false;
+            if (index >= this.playerCount && this.localPlayer && this.localPlayer.targetId !== -1 && this.localPlayer.targetId < 32768) {
+                isTarget = this.npcIds[index - this.playerCount] === this.localPlayer.targetId;
+            }
+
+            const inCombat: boolean = entity.combatCycle > this.loopCycle + 100;
+            if (inCombat || (isTarget && entity.totalHealth > 0)) {
                 this.projectFromEntity(entity, entity.maxY + 15);
 
                 if (this.projectX > -1) {
-                    let w: number = ((entity.health * 30) / entity.totalHealth) | 0;
-                    if (w > 30) {
-                        w = 30;
+                    // custom: a wider bar with an outline, easier to read on a phone
+                    const width: number = 40;
+                    let w: number = entity.totalHealth > 0 ? Math.ceil((entity.health * width) / entity.totalHealth) : width;
+                    if (w > width) {
+                        w = width;
                     }
-                    Pix2D.fillRect2d(this.projectX - 15, this.projectY - 3, w, 5, Colors.GREEN);
-                    Pix2D.fillRect2d(this.projectX - 15 + w, this.projectY - 3, 30 - w, 5, Colors.RED);
+                    const left: number = this.projectX - (width >> 1);
+                    Pix2D.fillRect2d(left - 1, this.projectY - 4, width + 2, 7, Colors.BLACK);
+                    Pix2D.fillRect2d(left, this.projectY - 3, w, 5, 0x30d040);
+                    Pix2D.fillRect2d(left + w, this.projectY - 3, width - w, 5, 0xb02020);
                 }
             }
 
-            if (entity.combatCycle > this.loopCycle + 330) {
-                this.projectFromEntity(entity, (entity.maxY / 2) | 0);
-
-                if (this.projectX > -1) {
-                    this.imageHitmarks[entity.damageType]?.draw(this.projectX - 12, this.projectY - 12);
-                    this.fontPlain11?.drawStringCenter(this.projectX, this.projectY + 4, entity.damage.toString(), Colors.BLACK);
-                    this.fontPlain11?.drawStringCenter(this.projectX - 1, this.projectY + 3, entity.damage.toString(), Colors.WHITE);
+            if (isTarget) {
+                const npc: NpcEntity = entity as NpcEntity;
+                if (npc.npcType && npc.npcType.name) {
+                    this.projectFromEntity(entity, entity.maxY + 15);
+                    if (this.projectX > -1) {
+                        let label: string = npc.npcType.name;
+                        if (npc.npcType.vislevel > 0) {
+                            label += ' (level ' + npc.npcType.vislevel + ')';
+                        }
+                        this.fontPlain11?.drawStringTaggableCenter(this.projectX, this.projectY - 8, label, Colors.YELLOW, true);
+                    }
                 }
             }
         }
+
+        this.drawFloaters();
 
         for (let i: number = 0; i < this.chatCount; i++) {
             const x: number = this.chatX[i];
@@ -5018,6 +5035,72 @@ export class Client extends GameShell {
             await this.updateVarp(varp);
             this.redrawSidebar = true;
             return;
+        }
+    }
+
+    // custom: floating combat numbers and XP drops that rise and fade over an entity
+    private floaters: { entity: PathingEntity; text: string; color: number; start: number; life: number; xp: boolean }[] = [];
+
+    private static readonly SKILL_NAMES: string[] = ['Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', 'Prayer', 'Magic', 'Cooking', 'Woodcutting', 'Fletching', 'Fishing', 'Firemaking', 'Crafting', 'Smithing', 'Mining', 'Herblore', 'Agility', 'Thieving', 'Stat 18', 'Stat 19', 'Runecraft'];
+
+    private addDamageFloater(entity: PathingEntity): void {
+        // damage type 0 = blocked (blue), 1 = hit (red), 2 = poison (green)
+        const colors: number[] = [0x60b0ff, 0xff4040, 0x40e040];
+        this.pushFloater({ entity, text: String(entity.damage), color: colors[entity.damageType] ?? 0xff4040, start: this.loopCycle, life: 60, xp: false });
+    }
+
+    private addXpFloater(stat: number, amount: number): void {
+        if (!this.localPlayer) {
+            return;
+        }
+        const name: string = Client.SKILL_NAMES[stat] ?? 'XP';
+        this.pushFloater({ entity: this.localPlayer, text: '+' + amount + ' ' + name, color: 0xffe070, start: this.loopCycle, life: 90, xp: true });
+    }
+
+    private pushFloater(floater: { entity: PathingEntity; text: string; color: number; start: number; life: number; xp: boolean }): void {
+        this.floaters.push(floater);
+        if (this.floaters.length > 24) {
+            this.floaters.shift();
+        }
+    }
+
+    private drawFloaters(): void {
+        if (this.floaters.length === 0) {
+            return;
+        }
+
+        this.floaters = this.floaters.filter(f => this.loopCycle - f.start < f.life);
+        // floaters on the same entity that started close together are stacked so they don't overlap
+        const stack: Map<PathingEntity, number> = new Map();
+        for (const f of this.floaters) {
+            if (!f.entity.isVisibleNow()) {
+                continue;
+            }
+            const age: number = this.loopCycle - f.start;
+            const t: number = age / f.life;
+            const slot: number = stack.get(f.entity) ?? 0;
+            stack.set(f.entity, slot + 1);
+
+            const base: number = f.xp ? f.entity.maxY + 10 : (f.entity.maxY / 2) | 0;
+            this.projectFromEntity(f.entity, base);
+            if (this.projectX < 0) {
+                continue;
+            }
+            // ease out: fast at first, then slow down
+            const rise: number = (1 - (1 - t) * (1 - t)) * (f.xp ? 24 : 22);
+            const x: number = this.projectX + (f.xp ? 0 : (slot % 2 === 0 ? 1 : -1) * Math.min(slot, 3) * 8);
+            const y: number = (this.projectY - rise - slot * 12) | 0;
+            const font: PixFont | null = f.xp ? this.fontPlain12 : this.fontBold12;
+            if (!font) {
+                continue;
+            }
+            // fade the last third by darkening towards black
+            let color: number = f.color;
+            if (t > 0.66) {
+                const k: number = 1 - (t - 0.66) / 0.34;
+                color = ((((f.color >> 16) & 0xff) * k) << 16) | ((((f.color >> 8) & 0xff) * k) << 8) | ((f.color & 0xff) * k);
+            }
+            font.drawStringTaggableCenter(x, y, f.text, color, true);
         }
     }
 
@@ -7066,6 +7149,10 @@ export class Client extends GameShell {
                 const stat: number = this.in.g1();
                 const xp: number = this.in.g4();
                 const level: number = this.in.g1();
+                const lastXp: number | undefined = this.skillExperience[stat];
+                if (lastXp !== undefined && xp > lastXp && this.localPlayer) {
+                    this.addXpFloater(stat, xp - lastXp);
+                }
                 this.skillExperience[stat] = xp;
                 this.skillLevel[stat] = level;
                 this.skillBaseLevel[stat] = 1;
@@ -7805,6 +7892,7 @@ export class Client extends GameShell {
             player.combatCycle = this.loopCycle + 400;
             player.health = buf.g1();
             player.totalHealth = buf.g1();
+            this.addDamageFloater(player);
         }
         if ((mask & PlayerUpdate.FACE_COORD) !== 0) {
             player.targetTileX = buf.g2();
@@ -8066,6 +8154,7 @@ export class Client extends GameShell {
                 npc.combatCycle = this.loopCycle + 400;
                 npc.health = buf.g1();
                 npc.totalHealth = buf.g1();
+                this.addDamageFloater(npc);
             }
             if ((mask & NpcUpdate.CHANGE_TYPE) !== 0) {
                 npc.npcType = NpcType.get(buf.g2());
