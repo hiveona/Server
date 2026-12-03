@@ -42,27 +42,28 @@ export default abstract class GameShell {
     constructor(resizetoFit: boolean = false) {
         canvas.tabIndex = -1;
         canvas2d.fillStyle = 'black';
-        canvas2d.fillRect(0, 0, canvas.width, canvas.height);
+        canvas2d.fillRect(0, 0, canvas2d.canvas.width, canvas2d.canvas.height);
 
         this.resizeToFit = resizetoFit;
         if (this.resizeToFit) {
             this.resize(window.innerWidth, window.innerHeight);
         } else {
-            this.resize(canvas.width, canvas.height);
+            this.resize(canvas2d.canvas.width, canvas2d.canvas.height);
         }
     }
 
+    // [hd] logical size comes from the 2D drawing surface; the visible canvas may be larger (HD output)
     protected get sWid(): number {
-        return canvas.width;
+        return canvas2d.canvas.width;
     }
 
     protected get sHei(): number {
-        return canvas.height;
+        return canvas2d.canvas.height;
     }
 
     protected resize(width: number, height: number) {
-        canvas.width = width;
-        canvas.height = height;
+        canvas2d.canvas.width = width;
+        canvas2d.canvas.height = height;
         this.drawArea = new PixMap(width, height);
         Pix3D.setRenderClipping();
     }
@@ -588,8 +589,8 @@ export default abstract class GameShell {
             x = ((clickLocWithinCanvas.x - offsetX) * scaleX) | 0;
             y = ((clickLocWithinCanvas.y - offsetY) * scaleY) | 0;
         } else {
-            const scaleX: number = canvas.width / canvasBounds.width;
-            const scaleY: number = canvas.height / canvasBounds.height;
+            const scaleX: number = canvas2d.canvas.width / canvasBounds.width;
+            const scaleY: number = canvas2d.canvas.height / canvasBounds.height;
             x = (clickLocWithinCanvas.x * scaleX) | 0;
             y = (clickLocWithinCanvas.y * scaleY) | 0;
         }

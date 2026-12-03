@@ -194,11 +194,45 @@ fs.copyFileSync('web/client/src/3rdparty/tinymidipcm/tinymidipcm.wasm', path.joi
 fs.copyFileSync('public/client/SCC1_Florestan.sf2', path.join(CLIENT, 'SCC1_Florestan.sf2'));
 console.log('bundled client.js');
 
-// ---- 4. the page ----
+// ---- 4. light sources: which objects glow (fires big, torches/candles small) ----
+
+const locIds = new Map<string, number>();
+for (const line of fs.readFileSync('data/src/pack/loc.pack', 'utf8').split('\n')) {
+    const eq = line.indexOf('=');
+    if (eq > 0) locIds.set(line.slice(eq + 1).trim(), Number(line.slice(0, eq)));
+}
+const BIG_NAMES = new Set(['Fire', 'Fireplace', 'Range', 'Cooking range', 'Furnace']);
+const SMALL_NAMES = new Set(['Candles', 'Lamp', 'Standing torch', 'Torch', 'Candlestick holder', 'Lantern']);
+const NOT_LIGHT = /orange|icon|chest|remains|temple|altar|portal|door|firewall|graphic|blockrange|warrior|obelisk|unlit/;
+const lights: Record<number, number> = {};
+for (const file of walk('data/src/scripts').filter(f => f.endsWith('.loc'))) {
+    let debug = '';
+    for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+        const head = /^\[(\w+)\]/.exec(line);
+        if (head) {
+            debug = head[1];
+            const id = locIds.get(debug);
+            if (id !== undefined && !NOT_LIGHT.test(debug)) {
+                if (/torch|candle|lamp|lantern/.test(debug)) lights[id] = 2;
+                else if (/furnace|lavafire|newbiefire|range$|brazier/.test(debug)) lights[id] = 1;
+            }
+            continue;
+        }
+        const name = /^name=(.*)$/.exec(line.trim());
+        const id = locIds.get(debug);
+        if (name && id !== undefined && !NOT_LIGHT.test(debug)) {
+            if (BIG_NAMES.has(name[1])) lights[id] = 1;
+            else if (SMALL_NAMES.has(name[1])) lights[id] = 2;
+        }
+    }
+}
+console.log(`found ${Object.keys(lights).length} light sources`);
+
+// ---- 5. the page ----
 
 const page = await ejs.renderFile('view/client.ejs', { nodeid: 10, lowmem: 0, members: true, per_deployment_token: '' });
 const bootstrap = `const BUILD = ${JSON.stringify(BUILD)}, BUILD_LABEL = ${JSON.stringify(BUILD_LABEL)};\n` + fs.readFileSync('web/bootstrap.js', 'utf8');
-const html = page.replace("from './client/client.js'", `from './client/client.js?v=${BUILD}'`).replace('new Client(', 'window.gameClient = new Client(').replace('</head>', '    <link rel="manifest" href="manifest.webmanifest">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <script>\n' + fs.readFileSync('web/fx.js', 'utf8') + '\n    </script>\n</head>').replace(/<script type="module">/, `<script>\n${bootstrap}\n</script>\n    <script type="module">`);
+const html = page.replace("from './client/client.js'", `from './client/client.js?v=${BUILD}'`).replace('new Client(', 'window.gameClient = new Client(').replace('</head>', '    <link rel="manifest" href="manifest.webmanifest">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <script>\nwindow.__hd = { lights: ' + JSON.stringify(lights) + ' };\n' + fs.readFileSync('web/fx.js', 'utf8') + '\n    </script>\n</head>').replace(/<script type="module">/, `<script>\n${bootstrap}\n</script>\n    <script type="module">`);
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync('web/manifest.webmanifest', path.join(OUT, 'manifest.webmanifest'));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');

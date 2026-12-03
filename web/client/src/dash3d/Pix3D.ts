@@ -21,11 +21,29 @@ export default class Pix3D extends Pix2D {
     static texCycle: Int32Array = new Int32Array(50);
     static texPal: (Int32Array | null)[] = new TypedArray1d(50, null);
     static numTextures: number = 0;
+    static zoom: number = 9; // [hd] projection shift: 9 = 512 focal length, 10 when the 3D view is drawn at 2x
     static originX: number = 0;
     static originY: number = 0;
     static texelPool: (Int32Array | null)[] | null = null;
     static poolSize: number = 0;
     private static opaque: boolean = false;
+
+    // [hd] per-pixel depth of the 3D view (view-space z of the triangle that drew it), for fog and lights
+    static depthBuf: Int32Array | null = null;
+    static triDepth: number = 0;
+
+    // [hd] write the current triangle's depth for one clipped scanline span
+    static writeDepth(xA: number, xB: number, off: number): void {
+        if (xA < 0) {
+            xA = 0;
+        }
+        if (xB > Pix2D.sizeX) {
+            xB = Pix2D.sizeX;
+        }
+        if (xA < xB) {
+            this.depthBuf!.fill(this.triDepth, off + xA, off + xB);
+        }
+    }
 
     static cycle: number = 0;
     static scanline: Int32Array = new Int32Array();
@@ -905,6 +923,10 @@ export default class Pix3D extends Pix2D {
         colourA: number, colourB: number,
         dst: Int32Array, off: number, len: number
     ): void {
+        if (this.depthBuf !== null && this.trans === 0) {
+            this.writeDepth(xA, xB, off); // [hd]
+        }
+
         let rgb: number;
 
         if (this.lowDetail) {
@@ -1546,6 +1568,10 @@ export default class Pix3D extends Pix2D {
         dst: Int32Array, off: number,
         colour: number
     ): void {
+        if (this.depthBuf !== null && this.trans === 0) {
+            this.writeDepth(xA, xB, off); // [hd]
+        }
+
         if (this.hclip) {
             if (xB > Pix2D.sizeX) {
                 xB = Pix2D.sizeX;
@@ -1637,17 +1663,19 @@ export default class Pix3D extends Pix2D {
         const horizontalY: number = tyC - originY;
         const horizontalZ: number = tzC - originZ;
 
+        // [hd] at 2x the focal length doubles, so per-pixel texture steps halve
+        const zs: number = this.zoom - 9;
         let u: number = (horizontalX * originY - horizontalY * originX) << 14;
-        const uStride: number = (horizontalY * originZ - horizontalZ * originY) << 8;
-        const uStepVertical: number = (horizontalZ * originX - horizontalX * originZ) << 5;
+        const uStride: number = (horizontalY * originZ - horizontalZ * originY) << (8 - zs);
+        const uStepVertical: number = (horizontalZ * originX - horizontalX * originZ) << (5 - zs);
 
         let v: number = (verticalX * originY - verticalY * originX) << 14;
-        const vStride: number = (verticalY * originZ - verticalZ * originY) << 8;
-        const vStepVertical: number = (verticalZ * originX - verticalX * originZ) << 5;
+        const vStride: number = (verticalY * originZ - verticalZ * originY) << (8 - zs);
+        const vStepVertical: number = (verticalZ * originX - verticalX * originZ) << (5 - zs);
 
         let w: number = (verticalY * horizontalX - verticalX * horizontalY) << 14;
-        const wStride: number = (verticalZ * horizontalY - verticalY * horizontalZ) << 8;
-        const wStepVertical: number = (verticalX * horizontalZ - verticalZ * horizontalX) << 5;
+        const wStride: number = (verticalZ * horizontalY - verticalY * horizontalZ) << (8 - zs);
+        const wStepVertical: number = (verticalX * horizontalZ - verticalZ * horizontalX) << (5 - zs);
 
         let xStepAB: number = 0;
         let shadeStepAB: number = 0;
@@ -2420,6 +2448,10 @@ export default class Pix3D extends Pix2D {
         uStride: number, vStride: number, wStride: number,
         shadeA: number, shadeB: number
     ): void {
+        if (this.depthBuf !== null && this.trans === 0) {
+            this.writeDepth(xA, xB, off); // [hd]
+        }
+
         if (!texels) {
             return;
         }

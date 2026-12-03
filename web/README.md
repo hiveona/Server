@@ -22,6 +22,9 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
 - `bootstrap.js` starts the worker, swaps `window.WebSocket` for a local one and maps
   the client's cache URLs to static files
 - `fx.js` draws the game through a WebGL shader: color grading, bloom, vignette, day/night
+- `client/` is the game client (LostCityRS/Client-TS), with HD changes marked `// [hd]`:
+  the 3D view can render at 2x into `HdView`, with a depth buffer (fog, sky) and a list of
+  fire/torch positions (firelight). View distance is configurable. Quality is picked under the game.
 - Saves happen on logout, every 30 seconds, and when the tab is hidden
 
 ## Modding

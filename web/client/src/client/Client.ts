@@ -49,6 +49,8 @@ import { canvas2d } from '#/graphics/Canvas.js';
 import { Colour } from '#/graphics/Colour.js';
 import Pix2D from '#/graphics/Pix2D.js';
 import Pix3D from '#/dash3d/Pix3D.js';
+import { Hd, HD_FAR } from '#/client/Hd.js';
+import HdView from '#/client/HdView.js';
 import Model from '#/dash3d/Model.js';
 import Pix8 from '#/graphics/Pix8.js';
 import Pix32 from '#/graphics/Pix32.js';
@@ -274,6 +276,7 @@ export class Client extends GameShell {
     private areaSidebar: PixMap | null = null;
     private areaMapback: PixMap | null = null;
     private areaViewport: PixMap | null = null;
+    private hdView: HdView | null = null; // [hd]
     private areaChatback: PixMap | null = null;
     private areaBackbase1: PixMap | null = null;
     private areaBackbase2: PixMap | null = null;
@@ -1977,6 +1980,9 @@ export class Client extends GameShell {
         this.areaSidebar = new PixMap(190, 261);
  
         this.areaViewport = new PixMap(512, 334);
+        if (Hd.scale > 1 || Hd.depth) {
+            this.hdView = new HdView(); // [hd]
+        }
         Pix2D.cls();
  
         this.areaBackbase1 = new PixMap(501, 61);
@@ -4027,11 +4033,29 @@ export class Client extends GameShell {
         const cycle = Pix3D.cycle;
         Model.mouseCheck = true;
         Model.pickedCount = 0;
-        Model.mouseX = this.mouseX - 8;
-        Model.mouseY = this.mouseY - 11;
+
+        // [hd] draw the world into the HD target (2x and/or with depth), then copy it back at 1x
+        const hdView = this.hdView;
+        if (hdView) {
+            hdView.begin();
+            // underground areas (dungeons) sit 6400 tiles north; no sky there
+            hdView.underground = this.localPlayer !== null && this.mapBuildBaseZ + (this.localPlayer.z >> 7) >= 6400;
+            hdView.far = HD_FAR;
+            Model.mouseX = (this.mouseX - 8) * hdView.scale;
+            Model.mouseY = (this.mouseY - 11) * hdView.scale;
+        } else {
+            Model.mouseX = this.mouseX - 8;
+            Model.mouseY = this.mouseY - 11;
+        }
 
         Pix2D.cls();
         this.world?.renderAll(this.camX, this.camY, this.camZ, level, this.camYaw, this.camPitch, this.loopCycle);
+
+        if (hdView && this.areaViewport) {
+            hdView.end(this.areaViewport.data);
+            this.areaViewport.setPixels();
+            Pix3D.setRenderClipping();
+        }
         this.world?.removeSprites();
         this.entityOverlays();
         this.coordArrow();
@@ -8961,9 +8985,9 @@ export class Client extends GameShell {
 
         if (action === 660) {
             if (this.isMenuOpen) {
-                this.world?.updateMousePicking(b - 8, c - 11);
+                this.world?.updateMousePicking((b - 8) * Hd.scale, (c - 11) * Hd.scale); // [hd]
             } else {
-                this.world?.updateMousePicking(this.mouseClickX - 8, this.mouseClickY - 11);
+                this.world?.updateMousePicking((this.mouseClickX - 8) * Hd.scale, (this.mouseClickY - 11) * Hd.scale); // [hd]
             }
         }
 

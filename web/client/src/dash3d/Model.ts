@@ -1,6 +1,7 @@
 import AnimBase, { AnimTransform } from '#/dash3d/AnimBase.js';
 import AnimFrame from '#/dash3d/AnimFrame.js';
 import Pix2D from '#/graphics/Pix2D.js';
+import { HD_FAR } from '#/client/Hd.js';
 import Pix3D from '#/dash3d/Pix3D.js';
 
 import JagFile from '#/io/JagFile.js';
@@ -109,6 +110,9 @@ export default class Model extends Linkable2 {
     static vertexScreenX: Int32Array = new Int32Array(4096);
     static vertexScreenY: Int32Array = new Int32Array(4096);
     static vertexScreenZ: Int32Array = new Int32Array(4096);
+    static depthBase: number = 0; // [hd] view-space depth of the model being drawn
+    static hdLightKinds: Uint8Array | null = null; // [hd] loc id -> 0 none, 1 fire, 2 small flame
+    static hdLightSink: ((x: number, y: number, z: number, kind: number) => void) | null = null;
 
     static vertexViewSpaceX: Int32Array = new Int32Array(4096);
     static vertexViewSpaceY: Int32Array = new Int32Array(4096);
@@ -1691,8 +1695,9 @@ export default class Model extends Linkable2 {
             y = tmp;
 
             Model.vertexScreenZ[v] = z - midZ;
-            Model.vertexScreenX[v] = Pix3D.originX + (((x << 9) / z) | 0);
-            Model.vertexScreenY[v] = Pix3D.originY + (((y << 9) / z) | 0);
+            Model.depthBase = midZ; // [hd]
+            Model.vertexScreenX[v] = Pix3D.originX + (((x << Pix3D.zoom) / z) | 0);
+            Model.vertexScreenY[v] = Pix3D.originY + (((y << Pix3D.zoom) / z) | 0);
 
             if (this.numT > 0) {
                 Model.vertexViewSpaceX[v] = x;
@@ -1709,23 +1714,63 @@ export default class Model extends Linkable2 {
         }
     }
 
+    // [hd] where the flame is in model space: centre of the geometry, near the top
+    private hdCentre: Int32Array | null = null;
+
+    private hdEmitLight(kind: number, yaw: number, sinEyePitch: number, cosEyePitch: number, sinEyeYaw: number, cosEyeYaw: number, relativeX: number, relativeY: number, relativeZ: number): void {
+        if (this.hdCentre === null) {
+            let sx = 0, sz = 0, top = 0;
+            for (let i = 0; i < this.numPoints; i++) {
+                sx += this.pointX[i];
+                sz += this.pointZ[i];
+                if (this.pointY[i] < top) {
+                    top = this.pointY[i];
+                }
+            }
+            const n = Math.max(1, this.numPoints);
+            this.hdCentre = Int32Array.of((sx / n) | 0, (top * (kind === 1 ? 0.45 : 0.85)) | 0, (sz / n) | 0);
+        }
+
+        let x: number = this.hdCentre[0];
+        let y: number = this.hdCentre[1];
+        let z: number = this.hdCentre[2];
+        let tmp: number;
+        if (yaw !== 0) {
+            const sinYaw: number = Pix3D.sinTable[yaw];
+            const cosYaw: number = Pix3D.cosTable[yaw];
+            tmp = (z * sinYaw + x * cosYaw) >> 16;
+            z = (z * cosYaw - x * sinYaw) >> 16;
+            x = tmp;
+        }
+        x += relativeX;
+        y += relativeY;
+        z += relativeZ;
+        tmp = (z * sinEyeYaw + x * cosEyeYaw) >> 16;
+        z = (z * cosEyeYaw - x * sinEyeYaw) >> 16;
+        x = tmp;
+        tmp = (y * cosEyePitch - z * sinEyePitch) >> 16;
+        z = (y * sinEyePitch + z * cosEyePitch) >> 16;
+        y = tmp;
+        Model.hdLightSink!(x, y, z, kind);
+    }
+
     worldRender(yaw: number, sinEyePitch: number, cosEyePitch: number, sinEyeYaw: number, cosEyeYaw: number, relativeX: number, relativeY: number, relativeZ: number, typecode: number): void {
         const zPrime: number = (relativeZ * cosEyeYaw - relativeX * sinEyeYaw) >> 16;
         const midZ: number = (relativeY * sinEyePitch + zPrime * cosEyePitch) >> 16;
         const radiusCosEyePitch: number = (this.radius * cosEyePitch) >> 16;
 
         const maxZ: number = midZ + radiusCosEyePitch;
-        if (maxZ <= 50 || midZ >= 3500) {
+        if (maxZ <= 50 || midZ >= HD_FAR) { // [hd] view distance
             return;
         }
 
         const midX: number = (relativeZ * sinEyeYaw + relativeX * cosEyeYaw) >> 16;
-        let leftX: number = (midX - this.radius) << 9;
+        let leftX: number = (midX - this.radius) << Pix3D.zoom;
         if (((leftX / maxZ) | 0) >= Pix2D.maxX) {
             return;
         }
 
-        let rightX: number = (midX + this.radius) << 9;
+        let rightX: number = (midX + this.radius) << Pix3D.zoom;
         if (((rightX / maxZ) | 0) <= -Pix2D.maxX) {
             return;
         }
@@ -1733,18 +1778,26 @@ export default class Model extends Linkable2 {
         const midY: number = (relativeY * cosEyePitch - zPrime * sinEyePitch) >> 16;
         const radiusSinEyePitch: number = (this.radius * sinEyePitch) >> 16;
 
-        let bottomY: number = (midY + radiusSinEyePitch) << 9;
+        let bottomY: number = (midY + radiusSinEyePitch) << Pix3D.zoom;
         if (((bottomY / maxZ) | 0) <= -Pix2D.maxY) {
             return;
         }
 
         const yPrime: number = radiusSinEyePitch + ((this.minY * cosEyePitch) >> 16);
-        let topY: number = (midY - yPrime) << 9;
+        let topY: number = (midY - yPrime) << Pix3D.zoom;
         if (((topY / maxZ) | 0) >= Pix2D.maxY) {
             return;
         }
 
         const radiusZ: number = radiusCosEyePitch + ((this.minY * sinEyePitch) >> 16);
+
+        // [hd] fires, torches and candles become screen-space lights
+        if (Model.hdLightKinds !== null && typecode !== 0 && ((typecode >> 29) & 0x3) === 2) {
+            const kind: number = Model.hdLightKinds[(typecode >> 14) & 0x7fff];
+            if (kind !== 0) {
+                this.hdEmitLight(kind, yaw, sinEyePitch, cosEyePitch, sinEyeYaw, cosEyeYaw, relativeX, relativeY, relativeZ);
+            }
+        }
 
         let clipped: boolean = midZ - radiusZ <= 50;
         let picking: boolean = false;
@@ -1817,10 +1870,11 @@ export default class Model extends Linkable2 {
             y = temp;
 
             Model.vertexScreenZ[v] = z - midZ;
+            Model.depthBase = midZ; // [hd]
 
             if (z >= 50) {
-                Model.vertexScreenX[v] = centerX + (((x << 9) / z) | 0);
-                Model.vertexScreenY[v] = centerY + (((y << 9) / z) | 0);
+                Model.vertexScreenX[v] = centerX + (((x << Pix3D.zoom) / z) | 0);
+                Model.vertexScreenY[v] = centerY + (((y << Pix3D.zoom) / z) | 0);
             } else {
                 Model.vertexScreenX[v] = -5000;
                 clipped = true;
@@ -2077,6 +2131,7 @@ export default class Model extends Linkable2 {
     }
 
     private render3(face: number): void {
+        Pix3D.triDepth = Model.depthBase + (((Model.vertexScreenZ[this.faceVertexA[face]] + Model.vertexScreenZ[this.faceVertexB[face]] + Model.vertexScreenZ[this.faceVertexC[face]]) / 3) | 0); // [hd]
         if (Model.faceNearClipped[face]) {
             this.render3ZClip(face);
             return;
@@ -2151,6 +2206,7 @@ export default class Model extends Linkable2 {
     }
 
     private render3ZClip(face: number): void {
+        Pix3D.triDepth = Model.depthBase + (((Model.vertexScreenZ[this.faceVertexA[face]] + Model.vertexScreenZ[this.faceVertexB[face]] + Model.vertexScreenZ[this.faceVertexC[face]]) / 3) | 0); // [hd]
         let elements: number = 0;
 
         const centerX: number = Pix3D.originX;
@@ -2175,15 +2231,15 @@ export default class Model extends Linkable2 {
 
             if (zC >= 50) {
                 const scalar: number = (50 - zA) * Pix3D.divTable2[zC - zA];
-                Model.clippedX[elements] = centerX + ((((xA + (((Model.vertexViewSpaceX[c] - xA) * scalar) >> 16)) << 9) / 50) | 0);
-                Model.clippedY[elements] = centerY + ((((yA + (((Model.vertexViewSpaceY[c] - yA) * scalar) >> 16)) << 9) / 50) | 0);
+                Model.clippedX[elements] = centerX + ((((xA + (((Model.vertexViewSpaceX[c] - xA) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
+                Model.clippedY[elements] = centerY + ((((yA + (((Model.vertexViewSpaceY[c] - yA) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
                 Model.clippedColour[elements++] = colourA + (((this.faceColourC![face] - colourA) * scalar) >> 16);
             }
 
             if (zB >= 50) {
                 const scalar: number = (50 - zA) * Pix3D.divTable2[zB - zA];
-                Model.clippedX[elements] = centerX + ((((xA + (((Model.vertexViewSpaceX[b] - xA) * scalar) >> 16)) << 9) / 50) | 0);
-                Model.clippedY[elements] = centerY + ((((yA + (((Model.vertexViewSpaceY[b] - yA) * scalar) >> 16)) << 9) / 50) | 0);
+                Model.clippedX[elements] = centerX + ((((xA + (((Model.vertexViewSpaceX[b] - xA) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
+                Model.clippedY[elements] = centerY + ((((yA + (((Model.vertexViewSpaceY[b] - yA) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
                 Model.clippedColour[elements++] = colourA + (((this.faceColourB![face] - colourA) * scalar) >> 16);
             }
         }
@@ -2199,15 +2255,15 @@ export default class Model extends Linkable2 {
 
             if (zA >= 50) {
                 const scalar: number = (50 - zB) * Pix3D.divTable2[zA - zB];
-                Model.clippedX[elements] = centerX + ((((xB + (((Model.vertexViewSpaceX[a] - xB) * scalar) >> 16)) << 9) / 50) | 0);
-                Model.clippedY[elements] = centerY + ((((yB + (((Model.vertexViewSpaceY[a] - yB) * scalar) >> 16)) << 9) / 50) | 0);
+                Model.clippedX[elements] = centerX + ((((xB + (((Model.vertexViewSpaceX[a] - xB) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
+                Model.clippedY[elements] = centerY + ((((yB + (((Model.vertexViewSpaceY[a] - yB) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
                 Model.clippedColour[elements++] = colourB + (((this.faceColourA![face] - colourB) * scalar) >> 16);
             }
 
             if (zC >= 50) {
                 const scalar: number = (50 - zB) * Pix3D.divTable2[zC - zB];
-                Model.clippedX[elements] = centerX + ((((xB + (((Model.vertexViewSpaceX[c] - xB) * scalar) >> 16)) << 9) / 50) | 0);
-                Model.clippedY[elements] = centerY + ((((yB + (((Model.vertexViewSpaceY[c] - yB) * scalar) >> 16)) << 9) / 50) | 0);
+                Model.clippedX[elements] = centerX + ((((xB + (((Model.vertexViewSpaceX[c] - xB) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
+                Model.clippedY[elements] = centerY + ((((yB + (((Model.vertexViewSpaceY[c] - yB) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
                 Model.clippedColour[elements++] = colourB + (((this.faceColourC![face] - colourB) * scalar) >> 16);
             }
         }
@@ -2223,15 +2279,15 @@ export default class Model extends Linkable2 {
 
             if (zB >= 50) {
                 const scalar: number = (50 - zC) * Pix3D.divTable2[zB - zC];
-                Model.clippedX[elements] = centerX + ((((xC + (((Model.vertexViewSpaceX[b] - xC) * scalar) >> 16)) << 9) / 50) | 0);
-                Model.clippedY[elements] = centerY + ((((yC + (((Model.vertexViewSpaceY[b] - yC) * scalar) >> 16)) << 9) / 50) | 0);
+                Model.clippedX[elements] = centerX + ((((xC + (((Model.vertexViewSpaceX[b] - xC) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
+                Model.clippedY[elements] = centerY + ((((yC + (((Model.vertexViewSpaceY[b] - yC) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
                 Model.clippedColour[elements++] = colourC + (((this.faceColourB![face] - colourC) * scalar) >> 16);
             }
 
             if (zA >= 50) {
                 const scalar: number = (50 - zC) * Pix3D.divTable2[zA - zC];
-                Model.clippedX[elements] = centerX + ((((xC + (((Model.vertexViewSpaceX[a] - xC) * scalar) >> 16)) << 9) / 50) | 0);
-                Model.clippedY[elements] = centerY + ((((yC + (((Model.vertexViewSpaceY[a] - yC) * scalar) >> 16)) << 9) / 50) | 0);
+                Model.clippedX[elements] = centerX + ((((xC + (((Model.vertexViewSpaceX[a] - xC) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
+                Model.clippedY[elements] = centerY + ((((yC + (((Model.vertexViewSpaceY[a] - yC) * scalar) >> 16)) << Pix3D.zoom) / 50) | 0);
                 Model.clippedColour[elements++] = colourC + (((this.faceColourA![face] - colourC) * scalar) >> 16);
             }
         }
