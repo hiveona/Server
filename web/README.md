@@ -23,9 +23,15 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   the client's cache URLs to static files
 - `fx.js` draws the game through a cheap WebGL shader (one texture read per pixel): color grading, vignette,
   day/night. It only redraws when the game has drawn a new frame
+- Renderer: GPU (beta), in More (phones) or the controls row (desktop). The 3D world is then drawn by WebGL2 at the
+  screen's real resolution (`webclient/src/graphics/GpuWorld.ts`). The client still walks the scene each frame to decide
+  what's visible and what's under your finger, but stops painting pixels; it records each tile and model instead,
+  and fills its 3D view with magenta. `fx.js` draws the recorded world with a depth buffer, textures and distance fog,
+  then lays the client's picture over it with the magenta cut out (names, hitsplats, the interface).
+  'Renderer: classic' is the default and keeps the 2004 software picture
 - `hud.js` / `hud.css` are the mobile HUD, styled as pixel-art stonework (carved-stone panels, gold Pixelify Sans lettering
   from `fonts/`, 12x12 pixel icons, no blur): the 3D view fills the screen (or fits it, from More) with a
-  modern glass HUD on top: one status box (hitpoints, prayer, run), a round minimap with a compass arrow, a labelled
+  HUD on top: one status box (hitpoints, prayer, run), a round minimap with a compass arrow, a labelled
   tab bar (Bag, Gear, Skills, Menu; a switch on top of the panel picks Equipment/Combat or Stats/Prayer/Magic), a 7x4
   tile inventory (item pictures lifted off the classic panel) and a chat list. The tab bar runs along the bottom in
   portrait and down the right edge in landscape. Other panels and dialogues are live

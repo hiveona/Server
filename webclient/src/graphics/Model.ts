@@ -2,6 +2,7 @@ import AnimBase from '#/graphics/AnimBase.js';
 import AnimFrame from '#/graphics/AnimFrame.js';
 import Pix2D from '#/graphics/Pix2D.js';
 import Pix3D from '#/graphics/Pix3D.js';
+import GpuWorld from '#/graphics/GpuWorld.js';
 
 import Jagfile from '#/io/Jagfile.js';
 import Packet from '#/io/Packet.js';
@@ -1679,13 +1680,16 @@ export default class Model extends DoublyLinkable {
         try {
             // try catch for example a model being drawn from 3d can crash like at baxtorian falls
             this.draw2(false, false, 0);
-        } catch (err) {
+        } catch {
             /* empty */
         }
     }
 
     // todo: better name, Java relies on overloads
     draw(yaw: number, sinEyePitch: number, cosEyePitch: number, sinEyeYaw: number, cosEyeYaw: number, relativeX: number, relativeY: number, relativeZ: number, typecode: number): void {
+        if (GpuWorld.recording) {
+            GpuWorld.addModel(this, yaw, relativeX, relativeY, relativeZ); // custom: GPU renderer
+        }
         const zPrime: number = (relativeZ * cosEyeYaw - relativeX * sinEyeYaw) >> 16;
         const midZ: number = (relativeY * sinEyePitch + zPrime * cosEyePitch) >> 16;
         const radiusCosEyePitch: number = (this.radius * cosEyePitch) >> 16;
@@ -1814,7 +1818,7 @@ export default class Model extends DoublyLinkable {
         try {
             // try catch for example a model being drawn from 3d can crash like at baxtorian falls
             this.draw2(clipped, picking, typecode);
-        } catch (err) {
+        } catch {
             /* empty */
         }
     }
@@ -1911,7 +1915,7 @@ export default class Model extends DoublyLinkable {
                     for (let f: number = 0; f < count; f++) {
                         try {
                             this.drawFace(faces[f], wireframe);
-                        } catch (e) {
+                        } catch {
                             // chrome's V8 optimizer hates us
                         }
                     }
@@ -2008,7 +2012,7 @@ export default class Model extends DoublyLinkable {
                         } else {
                             priorityDepth = -1000;
                         }
-                    } catch (e) {
+                    } catch {
                         // chrome's V8 optimizer hates us
                     }
                 }
@@ -2029,7 +2033,7 @@ export default class Model extends DoublyLinkable {
                         } else {
                             priorityDepth = -1000;
                         }
-                    } catch (e) {
+                    } catch {
                         // chrome's V8 optimizer hates us
                     }
                 }
@@ -2050,7 +2054,7 @@ export default class Model extends DoublyLinkable {
                         } else {
                             priorityDepth = -1000;
                         }
-                    } catch (e) {
+                    } catch {
                         // chrome's V8 optimizer hates us
                     }
                 }
@@ -2061,7 +2065,7 @@ export default class Model extends DoublyLinkable {
                 for (let i: number = 0; i < count; i++) {
                     try {
                         this.drawFace(faces[i], wireframe);
-                    } catch (e) {
+                    } catch {
                         // chrome's V8 optimizer hates us
                     }
                 }
@@ -2083,7 +2087,7 @@ export default class Model extends DoublyLinkable {
                     } else {
                         priorityDepth = -1000;
                     }
-                } catch (e) {
+                } catch {
                     // chrome's V8 optimizer hates us
                 }
             }
