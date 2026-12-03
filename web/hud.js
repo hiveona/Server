@@ -907,8 +907,9 @@
 
         const dockButtons = {};
         const groupButton = g => (dockButtons[g.key] = el('button', { class: 'hud-tab', 'aria-label': g.name, 'data-group': g.key, onclick: () => openGroup(g.key) }, icon(g.icon), el('span', {}, g.name)));
-        const moreButton = el('button', { class: 'hud-tab hud-more-btn', 'aria-label': 'Menu', onclick: () => toggleMore() }, icon('menu'), el('span', {}, 'Menu'));
-        hud.append(el('nav', { class: 'hud-dock hud-glass', 'aria-label': 'Tabs' }, ...GROUPS.map(groupButton), moreButton));
+        // Corner layout: no tab bar, just two thumb buttons. Bag opens the bag; Menu fans out everything else.
+        const moreButton = el('button', { class: 'hud-tab hud-more-btn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => toggleMore() }, icon('menu'), el('span', {}, 'Menu'));
+        hud.append(el('nav', { class: 'hud-dock', 'aria-label': 'Bag and menu' }, moreButton, groupButton(GROUPS[0])));
 
         // "More" sheet
         const fullscreen = () => {
@@ -928,15 +929,14 @@
         }
         // the renderer picker (GPU beta), also in the hidden controls row
         const rendererSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^Renderer/.test(o.text)));
+        const fanRow = (attrs, ic, name, onclick) => el('button', { class: 'hud-fan-row', ...attrs, onclick }, el('span', {}, name), icon(ic));
         const more = el(
             'div',
-            { class: 'hud-more hud-glass', hidden: '' },
-            el(
-                'div',
-                { class: 'hud-more-tabs' },
-                ...MORE.map(id => el('button', { class: 'hud-more-row', 'data-tab': id, onclick: () => setTasks(true, id === 11 ? 'options' : 'music') }, icon(tab(id).icon), el('span', {}, tab(id).name))),
-                el('button', { class: 'hud-more-row', onclick: () => (toggleMore(false), setChat(true)) }, icon('chat'), el('span', {}, 'Chat log'))
-            )
+            { class: 'hud-more', role: 'menu', hidden: '' },
+            ...GROUPS.slice(1).map(g => fanRow({ 'data-group': g.key }, g.icon, g.name, () => openGroup(g.key))),
+            fanRow({}, 'map', 'Map', () => (toggleMore(false), setWorldMap(true))),
+            ...MORE.map(id => fanRow({ 'data-tab': id }, tab(id).icon, tab(id).name, () => setTasks(true, id === 11 ? 'options' : 'music'))),
+            fanRow({}, 'chat', 'Chat log', () => (toggleMore(false), setChat(true)))
         );
         hud.append(more);
 
@@ -1478,6 +1478,7 @@
             if (moreOpen) setTasks(false);
             more.hidden = !moreOpen;
             moreButton.classList.toggle('on', moreOpen);
+            moreButton.setAttribute('aria-expanded', String(moreOpen));
             hud.classList.toggle('more-open', moreOpen);
         };
 
@@ -1840,13 +1841,13 @@
             }
 
             // tab buttons: enabled, selected, flashing (tutorial)
-            for (const b of hud.querySelectorAll('.hud-seg [data-tab], .hud-more-row[data-tab]')) {
+            for (const b of hud.querySelectorAll('.hud-seg [data-tab], .hud-fan-row[data-tab]')) {
                 const id = +b.dataset.tab;
                 b.disabled = client.tabInterfaceId[id] === -1;
                 b.classList.toggle('on', panelTab === id && client.selectedTab === id);
                 b.classList.toggle('flash', client.flashingTab === id);
             }
-            for (const b of hud.querySelectorAll('.hud-tab[data-group]')) {
+            for (const b of hud.querySelectorAll('.hud-tab[data-group], .hud-fan-row[data-group]')) {
                 const g = GROUPS.find(x => x.key === b.dataset.group);
                 if (!g.tabs.length) {
                     b.classList.toggle('on', tasksOpen && sheetMode === 'tasks');
@@ -1856,8 +1857,9 @@
                 b.classList.toggle('on', g.tabs.includes(panelTab) && client.selectedTab === panelTab);
                 b.classList.toggle('flash', g.tabs.includes(client.flashingTab));
             }
-            moreButton.classList.toggle('flash', MORE.includes(client.flashingTab));
-            moreButton.classList.toggle('on', moreOpen || (tasksOpen && sheetMode !== 'tasks'));
+            moreButton.classList.toggle('flash', MORE.includes(client.flashingTab) || GROUPS.slice(1).some(g => g.tabs.includes(client.flashingTab)));
+            // Menu lights up for anything it opened: its fan, a Gear or Skills panel, Tasks, Options or Music
+            moreButton.classList.toggle('on', moreOpen || tasksOpen || (typeof panelTab === 'number' && !GROUPS[0].tabs.includes(panelTab)));
             updateJob();
             updateSheet();
             grabSkillIcons();

@@ -35,14 +35,14 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   strip for XP/hr and items/hr). The work runs inside the world (`src/engine/AutoPlay.ts`), driving the same interactions
   a tap would, so all skill rules apply. Tapping to walk or act stops it, and idle logout is off while a script runs
 - `hud.js` / `hud.css` are the game's only interface ("Clean frame"), styled as pixel-art stonework (carved-stone panels,
-  gold Pixelify Sans lettering from `fonts/`, 12x12 pixel icons). Only the status box (hitpoints, prayer, run energy; tap
-  the energy bar to run), a button-free round minimap (tap it for the world map, which holds zoom, minimap zoom and
-  face-north) and the tab bar stay on top of the 3D view, which always fills the screen. Tabs: Bag (7x4 tile inventory
-  lifted off the classic panel), Gear (Equipment/Combat), Skills (Stats/Prayer/Magic), Tasks (the town job and the bot
-  scripts) and Menu (Options, Music, chat log). Options and Music are
-  HUD sheets too: brightness, music and effect volume, renderer and fullscreen; now playing, area music or my pick, and the
-  track list. They press the classic tabs' buttons through the client (Client.hudAction, Client.hudComs). Every panel is the same stone sheet: it rises out of
-  the tab bar in portrait and sits against the right-hand rail in landscape. An active town job shows as a strip with its
+  gold Pixelify Sans lettering from `fonts/`, 12x12 pixel icons). Only three thin bars (hitpoints, prayer, run energy; tap
+  the energy bar to run), a small button-free round minimap (tap it for the world map, which holds zoom, minimap zoom and
+  face-north) and two thumb buttons in the bottom-right corner stay on top of the 3D view, which always fills the screen.
+  Bag opens the 7x4 tile inventory lifted off the classic panel; Menu fans out Gear (Equipment/Combat), Skills
+  (Stats/Prayer/Magic), Tasks (the town job and the bot scripts), Map, Options, Music and the chat log. Options and Music
+  are HUD sheets too: brightness, music and effect volume, renderer and fullscreen; now playing, area music or my pick,
+  and the track list. They press the classic tabs' buttons through the client (Client.hudAction, Client.hudComs). Every panel is the same stone card: above the thumb
+  buttons in portrait, beside them in landscape. An active town job shows as a strip with its
   progress under the status box (the job varps are transmitted for this). Game messages are a few lines of text that fade.
   XP drops and level-ups use the game's own skill icons, cut out of the Stats tab once after login and kept in
   localStorage. Lighting is fixed to HD daylight. Taps go back to the client, hold = right-click; taps on or just beside

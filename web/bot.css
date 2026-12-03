@@ -398,3 +398,19 @@
     background: var(--bot-stone);
     box-shadow: var(--bot-panel), var(--bot-bevel);
 }
+
+/* in the Corner HUD the running script is plain text under the job line, like the HUD's own strips */
+.bot.in-hud .bot-paint {
+    background: none;
+    box-shadow: none;
+    padding-left: 0;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000;
+}
+
+.bot.in-hud .bot-paint-body {
+    background: var(--bot-stone);
+    box-shadow: var(--bot-panel), var(--bot-bevel);
+    padding: 6px 8px;
+}

@@ -2233,3 +2233,255 @@ html.bank-open .bot {
     color: var(--muted);
     opacity: 0.6;
 }
+
+/* ---------- Corner: no tab bar. Bag and Menu sit under the right thumb; Menu fans out the rest ---------- */
+#hud {
+    --thumb: 60px;
+    --map: 72px;
+    --rail: calc(var(--thumb) + 20px + env(safe-area-inset-right));
+    --strip-w: 170px;
+}
+
+#hud.portrait {
+    --map: 66px;
+    --dock-h: calc(var(--thumb) + 12px);
+    --rail: 0px;
+}
+
+/* the two thumb buttons: a row in portrait, a column at the right edge in landscape */
+#hud .hud-dock,
+#hud.portrait .hud-dock,
+#hud.portrait.panel-open .hud-dock,
+#hud.portrait.more-open .hud-dock,
+#hud.portrait.tasks-open .hud-dock {
+    left: auto;
+    top: auto;
+    right: var(--r);
+    bottom: var(--b);
+    transform: none;
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    border: none;
+}
+
+#hud:not(.portrait) .hud-dock {
+    flex-direction: column;
+    align-items: center;
+}
+
+#hud .hud-dock .hud-tab,
+#hud.portrait .hud-dock .hud-tab,
+#hud:not(.portrait) .hud-dock .hud-tab {
+    flex: none;
+    width: 46px;
+    height: 46px;
+    background: var(--stone);
+    box-shadow: var(--panel-edge), var(--bevel);
+    color: var(--ink);
+}
+
+#hud .hud-dock .hud-tab[data-group='bag'],
+#hud.portrait .hud-dock .hud-tab[data-group='bag'],
+#hud:not(.portrait) .hud-dock .hud-tab[data-group='bag'] {
+    width: var(--thumb);
+    height: var(--thumb);
+}
+
+#hud .hud-dock .hud-tab > span {
+    display: none; /* icons only; each button has an aria-label */
+}
+
+#hud .hud-dock .hud-tab svg.hud-px,
+#hud .hud-dock .hud-tab:not(.on) svg.hud-px {
+    color: var(--ink);
+}
+
+#hud .hud-dock .hud-tab[data-group='bag'] svg.hud-px {
+    width: 24px;
+    height: 24px;
+}
+
+#hud .hud-dock .hud-tab.on,
+#hud.portrait .hud-dock .hud-tab.on {
+    background: var(--on);
+    box-shadow:
+        var(--panel-edge),
+        inset 0 0 0 var(--px) var(--on-hi);
+}
+
+#hud .hud-dock .hud-tab.on svg.hud-px {
+    color: var(--accent);
+}
+
+/* Menu: labelled stone buttons that fan up from the thumb (two columns in landscape, where height is short) */
+#hud .hud-more,
+#hud.portrait .hud-more {
+    left: auto;
+    right: var(--r);
+    top: auto;
+    bottom: calc(var(--b) + var(--thumb) + 14px);
+    transform: none;
+    width: auto;
+    max-height: none;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    overflow: visible;
+}
+
+#hud:not(.portrait) .hud-more {
+    right: var(--rail);
+    bottom: var(--b);
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: end;
+}
+
+#hud.portrait .hud-more::before {
+    content: none;
+}
+
+#hud.more-open::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.3);
+    pointer-events: none;
+}
+
+#hud .hud-fan-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px 0 16px;
+    border: none;
+    background: var(--stone);
+    box-shadow: var(--panel-edge), var(--bevel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+#hud .hud-fan-row svg.hud-px {
+    color: var(--accent);
+}
+
+#hud .hud-fan-row.on {
+    background: var(--on);
+    box-shadow:
+        var(--panel-edge),
+        inset 0 0 0 var(--px) var(--on-hi);
+    color: var(--accent);
+}
+
+#hud .hud-fan-row:disabled {
+    opacity: 0.4;
+}
+
+#hud .hud-fan-row.flash::after {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    width: 9px;
+    height: 9px;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px #000;
+    animation: hud-pulse 1s ease-in-out infinite;
+}
+
+/* panels are cards above the thumb buttons in portrait (no grabber), beside them in landscape */
+#hud.portrait .hud-panel,
+#hud.portrait .hud-panel.tiles,
+#hud.portrait .hud-tasks,
+#hud.portrait .hud-chat {
+    left: var(--l);
+    right: var(--r);
+    bottom: calc(var(--b) + var(--dock-h));
+    padding-top: 10px;
+}
+
+#hud.portrait .hud-panel::before,
+#hud.portrait .hud-tasks::before,
+#hud.portrait .hud-chat::before {
+    content: none;
+}
+
+/* health, prayer and run: three thin bars with their numbers, no box */
+#hud .hud-status,
+#hud .hud-status.hud-glass {
+    width: 112px;
+    padding: 0;
+    gap: 3px;
+    min-height: 0;
+    top: max(10px, env(safe-area-inset-top));
+    background: none;
+    box-shadow: none;
+}
+
+#hud .hud-stat {
+    grid-template-columns: 10px 1fr 26px;
+    gap: 5px;
+    font-size: 12px;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000;
+}
+
+#hud .hud-stat svg,
+#hud .hud-stat svg.hud-px {
+    width: 10px;
+    height: 10px;
+}
+
+#hud .hud-stat-bar {
+    height: 6px;
+    background: rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
+}
+
+#hud .hud-stat.run {
+    margin: -4px 0 -8px;
+    padding: 4px 0 8px;
+}
+
+/* job strip: plain text under the bars */
+#hud .hud-strip,
+#hud .hud-strip.hud-glass {
+    width: auto;
+    max-width: var(--strip-w);
+    min-height: 26px;
+    padding: 2px 0;
+    background: none;
+    box-shadow: none;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000;
+}
+
+/* recent messages: bottom left, clear of the thumb buttons */
+#hud.portrait .hud-chatbar {
+    bottom: var(--b);
+    max-width: calc(100% - var(--l) - var(--r) - var(--thumb) - 46px - 30px);
+}
+
+#hud:not(.portrait) .hud-chatbar {
+    bottom: var(--b);
+}
+
+#hud .hud-fan-row {
+    min-width: 148px;
+    justify-content: space-between;
+}
