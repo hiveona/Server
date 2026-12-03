@@ -514,7 +514,7 @@ for (let x = 0; x < N; x++) {
 // north side of the square: the bank and the inn
 building(-16, 11, -3, 18, STYLE.stone, [['s', 6], ['s', 7]], { floor: FLOOR.marble });
 for (let dx = -15; dx <= -4; dx++) {
-    prop(dx, 15, LOC.bankbooth, 1);
+    prop(dx, 15, LOC.bankbooth, 2); // angle 2: the counter faces south, bankers stand behind it to the north
     if (dx % 2 === 0) townNpc(dx, 16, NPC.banker);
 }
 prop(-11, 10, BLD.torch);
