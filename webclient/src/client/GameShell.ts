@@ -68,7 +68,7 @@ export default abstract class GameShell {
 
     // custom: camera input shared with Client.updateOrbitCamera / drawScene
     static readonly CAMERA_ZOOM_MIN: number = 0.7;
-    static readonly CAMERA_ZOOM_MAX: number = 1.3;
+    static readonly CAMERA_ZOOM_MAX: number = 2.0;
     static readonly LONG_PRESS_MS: number = 300;
     static readonly TAP_SLOP_PX: number = 10; // screen px a finger may wobble and still count as a tap/hold
     protected cameraDragYaw: number = 0; // pending yaw from finger drag, applied next logic tick

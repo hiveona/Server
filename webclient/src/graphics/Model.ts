@@ -1691,7 +1691,7 @@ export default class Model extends DoublyLinkable {
         const radiusCosEyePitch: number = (this.radius * cosEyePitch) >> 16;
 
         const maxZ: number = midZ + radiusCosEyePitch;
-        if (maxZ <= 50 || midZ >= 3500) {
+        if (maxZ <= 50 || midZ >= 6000) { // custom: far plane raised from 3500 for camera zoom
             return;
         }
 

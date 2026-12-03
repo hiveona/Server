@@ -196,7 +196,7 @@ export default class World3D {
         const tmp: number = (z * this.cosEyeYaw - x * this.sinEyeYaw) >> 16;
         const pz: number = (y * this.sinEyePitch + tmp * this.cosEyePitch) >> 16;
         const py: number = (y * this.cosEyePitch - tmp * this.sinEyePitch) >> 16;
-        if (pz < 50 || pz > 3500) {
+        if (pz < 50 || pz > 6000) { // custom: far plane raised from 3500 for camera zoom
             return false;
         }
         const viewportX: number = this.viewportCenterX + (((px << 9) / pz) | 0);
