@@ -188,6 +188,9 @@
         function loadSettings() {
             setFilter((localStorage.getItem('filtering') == 'true') ? 'pixelated' : 'auto');
             if (isMobile()) {
+                fitMobile();
+                window.addEventListener('resize', fitMobile);
+                window.addEventListener('orientationchange', () => setTimeout(fitMobile, 200));
                 const keyboardChoiceContainerElement = document.getElementById('mobilekeyboard-container');
                 const keyboardChoiceElement = document.getElementById('mobilekeyboard');
                 keyboardChoiceContainerElement.style.display = 'inline-block';
@@ -207,6 +210,17 @@
                 let controls = localStorage.getItem('hideControls');
                 if (controls === 'true') { hideControls(); }
             }
+        }
+
+        // custom: on phones, scale the game to fill the screen (best in landscape)
+        function fitMobile() {
+            const canvas = document.getElementById('canvas');
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const width = Math.floor(Math.min(vw, vh * 789 / 532));
+            canvas.style.width = width + 'px';
+            canvas.style.height = Math.floor(width * 532 / 789) + 'px';
+            canvas.style.maxWidth = 'none';
         }
 
         function setKeyboardChoice(ev) {
