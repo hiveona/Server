@@ -182,6 +182,7 @@ export class Client extends GameShell {
     private crossY: number = 0;
     private crossCycle: number = 0;
     private crossMode: number = 0;
+    pendingRunMode: number = -1; // custom: the phone HUD's run button sets this (0 walk, 1 run)
     private orbitCameraFineX: number = 0; // custom: smooth camera follow
     private orbitCameraFineZ: number = 0;
 
@@ -1582,7 +1583,20 @@ export class Client extends GameShell {
             }
 
             this.sceneDelta++;
+            if (this.pendingRunMode !== -1) {
+                await this.applyRunMode(this.pendingRunMode);
+                this.pendingRunMode = -1;
+            }
+
             if (this.crossMode !== 0) {
+                if (this.crossCycle === 0 && this.isMobile) {
+                    // custom: a short buzz when a tap starts a walk or an action
+                    try {
+                        navigator.vibrate?.(this.crossMode === 2 ? 18 : 8);
+                    } catch (_e) {
+                        // vibration not allowed
+                    }
+                }
                 this.crossCycle += 20;
                 if (this.crossCycle >= 400) {
                     this.crossMode = 0;
@@ -4381,6 +4395,9 @@ export class Client extends GameShell {
         this.scene?.clearTemporaryLocs();
         this.draw2DEntityElements();
         this.drawTileHint();
+        this.drawGroundItemLabels();
+        this.drawDestinationMarker();
+        this.drawTapRing();
         this.updateTextures(jitter);
         this.draw3DEntityElements();
         this.areaViewport?.draw(8, 11);
@@ -4978,6 +4995,160 @@ export class Client extends GameShell {
         if (this.projectX > -1 && this.loopCycle % 20 < 10) {
             this.imageHeadicons[2].draw(this.projectX - 12, this.projectY - 28);
         }
+    }
+
+    // custom: press the Walk or Run button of the controls tab without opening it. Those are the
+    // select buttons whose script reads varp option_run (173) and compares it with 0 or 1
+    private async applyRunMode(on: number): Promise<void> {
+        const varp: number = 173;
+        if (!this.ingame || this.varps[varp] === on) {
+            return;
+        }
+        for (let id: number = 0; id < Component.instances.length; id++) {
+            const com: Component | undefined = Component.instances[id];
+            if (!com || com.buttonType !== ButtonType.BUTTON_SELECT || !com.script || !com.script[0] || com.script[0][0] !== 5 || com.script[0][1] !== varp) {
+                continue;
+            }
+            if (!com.scriptOperand || com.scriptOperand[0] !== on) {
+                continue;
+            }
+            this.out.p1isaac(ClientProt.IF_BUTTON);
+            this.out.p2(id);
+            this.varps[varp] = on;
+            await this.updateVarp(varp);
+            this.redrawSidebar = true;
+            return;
+        }
+    }
+
+    // custom: outline the tile you are walking to, until you reach it
+    private drawDestinationMarker(): void {
+        if (this.flagSceneTileX === 0 || !this.localPlayer) {
+            return;
+        }
+
+        const x0: number = this.flagSceneTileX << 7;
+        const z0: number = this.flagSceneTileZ << 7;
+        const corners: number[][] = [
+            [x0 + 4, z0 + 4],
+            [x0 + 124, z0 + 4],
+            [x0 + 124, z0 + 124],
+            [x0 + 4, z0 + 124]
+        ];
+        const points: number[][] = [];
+        for (const [x, z] of corners) {
+            this.projectFromGround(x, 0, z);
+            if (this.projectX < 0) {
+                return;
+            }
+            points.push([this.projectX, this.projectY]);
+        }
+
+        const pulse: number = (Math.sin(this.loopCycle / 6) + 1) / 2;
+        const color: number = (0xff << 16) | ((0xd0 + ((pulse * 0x2f) | 0)) << 8) | ((pulse * 0x60) | 0);
+        for (let i: number = 0; i < 4; i++) {
+            const [ax, ay] = points[i];
+            const [bx, by] = points[(i + 1) % 4];
+            Pix2D.drawLine(ax, ay, bx, by, 0x000000);
+            Pix2D.drawLine(ax, ay - 1, bx, by - 1, color);
+            Pix2D.drawLine(ax + 1, ay - 1, bx + 1, by - 1, color);
+        }
+    }
+
+    // custom: an expanding ring where you tapped. Yellow for walking, red for an action on something
+    private drawTapRing(): void {
+        if (this.crossMode === 0) {
+            return;
+        }
+
+        const t: number = this.crossCycle / 400;
+        const cx: number = this.crossX - 8;
+        const cy: number = this.crossY - 11;
+        const radius: number = 4 + t * 14;
+        const color: number = this.crossMode === 2 ? 0xff3030 : 0xffe040;
+        const steps: number = 40;
+        for (let i: number = 0; i < steps; i++) {
+            if (t > 0.6 && i % 2 === 1) {
+                continue; // fade out by thinning the ring
+            }
+            const a: number = (i / steps) * Math.PI * 2;
+            const px: number = (cx + Math.cos(a) * radius) | 0;
+            const py: number = (cy + Math.sin(a) * radius * 0.6) | 0;
+            Pix2D.fillRect2d(px, py, 2, 2, color);
+        }
+    }
+
+    // custom: names over items on the ground, colour by value. Nearest first, a few at a time
+    private drawGroundItemLabels(): void {
+        if (!this.localPlayer || !this.fontPlain11) {
+            return;
+        }
+
+        const px: number = this.localPlayer.x >> 7;
+        const pz: number = this.localPlayer.z >> 7;
+        const range: number = 10;
+        const labels: { d: number; x: number; z: number; text: string; color: number }[] = [];
+        for (let x: number = Math.max(1, px - range); x <= Math.min(CollisionConstants.SIZE - 2, px + range); x++) {
+            for (let z: number = Math.max(1, pz - range); z <= Math.min(CollisionConstants.SIZE - 2, pz + range); z++) {
+                const objs: LinkList | null = this.objStacks[this.currentLevel][x][z];
+                if (!objs) {
+                    continue;
+                }
+
+                let top: ObjStackEntity | null = null;
+                let more: number = 0;
+                let value: number = 0;
+                for (let obj: ObjStackEntity | null = objs.tail() as ObjStackEntity | null; obj; obj = objs.prev() as ObjStackEntity | null) {
+                    const type: ObjType = ObjType.get(obj.index);
+                    value = Math.max(value, type.cost * obj.count);
+                    if (!top) {
+                        top = obj;
+                    } else {
+                        more++;
+                    }
+                }
+                if (!top) {
+                    continue;
+                }
+
+                const type: ObjType = ObjType.get(top.index);
+                let text: string = type.name ?? 'Item';
+                if (top.count > 1) {
+                    text += ' (' + Client.formatAmount(top.count) + ')';
+                }
+                if (more > 0) {
+                    text += ' +' + more;
+                }
+                let color: number = 0xffffff;
+                if (value >= 100000) {
+                    color = 0xff70ff;
+                } else if (value >= 10000) {
+                    color = 0xffa040;
+                } else if (value >= 1000) {
+                    color = 0x80ff80;
+                }
+                labels.push({ d: Math.max(Math.abs(x - px), Math.abs(z - pz)), x, z, text, color });
+            }
+        }
+
+        labels.sort((a, b) => a.d - b.d);
+        for (const label of labels.slice(0, 16)) {
+            this.projectFromGround((label.x << 7) + 64, 40, (label.z << 7) + 64);
+            if (this.projectX < 0) {
+                continue;
+            }
+            this.fontPlain11.drawStringTaggableCenter(this.projectX, this.projectY, label.text, label.color, true);
+        }
+    }
+
+    private static formatAmount(n: number): string {
+        if (n >= 10000000) {
+            return ((n / 1000000) | 0) + 'M';
+        }
+        if (n >= 100000) {
+            return ((n / 1000) | 0) + 'K';
+        }
+        return String(n);
     }
 
     private projectFromEntity(entity: PathingEntity, height: number): void {

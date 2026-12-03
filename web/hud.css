@@ -147,6 +147,14 @@ html.hud-on #hide-message {
 
 .hud-stat.run {
     color: var(--accent);
+    /* a taller tap target: tapping the run bar switches run on and off */
+    margin: -6px -10px -7px;
+    padding: 6px 10px 7px;
+    cursor: pointer;
+}
+
+.hud-stat.run.off {
+    opacity: 0.45;
 }
 
 .hud-stat b {
