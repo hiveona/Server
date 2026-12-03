@@ -7,6 +7,7 @@ import { Int32Array2d, TypedArray1d } from '#/util/Arrays.js';
 // noinspection JSSuspiciousNameCombination,DuplicatedCode
 export default class Pix3D extends Pix2D {
     static lowMemory: boolean = false;
+    static farZ: number = 6000; // custom: far plane, raised from 3500 for camera zoom; World3D.setDrawRadius moves it
     static skipRaster: boolean = false; // custom: GPU renderer draws the 3D world instead
 
     static reciprocal15: Int32Array = new Int32Array(512);

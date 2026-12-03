@@ -36,7 +36,7 @@ type Entry = {
 type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number };
 
 const NEAR = 50;
-const FAR = 6000; // matches the software far plane (raised for camera zoom)
+const FAR = 10000; // covers the software far plane at the longest view distance (Pix3D.farZ)
 
 const VERT = `#version 300 es
 layout(location = 0) in vec3 a_pos;
@@ -675,7 +675,9 @@ export default class GpuWorld {
         gl.uniform4f(u.u_cam, this.sinYaw, this.cosYaw, this.sinPitch, this.cosPitch);
         gl.uniform2f(u.u_proj, 512 / (viewW / 2), 512 / (viewH / 2));
         gl.uniform3f(u.u_fog, fog[0], fog[1], fog[2]);
-        gl.uniform2f(u.u_fogRange, 2700, 3200); // fade out before the 25-tile edge
+        // fade out before the edge of the drawn area (25 tiles = 3200 by default, more with a longer view distance)
+        const fogEnd = Math.max(3200, Pix3D.farZ - 2800);
+        gl.uniform2f(u.u_fogRange, fogEnd * 0.84, fogEnd);
         gl.uniform1f(u.u_night, night);
         gl.uniform1f(u.u_dusk, dusk);
         gl.uniform1f(u.u_grade, grade);

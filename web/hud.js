@@ -929,6 +929,8 @@
         }
         // the renderer picker (GPU beta), also in the hidden controls row
         const rendererSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^Renderer/.test(o.text)));
+        // the view distance picker (web/fx.js), in the same hidden row; Options drives it
+        const distanceSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^View distance/.test(o.text)));
         const fanRow = (attrs, ic, name, onclick) => el('button', { class: 'hud-fan-row', ...attrs, onclick }, el('span', {}, name), icon(ic));
         const more = el(
             'div',
@@ -1067,6 +1069,22 @@
                     )
                 );
             }
+            if (distanceSelect) {
+                const pickDistance = i => {
+                    distanceSelect.selectedIndex = i;
+                    distanceSelect.dispatchEvent(new Event('change'));
+                    renderSheet();
+                };
+                if (!rendererSelect) rows.push(el('h3', {}, 'Graphics'));
+                rows.push(
+                    segRow(
+                        'View distance',
+                        [...distanceSelect.options].map((o, i) => [o.text.replace(/^View distance:?\s*/, ''), i]),
+                        distanceSelect.selectedIndex,
+                        pickDistance
+                    )
+                );
+            }
             rows.push(el('button', { class: 'hud-opt-wide', onclick: () => (fullscreen(), setTimeout(renderSheet, 300)) }, document.fullscreenElement ? 'Leave fullscreen' : 'Go fullscreen'));
             tasks.replaceChildren(sheetHead('Options'), ...rows);
         };
@@ -1126,13 +1144,14 @@
             if (!tasksOpen || sheetMode === 'tasks' || document.activeElement?.classList.contains('hud-track-search')) return;
             const v = client?.varps || [];
             const st = sheetMode === 'music' ? musicState() : null;
-            const key = sheetMode === 'music' ? st && JSON.stringify([st.playing, st.auto, st.tracks.filter(t => t.open).length]) : [v[166], v[168], v[169], rendererSelect?.selectedIndex, !!document.fullscreenElement].join();
+            const key =
+                sheetMode === 'music' ? st && JSON.stringify([st.playing, st.auto, st.tracks.filter(t => t.open).length]) : [v[166], v[168], v[169], rendererSelect?.selectedIndex, distanceSelect?.selectedIndex, !!document.fullscreenElement].join();
             if (key !== sheetKey) renderSheet();
         };
         const renderSheet = () => {
             const v = client?.varps || [];
             if (sheetMode === 'options') {
-                sheetKey = [v[166], v[168], v[169], rendererSelect?.selectedIndex, !!document.fullscreenElement].join();
+                sheetKey = [v[166], v[168], v[169], rendererSelect?.selectedIndex, distanceSelect?.selectedIndex, !!document.fullscreenElement].join();
                 return renderOptions();
             }
             if (sheetMode === 'music') {
