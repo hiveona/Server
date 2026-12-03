@@ -1,4 +1,4 @@
-/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent */
+/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent, HTMLInputElement, MutationObserver */
 // Mobile HUD for the single-player web build.
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
@@ -151,6 +151,23 @@
     });
 
     function start() {
+        // The game client has its own phone-keyboard helper: a hidden text box created with
+        // autofocus, focused whenever its old chat line is touched. With the HUD (which has its own
+        // chat box) that just pops the keyboard up out of nowhere, so take its focus away.
+        const tameKeyboard = node => {
+            if (!(node instanceof HTMLInputElement) || node.closest('#hud') || node.type !== 'password' || node.style.opacity !== '0') return;
+            node.removeAttribute('autofocus');
+            node.setAttribute('inputmode', 'none');
+            node.readOnly = true;
+            node.tabIndex = -1;
+            node.focus = () => {};
+            node.addEventListener('focus', () => node.blur());
+            if (document.activeElement === node) node.blur();
+            setTimeout(() => document.activeElement === node && node.blur(), 0); // autofocus may land after this
+        };
+        document.querySelectorAll('body > input').forEach(tameKeyboard);
+        new MutationObserver(list => list.forEach(m => m.addedNodes.forEach(tameKeyboard))).observe(document.body, { childList: true });
+
         const game = document.getElementById('canvas');
         const box = document.getElementById('game');
         const mirrors = [];
