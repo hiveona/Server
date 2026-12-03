@@ -495,6 +495,9 @@ const prop = (dx: number, dz: number, id: number, angle = 0, w = 1, l = 1) => {
     locs.push({ x, z, id, shape: 10, angle });
     for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) used[x + i][z + j] = true;
 };
+// points of interest for the HUD's map icons (tile coordinates on the island; kinds match MAP_ICONS in web/hud.js)
+const pois: { kind: string; x: number; z: number; name: string }[] = [];
+const poi = (kind: string, dx: number, dz: number, name: string) => pois.push({ kind, x: C + dx, z: C + dz, name });
 const townNpc = (dx: number, dz: number, id: number) => {
     npcs.push({ x: C + dx, z: C + dz, id });
     used[C + dx][C + dz] = true;
@@ -506,17 +509,30 @@ for (let x = 0; x < N; x++) {
     for (let z = 0; z < N; z++) {
         const dx = x - C;
         const dz = z - C;
-        if (Math.abs(dx) <= SQUARE && Math.abs(dz) <= SQUARE) overlay[x][z] = `o${FLOOR.pebbles}`; // the square
+        if (Math.abs(dx) <= SQUARE && Math.abs(dz) <= SQUARE)
+            overlay[x][z] = `o${FLOOR.pebbles}`; // the square
         else if (Math.hypot(dx, dz) < TOWN_R + 8 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && !isWater(x, z)) overlay[x][z] = `o${FLOOR.road}`; // main streets
     }
 }
 
 // north side of the square: the bank and the inn
-building(-16, 11, -3, 18, STYLE.stone, [['s', 6], ['s', 7]], { floor: FLOOR.marble });
+building(
+    -16,
+    11,
+    -3,
+    18,
+    STYLE.stone,
+    [
+        ['s', 6],
+        ['s', 7]
+    ],
+    { floor: FLOOR.marble }
+);
 for (let dx = -15; dx <= -4; dx++) {
     prop(dx, 15, LOC.bankbooth, 2); // angle 2: the counter faces south, bankers stand behind it to the north
     if (dx % 2 === 0) townNpc(dx, 16, NPC.banker);
 }
+poi('bank', -10, 14, 'Bank');
 prop(-11, 10, BLD.torch);
 prop(-8, 10, BLD.torch);
 
@@ -532,12 +548,15 @@ prop(4, 17, BLD.barrel);
 prop(5, 17, BLD.barrel);
 prop(9, 16, BLD.counter, 0, 2, 1);
 townNpc(10, 17, NPC.marta);
+poi('inn', 8, 14, 'Inn');
+poi('range', 14, 16, 'Cooking range');
 prop(8, 10, BLD.torch);
 
 // south side: the general store and the smithy
 building(-14, -17, -4, -11, STYLE.timber, [['n', 5]]);
 prop(-11, -14, BLD.counter, 0, 2, 1);
 townNpc(-10, -15, NPC.shopkeeper);
+poi('store', -9, -14, 'General store');
 prop(-13, -16, BLD.crate);
 prop(-13, -15, BLD.crate);
 prop(-5, -16, BLD.barrel);
@@ -551,26 +570,34 @@ prop(4, -12, BLD.barrel);
 townNpc(5, -13, NPC.dorran);
 townNpc(12, -13, NPC.corwin);
 townNpc(8, -14, NPC.greta);
+poi('smithy', 8, -12, 'Smithy');
+poi('furnace', 11, -16, 'Furnace');
+poi('anvil', 5, -16, 'Anvils');
 
 // west side: the outfitter and the bowyer
 building(-19, 3, -12, 8, STYLE.plaster, [['e', 2]]);
 townNpc(-16, 6, NPC.rosalind);
+poi('clothes', -15, 5, 'Outfitter');
 prop(-18, 4, BLD.crate);
 building(-19, -8, -12, -3, STYLE.timber, [['e', 3]]);
 townNpc(-16, -6, NPC.elwyn);
+poi('bows', -15, -5, 'Bowyer');
 prop(-18, -7, BLD.barrel);
 
 // east side: the rune shop (runes and staves) and the tackle shop
 building(12, 3, 19, 8, STYLE.stone, [['w', 2]]);
 townNpc(16, 7, NPC.mervyn);
 townNpc(16, 4, NPC.isolde);
+poi('runes', 15, 5, 'Rune shop');
 building(12, -8, 19, -3, STYLE.workshop, [['w', 3]], { floor: FLOOR.wood });
 townNpc(16, -5, NPC.tam);
+poi('tackle', 15, -5, 'Tackle shop');
 prop(18, -7, BLD.barrel);
 
 // the chapel up the north road, with an altar to pray at
 building(-11, 22, -4, 32, STYLE.stone, [['e', 4]], { ridge: 'z', chimney: false });
 prop(-8, 30, BLD.altar, 0, 2, 1);
+poi('altar', -7, 28, 'Chapel altar');
 prop(-10, 30, BLD.candles);
 prop(-5, 30, BLD.candles);
 for (const dz of [24, 26, 28]) {
@@ -620,9 +647,18 @@ prop(-5, -6, BLD.barrel);
 prop(-6, -5, BLD.crate, 1);
 prop(5, 6, BLD.barrel);
 prop(6, 6, BLD.crate);
-for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+for (const [sx, sz] of [
+    [-1, -1],
+    [-1, 1],
+    [1, -1],
+    [1, 1]
+]) {
     prop(sx * SQUARE, sz * SQUARE, BLD.torch);
-    for (const [ax, az] of [[1, 1], [2, 1], [1, 2]]) {
+    for (const [ax, az] of [
+        [1, 1],
+        [2, 1],
+        [1, 2]
+    ]) {
         const x = C + sx * (SQUARE + ax);
         const z = C + sz * (SQUARE + az);
         if (!overlay[x][z] && !used[x][z]) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
@@ -644,7 +680,6 @@ for (let x = C - TOWN_R; x <= C + TOWN_R; x++) {
         else if (r < 0.12) putGround(x, z, pick(DECOR.grass));
     }
 }
-
 
 // ---- trees: clumped forests of a few species, better trees further out
 const tierTree = (d: number, s: number) => {
@@ -919,7 +954,6 @@ fs.writeFileSync(
     ].join('\n')
 );
 
-
 // ---------------------------------------------------------------- world map for the HUD
 // a top-down picture of the island (north up) and a coarse grid of area types, so the HUD can
 // show a world map and name the area you are in
@@ -973,6 +1007,8 @@ const BIOME_COLOUR: Record<Biome, [number, number, number]> = {
     mountain: [138, 136, 128],
     town: [196, 182, 142]
 };
+// buildings show as roofs with a dark outline, so the town reads when the map is zoomed in
+const roofEdge = (x: number, z: number) => !roofed[x - 1]?.[z] || !roofed[x + 1]?.[z] || !roofed[x]?.[z - 1] || !roofed[x]?.[z + 1];
 const pixels = new Uint8Array(N * N * 3);
 for (let x = 0; x < N; x++) {
     for (let z = 0; z < N; z++) {
@@ -981,6 +1017,7 @@ for (let x = 0; x < N; x++) {
         if (isBridge[x][z]) [r, g, bl] = [132, 92, 52];
         else if (fresh[x][z]) [r, g, bl] = [58, 118, 178];
         else if (b === 'sea' && elev[x][z] > -0.06) [r, g, bl] = [44, 92, 150];
+        else if (roofed[x][z]) [r, g, bl] = roofEdge(x, z) ? [70, 44, 34] : [142, 74, 52];
         else if (overlay[x][z]) [r, g, bl] = [150, 132, 104];
         else if (treeTiles.has(x * N + z)) [r, g, bl] = [38, 84, 34];
         else if (oreTiles.has(x * N + z)) [r, g, bl] = [226, 146, 48];
@@ -1006,15 +1043,74 @@ let cells = '';
 for (let cz = 0; cz < N / CELL; cz++) {
     for (let cx = 0; cx < N / CELL; cx++) {
         const counts: Record<string, number> = {};
-        for (let dx = 0; dx < CELL; dx++) for (let dz = 0; dz < CELL; dz++) {
-            const c = CODE[biome(cx * CELL + dx, cz * CELL + dz)];
-            counts[c] = (counts[c] ?? 0) + 1;
-        }
+        for (let dx = 0; dx < CELL; dx++)
+            for (let dz = 0; dz < CELL; dz++) {
+                const c = CODE[biome(cx * CELL + dx, cz * CELL + dz)];
+                counts[c] = (counts[c] ?? 0) + 1;
+            }
         const land = Object.entries(counts).filter(([c]) => c !== 's');
         cells += land.length && land.reduce((n, [, v]) => n + v, 0) > 12 ? land.sort((a, b) => b[1] - a[1])[0][0] : 's';
     }
 }
-fs.writeFileSync(path.join(WEB_DIR, 'island.json'), JSON.stringify({ seed: SEED, originX: ORIGIN_MX * 64, originZ: ORIGIN_MZ * 64, size: N, cell: CELL, town: [ORIGIN_MX * 64 + C, ORIGIN_MZ * 64 + C], townRadius: TOWN_R, areas: cells }) + '\n');
+
+// fishing spots and ore rocks: one icon per cluster, at the member nearest its middle
+function clusters<T extends { x: number; z: number }>(items: T[], radius: number) {
+    const groups: T[][] = [];
+    for (const it of items) {
+        const g = groups.find(g => g.some(o => Math.hypot(o.x - it.x, o.z - it.z) <= radius));
+        if (g) g.push(it);
+        else groups.push([it]);
+    }
+    return groups.map(g => {
+        const mx = g.reduce((n, o) => n + o.x, 0) / g.length;
+        const mz = g.reduce((n, o) => n + o.z, 0) / g.length;
+        const mid = g.reduce((a, b) => (Math.hypot(a.x - mx, a.z - mz) <= Math.hypot(b.x - mx, b.z - mz) ? a : b));
+        return { x: mid.x, z: mid.z, members: g };
+    });
+}
+for (const c of clusters(
+    npcs.filter(n => FISH.includes(n.id)),
+    6
+)) {
+    const sea = c.members.some(n => n.id !== NPC.freshfish);
+    pois.push({ kind: 'fishing', x: c.x, z: c.z, name: sea ? 'Sea fishing' : 'River fishing' });
+}
+const ORE_NAME: Record<number, string> = {
+    [LOC.copper]: 'copper',
+    [LOC.tin]: 'tin',
+    [LOC.clay]: 'clay',
+    [LOC.iron]: 'iron',
+    [LOC.silver]: 'silver',
+    [LOC.coal]: 'coal',
+    [LOC.gold]: 'gold',
+    [LOC.mithril]: 'mithril',
+    [LOC.adamant]: 'adamant',
+    [LOC.rune]: 'rune'
+};
+for (const c of clusters(
+    locs.filter(l => ORES.includes(l.id)),
+    5
+)) {
+    if (c.members.length < 3) continue; // a lone rock or two is not a mine
+    const ores = ORES.filter(id => c.members.some(l => l.id === id)).map(id => ORE_NAME[id]);
+    pois.push({ kind: 'mine', x: c.x, z: c.z, name: 'Rocks: ' + ores.join(', ') });
+}
+const labels = [{ x: ORIGIN_MX * 64 + C, z: ORIGIN_MZ * 64 + C + TOWN_R + 6, name: 'Brackenford' }];
+fs.writeFileSync(
+    path.join(WEB_DIR, 'island.json'),
+    JSON.stringify({
+        seed: SEED,
+        originX: ORIGIN_MX * 64,
+        originZ: ORIGIN_MZ * 64,
+        size: N,
+        cell: CELL,
+        town: [ORIGIN_MX * 64 + C, ORIGIN_MZ * 64 + C],
+        townRadius: TOWN_R,
+        areas: cells,
+        labels,
+        pois: pois.map(p => ({ kind: p.kind, x: ORIGIN_MX * 64 + p.x, z: ORIGIN_MZ * 64 + p.z, name: p.name }))
+    }) + '\n'
+);
 
 const count = (ids: number[]) => locs.filter(l => ids.includes(l.id)).length;
 const freshTiles = fresh.flat().filter(Boolean).length;

@@ -135,6 +135,8 @@ export class Client extends GameShell {
     private minimapAngleModifier: number = 2;
     private minimapZoom: number = 0;
     private minimapZoomModifier: number = 1;
+    // extra minimap zoom set by the web HUD (1 = classic, 2 = twice as much ground shown)
+    minimapScale: number = 1;
     private minimapOffsetCycle: number = 0;
 
     private sceneDelta: number = 0;
@@ -1121,7 +1123,6 @@ export class Client extends GameShell {
                 this.passwordInput = '';
             }
 
-             
             while (true) {
                 const key: number = this.pollKey();
                 if (key === -1) {
@@ -2669,8 +2670,8 @@ export class Client extends GameShell {
                 let sinYaw: number = Pix3D.sin[yaw];
                 let cosYaw: number = Pix3D.cos[yaw];
 
-                sinYaw = (sinYaw * (this.minimapZoom + 256)) >> 8;
-                cosYaw = (cosYaw * (this.minimapZoom + 256)) >> 8;
+                sinYaw = (sinYaw * this.minimapZoomScaled()) >> 8;
+                cosYaw = (cosYaw * this.minimapZoomScaled()) >> 8;
 
                 const relX: number = (y * sinYaw + x * cosYaw) >> 11;
                 const relY: number = (y * cosYaw - x * sinYaw) >> 11;
@@ -3092,11 +3093,9 @@ export class Client extends GameShell {
     }
 
     private async handleInputKey(): Promise<void> {
-         
         while (true) {
             let key: number;
             do {
-                 
                 while (true) {
                     key = this.pollKey();
                     if (key === -1) {
@@ -8967,7 +8966,6 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 0)) + text.substring(index + 2);
-                             
                         } while (true);
 
                         do {
@@ -8977,7 +8975,6 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 1)) + text.substring(index + 2);
-                             
                         } while (true);
 
                         do {
@@ -8987,7 +8984,6 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 2)) + text.substring(index + 2);
-                             
                         } while (true);
 
                         do {
@@ -8997,7 +8993,6 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 3)) + text.substring(index + 2);
-                             
                         } while (true);
 
                         do {
@@ -9007,7 +9002,6 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 4)) + text.substring(index + 2);
-                             
                         } while (true);
                     }
 
@@ -9241,7 +9235,6 @@ export class Client extends GameShell {
             let register: number = 0;
             let pc: number = 0;
 
-             
             while (true) {
                 const opcode: number = script[pc++];
                 if (opcode === 0) {
@@ -9951,7 +9944,6 @@ export class Client extends GameShell {
             let kit: number = this.designIdentikits[part];
 
             if (kit !== -1) {
-                 
                 while (true) {
                     if (direction === 0) {
                         kit--;
@@ -10189,7 +10181,7 @@ export class Client extends GameShell {
         let anchorX: number = ((this.localPlayer.x / 32) | 0) + 48;
         let anchorY: number = 464 - ((this.localPlayer.z / 32) | 0);
 
-        this.imageMinimap?.drawRotatedMasked(21, 9, 146, 151, this.minimapMaskLineOffsets, this.minimapMaskLineLengths, anchorX, anchorY, angle, this.minimapZoom + 256);
+        this.imageMinimap?.drawRotatedMasked(21, 9, 146, 151, this.minimapMaskLineOffsets, this.minimapMaskLineLengths, anchorX, anchorY, angle, this.minimapZoomScaled());
         this.imageCompass?.drawRotatedMasked(0, 0, 33, 33, this.compassMaskLineOffsets, this.compassMaskLineLengths, 25, 25, this.orbitCameraYaw, 256);
         for (let i: number = 0; i < this.activeMapFunctionCount; i++) {
             anchorX = this.activeMapFunctionX[i] * 4 + 2 - ((this.localPlayer.x / 32) | 0);
@@ -10250,27 +10242,32 @@ export class Client extends GameShell {
         this.areaViewport?.bind();
     }
 
+    private minimapZoomScaled(): number {
+        return ((this.minimapZoom + 256) * this.minimapScale) | 0;
+    }
+
     private drawOnMinimap(dy: number, image: Pix24 | null, dx: number): void {
         if (!image) {
             return;
         }
 
         const angle: number = (this.orbitCameraYaw + this.minimapAnticheatAngle) & 0x7ff;
+        const scale: number = this.minimapScale * this.minimapScale;
         const distance: number = dx * dx + dy * dy;
-        if (distance > 6400) {
+        if (distance > 6400 * scale) {
             return;
         }
 
         let sinAngle: number = Pix3D.sin[angle];
         let cosAngle: number = Pix3D.cos[angle];
 
-        sinAngle = ((sinAngle * 256) / (this.minimapZoom + 256)) | 0;
-        cosAngle = ((cosAngle * 256) / (this.minimapZoom + 256)) | 0;
+        sinAngle = ((sinAngle * 256) / this.minimapZoomScaled()) | 0;
+        cosAngle = ((cosAngle * 256) / this.minimapZoomScaled()) | 0;
 
         const x: number = (dy * sinAngle + dx * cosAngle) >> 16;
         const y: number = (dy * cosAngle - dx * sinAngle) >> 16;
 
-        if (distance > 2500 && this.imageMapback) {
+        if (distance > 2500 * scale && this.imageMapback) {
             image.drawMasked(x + 94 - ((image.cropW / 2) | 0), 83 - y - ((image.cropH / 2) | 0), this.imageMapback);
         } else {
             image.draw(x + 94 - ((image.cropW / 2) | 0), 83 - y - ((image.cropH / 2) | 0));
