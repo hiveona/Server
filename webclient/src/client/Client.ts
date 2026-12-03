@@ -577,7 +577,7 @@ export class Client extends GameShell {
                     if (length !== data.length) {
                         data = data.slice(0, length);
                     }
-                } catch (e) {
+                } catch {
                     /* empty */
                 }
             }
@@ -590,10 +590,10 @@ export class Client extends GameShell {
                 await this.db?.cachesave(name + '.mid', data);
                 const uncompressed = BZip2.decompress(data, -1, false, true);
                 playMidi(uncompressed, this.midiVolume, fade);
-            } catch (e) {
+            } catch {
                 /* empty */
             }
-        } catch (e) {
+        } catch {
             /* empty */
         }
     }
@@ -643,7 +643,7 @@ export class Client extends GameShell {
 
             try {
                 this.db = new Database(await Database.openDatabase());
-            } catch (err) {
+            } catch {
                 // possibly incognito mode
                 this.db = null;
             }
@@ -706,7 +706,7 @@ export class Client extends GameShell {
 
                     this.imageMapscene[i] = Pix8.fromArchive(media, 'mapscene', i);
                 }
-            } catch (e) {
+            } catch {
                 /* empty */
             }
 
@@ -714,7 +714,7 @@ export class Client extends GameShell {
                 for (let i: number = 0; i < 50; i++) {
                     this.imageMapfunction[i] = Pix24.fromArchive(media, 'mapfunction', i);
                 }
-            } catch (e) {
+            } catch {
                 /* empty */
             }
 
@@ -722,7 +722,7 @@ export class Client extends GameShell {
                 for (let i: number = 0; i < 20; i++) {
                     this.imageHitmarks[i] = Pix24.fromArchive(media, 'hitmarks', i);
                 }
-            } catch (e) {
+            } catch {
                 /* empty */
             }
 
@@ -730,7 +730,7 @@ export class Client extends GameShell {
                 for (let i: number = 0; i < 20; i++) {
                     this.imageHeadicons[i] = Pix24.fromArchive(media, 'headicons', i);
                 }
-            } catch (e) {
+            } catch {
                 /* empty */
             }
 
@@ -930,7 +930,7 @@ export class Client extends GameShell {
         this.redrawTitleBackground = true;
     }
 
-	// ----
+    // ----
 
     async showProgress(progress: number, str: string): Promise<void> {
         console.log(`${progress}%: ${str}`);
@@ -1056,7 +1056,7 @@ export class Client extends GameShell {
 
             try {
                 data = await downloadUrl(`/${filename}${crc}`);
-            } catch (e) {
+            } catch {
                 data = undefined;
                 for (let i: number = retry; i > 0; i--) {
                     await this.showProgress(progress, `Error loading - Will retry in ${i} secs.`);
@@ -1120,7 +1120,7 @@ export class Client extends GameShell {
                 this.passwordInput = '';
             }
 
-            // eslint-disable-next-line no-constant-condition
+             
             while (true) {
                 const key: number = this.pollKey();
                 if (key === -1) {
@@ -1870,7 +1870,7 @@ export class Client extends GameShell {
     }
 
     private buildScene(): void {
-		try {
+        try {
             this.minimapLevel = -1;
             this.locList.clear();
             this.spotanims.clear();
@@ -3091,11 +3091,11 @@ export class Client extends GameShell {
     }
 
     private async handleInputKey(): Promise<void> {
-        // eslint-disable-next-line no-constant-condition
+         
         while (true) {
             let key: number;
             do {
-                // eslint-disable-next-line no-constant-condition
+                 
                 while (true) {
                     key = this.pollKey();
                     if (key === -1) {
@@ -3185,7 +3185,7 @@ export class Client extends GameShell {
                                 let value: number = 0;
                                 try {
                                     value = parseInt(this.chatbackInput, 10);
-                                } catch (e) {
+                                } catch {
                                     /* empty */
                                 }
                                 this.out.p1isaac(ClientProt.RESUME_P_COUNTDIALOG);
@@ -3220,7 +3220,9 @@ export class Client extends GameShell {
                                     try {
                                         const desiredFps = parseInt(this.chatTyped.substring(6)) || 50;
                                         this.setTargetedFramerate(desiredFps);
-                                    } catch (e) { }
+                                    } catch {
+                                        // not a number: keep the current target
+                                    }
                                 } else {
                                     this.out.p1isaac(ClientProt.CLIENT_CHEAT);
                                     this.out.p1(this.chatTyped.length - 1);
@@ -4303,6 +4305,7 @@ export class Client extends GameShell {
 
         let level: number;
         if (this.cutscene) {
+            World3D.roofMask = null;
             level = this.getTopLevelCutscene();
         } else {
             level = this.getTopLevel();
@@ -4625,86 +4628,135 @@ export class Client extends GameShell {
         return y - this.cameraY >= 800 || (this.levelTileFlags[this.currentLevel][this.cameraX >> 7][this.cameraZ >> 7] & 0x4) === 0 ? 3 : this.currentLevel;
     }
 
+    // custom: the 2004 client hid every upper floor in view as soon as any roofed tile sat between
+    // the camera and the player. Here only the building(s) in the way lose their upper floors:
+    // the roofed tiles found on that line are flood-filled into whole buildings, grown by one tile
+    // to take the eaves, and handed to World3D as a mask. Everything else keeps its roof.
+    private roofMask: Uint8Array | null = null;
+    private roofSeeds: Int32Array = new Int32Array(256);
+
     private getTopLevel(): number {
-        let top: number = 3;
-        if (this.cameraPitch < 310 && this.localPlayer) {
-            let cameraLocalTileX: number = this.cameraX >> 7;
-            let cameraLocalTileZ: number = this.cameraZ >> 7;
-            const playerLocalTileX: number = this.localPlayer.x >> 7;
-            const playerLocalTileZ: number = this.localPlayer.z >> 7;
-            if (this.levelTileFlags && (this.levelTileFlags[this.currentLevel][cameraLocalTileX][cameraLocalTileZ] & 0x4) !== 0) {
-                top = this.currentLevel;
+        World3D.roofMask = null;
+        const flags: Uint8Array[][] | null = this.levelTileFlags;
+        if (!flags || !this.localPlayer || this.cameraPitch >= 310) {
+            return 3;
+        }
+
+        const level: number = this.currentLevel;
+        const size: number = CollisionConstants.SIZE;
+        const roofed = (x: number, z: number): boolean => x >= 0 && z >= 0 && x < size && z < size && (flags[level][x][z] & 0x4) !== 0;
+
+        let seedCount: number = 0;
+        const addSeed = (x: number, z: number): void => {
+            if (roofed(x, z) && seedCount < this.roofSeeds.length) {
+                this.roofSeeds[seedCount++] = x * size + z;
             }
-            let tileDeltaX: number;
-            if (playerLocalTileX > cameraLocalTileX) {
-                tileDeltaX = playerLocalTileX - cameraLocalTileX;
-            } else {
-                tileDeltaX = cameraLocalTileX - playerLocalTileX;
-            }
-            let tileDeltaZ: number;
-            if (playerLocalTileZ > cameraLocalTileZ) {
-                tileDeltaZ = playerLocalTileZ - cameraLocalTileZ;
-            } else {
-                tileDeltaZ = cameraLocalTileZ - playerLocalTileZ;
-            }
-            let delta: number;
-            let accumulator: number;
-            if (tileDeltaX > tileDeltaZ) {
-                delta = ((tileDeltaZ * 65536) / tileDeltaX) | 0;
-                accumulator = 32768;
-                while (cameraLocalTileX !== playerLocalTileX) {
-                    if (cameraLocalTileX < playerLocalTileX) {
-                        cameraLocalTileX++;
-                    } else if (cameraLocalTileX > playerLocalTileX) {
-                        cameraLocalTileX--;
-                    }
-                    if (this.levelTileFlags && (this.levelTileFlags[this.currentLevel][cameraLocalTileX][cameraLocalTileZ] & 0x4) !== 0) {
-                        top = this.currentLevel;
-                    }
-                    accumulator += delta;
-                    if (accumulator >= 65536) {
-                        accumulator -= 65536;
-                        if (cameraLocalTileZ < playerLocalTileZ) {
-                            cameraLocalTileZ++;
-                        } else if (cameraLocalTileZ > playerLocalTileZ) {
-                            cameraLocalTileZ--;
-                        }
-                        if (this.levelTileFlags && (this.levelTileFlags[this.currentLevel][cameraLocalTileX][cameraLocalTileZ] & 0x4) !== 0) {
-                            top = this.currentLevel;
-                        }
-                    }
+        };
+
+        // walk the tiles from camera to player, as the original did
+        let x: number = this.cameraX >> 7;
+        let z: number = this.cameraZ >> 7;
+        const px: number = this.localPlayer.x >> 7;
+        const pz: number = this.localPlayer.z >> 7;
+        addSeed(x, z);
+        const dx: number = Math.abs(px - x);
+        const dz: number = Math.abs(pz - z);
+        let accumulator: number = 32768;
+        if (dx > dz) {
+            const delta: number = ((dz * 65536) / dx) | 0;
+            while (x !== px) {
+                x += x < px ? 1 : -1;
+                addSeed(x, z);
+                accumulator += delta;
+                if (accumulator >= 65536) {
+                    accumulator -= 65536;
+                    z += z < pz ? 1 : -1;
+                    addSeed(x, z);
                 }
-            } else {
-                delta = ((tileDeltaX * 65536) / tileDeltaZ) | 0;
-                accumulator = 32768;
-                while (cameraLocalTileZ !== playerLocalTileZ) {
-                    if (cameraLocalTileZ < playerLocalTileZ) {
-                        cameraLocalTileZ++;
-                    } else if (cameraLocalTileZ > playerLocalTileZ) {
-                        cameraLocalTileZ--;
-                    }
-                    if (this.levelTileFlags && (this.levelTileFlags[this.currentLevel][cameraLocalTileX][cameraLocalTileZ] & 0x4) !== 0) {
-                        top = this.currentLevel;
-                    }
-                    accumulator += delta;
-                    if (accumulator >= 65536) {
-                        accumulator -= 65536;
-                        if (cameraLocalTileX < playerLocalTileX) {
-                            cameraLocalTileX++;
-                        } else if (cameraLocalTileX > playerLocalTileX) {
-                            cameraLocalTileX--;
-                        }
-                        if (this.levelTileFlags && (this.levelTileFlags[this.currentLevel][cameraLocalTileX][cameraLocalTileZ] & 0x4) !== 0) {
-                            top = this.currentLevel;
+            }
+        } else if (dz > 0) {
+            const delta: number = ((dx * 65536) / dz) | 0;
+            while (z !== pz) {
+                z += z < pz ? 1 : -1;
+                addSeed(x, z);
+                accumulator += delta;
+                if (accumulator >= 65536) {
+                    accumulator -= 65536;
+                    x += x < px ? 1 : -1;
+                    addSeed(x, z);
+                }
+            }
+        }
+        addSeed(px, pz);
+
+        if (seedCount === 0) {
+            return 3;
+        }
+
+        if (!this.roofMask || this.roofMask.length !== size * size) {
+            this.roofMask = new Uint8Array(size * size);
+        } else {
+            this.roofMask.fill(0);
+        }
+        const mask: Uint8Array = this.roofMask;
+
+        // flood fill each building (value 2), capped so open roofed areas can't run away
+        const stack: number[] = [];
+        let filled: number = 0;
+        for (let i: number = 0; i < seedCount; i++) {
+            const seed: number = this.roofSeeds[i];
+            if (mask[seed] !== 0) {
+                continue;
+            }
+            mask[seed] = 2;
+            stack.push(seed);
+            while (stack.length > 0 && filled < 4096) {
+                const t: number = stack.pop()!;
+                filled++;
+                const tx: number = (t / size) | 0;
+                const tz: number = t % size;
+                if (roofed(tx + 1, tz) && mask[t + size] === 0) {
+                    mask[t + size] = 2;
+                    stack.push(t + size);
+                }
+                if (roofed(tx - 1, tz) && mask[t - size] === 0) {
+                    mask[t - size] = 2;
+                    stack.push(t - size);
+                }
+                if (roofed(tx, tz + 1) && mask[t + 1] === 0) {
+                    mask[t + 1] = 2;
+                    stack.push(t + 1);
+                }
+                if (roofed(tx, tz - 1) && mask[t - 1] === 0) {
+                    mask[t - 1] = 2;
+                    stack.push(t - 1);
+                }
+            }
+            stack.length = 0;
+        }
+
+        // grow by one tile (value 1) so roof eaves and gable edges go too
+        for (let tx: number = 0; tx < size; tx++) {
+            for (let tz: number = 0; tz < size; tz++) {
+                const t: number = tx * size + tz;
+                if (mask[t] !== 2) {
+                    continue;
+                }
+                for (let ox: number = -1; ox <= 1; ox++) {
+                    for (let oz: number = -1; oz <= 1; oz++) {
+                        const nx: number = tx + ox;
+                        const nz: number = tz + oz;
+                        if (nx >= 0 && nz >= 0 && nx < size && nz < size && mask[nx * size + nz] === 0) {
+                            mask[nx * size + nz] = 1;
                         }
                     }
                 }
             }
         }
-        if (this.localPlayer && this.levelTileFlags && (this.levelTileFlags[this.currentLevel][this.localPlayer.x >> 7][this.localPlayer.z >> 7] & 0x4) !== 0) {
-            top = this.currentLevel;
-        }
-        return top;
+
+        World3D.roofMask = mask;
+        World3D.roofMaskLevel = level;
+        return 3;
     }
 
     private draw2DEntityElements(): void {
@@ -5047,7 +5099,7 @@ export class Client extends GameShell {
         }
 
         if (this.displayFps) {
-            let x: number = 507;
+            const x: number = 507;
             let y: number = 20;
 
             let color: number = Colors.YELLOW;
@@ -6576,7 +6628,7 @@ export class Client extends GameShell {
                         } else {
                             this.addMessage(3, filtered, JString.formatName(JString.fromBase37(from)));
                         }
-                    } catch (e) {
+                    } catch {
                         // signlink.reporterror("cde1"); TODO?
                     }
                 }
@@ -7592,7 +7644,7 @@ export class Client extends GameShell {
                         } else {
                             this.addMessage(2, filtered, player.name);
                         }
-                    } catch (e) {
+                    } catch {
                         // signlink.reporterror("cde2");
                     }
                 }
@@ -8907,7 +8959,7 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 0)) + text.substring(index + 2);
-                            // eslint-disable-next-line no-constant-condition
+                             
                         } while (true);
 
                         do {
@@ -8917,7 +8969,7 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 1)) + text.substring(index + 2);
-                            // eslint-disable-next-line no-constant-condition
+                             
                         } while (true);
 
                         do {
@@ -8927,7 +8979,7 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 2)) + text.substring(index + 2);
-                            // eslint-disable-next-line no-constant-condition
+                             
                         } while (true);
 
                         do {
@@ -8937,7 +8989,7 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 3)) + text.substring(index + 2);
-                            // eslint-disable-next-line no-constant-condition
+                             
                         } while (true);
 
                         do {
@@ -8947,7 +8999,7 @@ export class Client extends GameShell {
                             }
 
                             text = text.substring(0, index) + this.getIntString(this.executeClientscript1(child, 4)) + text.substring(index + 2);
-                            // eslint-disable-next-line no-constant-condition
+                             
                         } while (true);
                     }
 
@@ -9181,7 +9233,7 @@ export class Client extends GameShell {
             let register: number = 0;
             let pc: number = 0;
 
-            // eslint-disable-next-line no-constant-condition
+             
             while (true) {
                 const opcode: number = script[pc++];
                 if (opcode === 0) {
@@ -9257,7 +9309,7 @@ export class Client extends GameShell {
                     register += (varp & (0x1 << lsb)) === 0 ? 0 : 1;
                 }
             }
-        } catch (e) {
+        } catch {
             return -1;
         }
     }
@@ -9891,7 +9943,7 @@ export class Client extends GameShell {
             let kit: number = this.designIdentikits[part];
 
             if (kit !== -1) {
-                // eslint-disable-next-line no-constant-condition
+                 
                 while (true) {
                     if (direction === 0) {
                         kit--;
@@ -10034,7 +10086,7 @@ export class Client extends GameShell {
         } else if (this.chatInterfaceId !== -1) {
             this.drawInterface(Component.instances[this.chatInterfaceId], 0, 0, 0);
         } else if (this.stickyChatInterfaceId === -1) {
-            let font: PixFont | null = this.fontPlain12;
+            const font: PixFont | null = this.fontPlain12;
             let line: number = 0;
             Pix2D.setBounds(0, 0, 463, 77);
             for (let i: number = 0; i < 100; i++) {

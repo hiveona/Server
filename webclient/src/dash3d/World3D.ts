@@ -56,6 +56,11 @@ export default class World3D {
     private static maxDrawTileZ: number = 0;
 
     static topLevel: number = 0;
+
+    // custom: hide upper floors only over the tiles in this mask (x * maxTileZ + z), instead of
+    // over the whole world. Set by the client each frame from the building the camera looks into.
+    static roofMask: Uint8Array | null = null;
+    static roofMaskLevel: number = 0;
     private static tilesRemaining: number = 0;
     private static takingInput: boolean = false;
 
@@ -1033,6 +1038,13 @@ export default class World3D {
                         continue;
                     }
 
+                    if (World3D.roofMask && tile.drawLevel > World3D.roofMaskLevel && World3D.roofMask[x * this.maxTileZ + z] !== 0) {
+                        tile.groundVisible = false;
+                        tile.update = false;
+                        tile.checkLocSpans = 0;
+                        continue;
+                    }
+
                     if (tile.drawLevel <= topLevel && (World3D.visibilityMap[x + 25 - World3D.eyeTileX][z + 25 - World3D.eyeTileZ] || this.levelHeightmaps[level][x][z] - eyeY >= 2000)) {
                         tile.groundVisible = true;
                         tile.update = true;
@@ -1251,8 +1263,10 @@ export default class World3D {
     }
 
     private updateActiveOccluders(): void {
-        const count: number = World3D.levelOccluderCount[World3D.topLevel];
-        const occluders: (Occlude | null)[] = World3D.levelOccluders[World3D.topLevel];
+        // custom: with a roof hidden, upper-floor walls must not hide what is under them
+        const occluderLevel: number = World3D.roofMask ? World3D.roofMaskLevel : World3D.topLevel;
+        const count: number = World3D.levelOccluderCount[occluderLevel];
+        const occluders: (Occlude | null)[] = World3D.levelOccluders[occluderLevel];
         World3D.activeOccluderCount = 0;
         for (let i: number = 0; i < count; i++) {
             const occluder: Occlude | null = occluders[i];
@@ -1382,7 +1396,7 @@ export default class World3D {
     private drawTile(next: Ground, checkAdjacent: boolean, loopCycle: number): void {
         World3D.drawTileQueue.addTail(next);
 
-        // eslint-disable-next-line no-constant-condition
+         
         while (true) {
             let tile: Ground | null;
 
@@ -1728,7 +1742,7 @@ export default class World3D {
                     }
                 }
 
-                // eslint-disable-next-line no-constant-condition
+                 
                 while (true) {
                     let farthestDistance: number = -50;
                     let farthestIndex: number = -1;
