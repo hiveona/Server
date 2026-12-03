@@ -1,0 +1,36 @@
+// Browser entry: runs the whole game world inside a Web Worker.
+import FontType from '#/cache/config/FontType.js';
+import WordEnc from '#/cache/wordenc/WordEnc.js';
+import World from '#/engine/World.js';
+import WorkerServer from '#/server/worker/WorkerServer.js';
+
+const world = World as any;
+
+FontType.load('data/pack');
+WordEnc.load('data/pack');
+world.reload();
+world.gameMap.init();
+
+await World.start(false, true);
+
+new WorkerServer().start();
+
+// The engine skips autosaves inside a web worker. On a phone people often just
+// close the tab, so save every 30 seconds and whenever the page is hidden.
+function autosave() {
+    for (const player of world.players) {
+        world.loginThread.postMessage({ type: 'player_autosave', username: player.username, save: player.save() });
+    }
+}
+setInterval(autosave, 30_000);
+
+const serverHandler = self.onmessage!;
+self.onmessage = (e: MessageEvent) => {
+    if (e.data?.type === 'autosave') {
+        autosave();
+        return;
+    }
+    serverHandler.call(self, e);
+};
+
+self.postMessage({ type: 'ready' });
