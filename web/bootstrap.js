@@ -110,6 +110,8 @@
 (() => {
     const KEY = 'singleplayer.username';
     const PASSWORD = 'singleplayer'; // the single-player world does not check passwords
+    const DEFAULT_NAME = 'Player'; // used the very first time, before anyone has logged in
+    const CHOOSE = 'singleplayer.choose'; // set by "Switch player" to show the title screen once
     let tries = 0;
 
     const timer = setInterval(() => {
@@ -131,20 +133,22 @@
             }
         };
 
-        let saved = null;
+        let name = DEFAULT_NAME;
         try {
-            saved = localStorage.getItem(KEY);
+            if (sessionStorage.getItem(CHOOSE)) {
+                sessionStorage.removeItem(CHOOSE);
+                return; // the player asked to pick a name this time
+            }
+            name = localStorage.getItem(KEY) || DEFAULT_NAME;
         } catch {
             /* storage unavailable */
         }
-        if (saved) {
-            c.usernameInput = saved;
-            c.titleScreenState = 2;
-            c.tryLogin(saved, PASSWORD, false);
-        }
+        c.usernameInput = name;
+        c.titleScreenState = 2;
+        c.tryLogin(name, PASSWORD, false);
     }, 250);
 
-    // "Switch player" link: forget the saved name and go back to the title screen
+    // "Switch player" link: show the title screen once so another name can be used
     window.addEventListener('DOMContentLoaded', () => {
         const controls = document.getElementById('controls');
         if (!controls) return;
@@ -155,7 +159,7 @@
         link.onclick = e => {
             e.preventDefault();
             try {
-                localStorage.removeItem(KEY);
+                sessionStorage.setItem(CHOOSE, '1');
             } catch {
                 /* storage unavailable */
             }
