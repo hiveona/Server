@@ -80,6 +80,7 @@
 
     let layout = load(LAYOUT_KEY, null);
     if (layout !== 'mobile' && layout !== 'classic') layout = isTouch() ? 'mobile' : 'classic';
+    window.__hudLayout = layout; // the page's own phone fitting stays out of the way of the HUD
     const setLayout = value => {
         store(LAYOUT_KEY, value);
         location.reload();
@@ -200,7 +201,7 @@
                     held = true;
                     click(start.p.x, start.p.y, true, start.t);
                     navigator.vibrate?.(15);
-                }, 450);
+                }, 300); // same hold time as the 3D view
             });
             node.addEventListener('pointermove', e => {
                 if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12) clearTimeout(timer);

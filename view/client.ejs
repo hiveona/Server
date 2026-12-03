@@ -214,6 +214,10 @@
 
         // custom: on phones, scale the game to fill the screen (best in landscape)
         function fitMobile() {
+            // the single-player mobile HUD lays the canvas out itself
+            if (window.__hudLayout === 'mobile' || document.getElementById('hud')) {
+                return;
+            }
             const canvas = document.getElementById('canvas');
             const vw = window.innerWidth;
             const vh = window.innerHeight;
