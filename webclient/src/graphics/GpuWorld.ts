@@ -556,20 +556,51 @@ export default class GpuWorld {
             if (!tex || !pal) {
                 continue;
             }
-            // only textures the client marks see-through drop their black texels
-            const translucent: boolean = !!(Pix3D as unknown as { textureTranslucent: boolean[] }).textureTranslucent[id];
+            // Like the client (Pix3D.getTexels), a texture is see-through when any of its texels is
+            // black after the 0xf8f8ff mask, and those texels are skipped. Work that out here rather
+            // than reading the client's flag, which is only set once the software renderer has used
+            // the texture (with the GPU renderer on it never is).
             const w: number = tex.width2d;
             const h: number = tex.height2d;
-            let o: number = id * TEX * TEX * 4;
+            const base: number = id * TEX * TEX * 4;
+            let o: number = base;
+            let r: number = 0;
+            let g: number = 0;
+            let b: number = 0;
+            let solid: number = 0;
+            let holes: boolean = false;
             for (let y: number = 0; y < TEX; y++) {
                 const row: number = ((y * h) / TEX) | 0;
                 for (let x: number = 0; x < TEX; x++) {
                     const i: number = tex.pixels[row * w + (((x * w) / TEX) | 0)] & 0xff;
                     const rgb: number = pal[i];
+                    const clear: boolean = (rgb & 0xf8f8ff) === 0;
                     data[o++] = (rgb >> 16) & 0xff;
                     data[o++] = (rgb >> 8) & 0xff;
                     data[o++] = rgb & 0xff;
-                    data[o++] = translucent && rgb === 0 ? 0 : 255;
+                    data[o++] = clear ? 0 : 255;
+                    if (clear) {
+                        holes = true;
+                    } else {
+                        r += (rgb >> 16) & 0xff;
+                        g += (rgb >> 8) & 0xff;
+                        b += rgb & 0xff;
+                        solid++;
+                    }
+                }
+            }
+            if (holes && solid > 0) {
+                // Give the see-through texels the texture's average colour. Filtering and mipmaps
+                // blend neighbouring texels, and black there showed up as dark outlines on leaves.
+                const ar: number = (r / solid) | 0;
+                const ag: number = (g / solid) | 0;
+                const ab: number = (b / solid) | 0;
+                for (let k: number = base; k < base + TEX * TEX * 4; k += 4) {
+                    if (data[k + 3] === 0) {
+                        data[k] = ar;
+                        data[k + 1] = ag;
+                        data[k + 2] = ab;
+                    }
                 }
             }
         }
