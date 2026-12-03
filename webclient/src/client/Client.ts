@@ -182,6 +182,8 @@ export class Client extends GameShell {
     private crossY: number = 0;
     private crossCycle: number = 0;
     private crossMode: number = 0;
+    private orbitCameraFineX: number = 0; // custom: smooth camera follow
+    private orbitCameraFineZ: number = 0;
 
     private objDragArea: number = 0;
     private objGrabX: number = 0;
@@ -2868,16 +2870,30 @@ export class Client extends GameShell {
         }
         const orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX;
         const orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ;
-        if (this.orbitCameraX - orbitX < -500 || this.orbitCameraX - orbitX > 500 || this.orbitCameraZ - orbitZ < -500 || this.orbitCameraZ - orbitZ > 500) {
-            this.orbitCameraX = orbitX;
-            this.orbitCameraZ = orbitZ;
+        // custom: smooth follow. Ease a float position and publish it rounded, instead of
+        // integer steps that made the camera twitch. Resync if something else moved the camera.
+        let camX: number = this.orbitCameraFineX;
+        let camZ: number = this.orbitCameraFineZ;
+        if (Math.abs(Math.round(camX) - this.orbitCameraX) > 1 || Math.abs(Math.round(camZ) - this.orbitCameraZ) > 1) {
+            camX = this.orbitCameraX;
+            camZ = this.orbitCameraZ;
         }
-        if (this.orbitCameraX !== orbitX) {
-            this.orbitCameraX += ((orbitX - this.orbitCameraX) / 16) | 0;
+        if (camX - orbitX < -500 || camX - orbitX > 500 || camZ - orbitZ < -500 || camZ - orbitZ > 500) {
+            camX = orbitX;
+            camZ = orbitZ;
         }
-        if (this.orbitCameraZ !== orbitZ) {
-            this.orbitCameraZ += ((orbitZ - this.orbitCameraZ) / 16) | 0;
+        camX += (orbitX - camX) / 16;
+        camZ += (orbitZ - camZ) / 16;
+        if (Math.abs(orbitX - camX) < 0.5) {
+            camX = orbitX;
         }
+        if (Math.abs(orbitZ - camZ) < 0.5) {
+            camZ = orbitZ;
+        }
+        this.orbitCameraFineX = camX;
+        this.orbitCameraFineZ = camZ;
+        this.orbitCameraX = Math.round(camX);
+        this.orbitCameraZ = Math.round(camZ);
         if (this.actionKey[1] === 1) {
             this.orbitCameraYawVelocity += ((-this.orbitCameraYawVelocity - 24) / 2) | 0;
         } else if (this.actionKey[2] === 1) {
@@ -3529,31 +3545,33 @@ export class Client extends GameShell {
             }
 
             entity.secondarySeqId = seqId;
-            let moveSpeed: number = 4;
+            // custom: steady walking. One tile (128) per 600 ms tick = 128/30 units a cycle, kept as a
+            // fraction, instead of 4 a cycle that fell behind and then jumped to 6 or 8 to catch up.
+            let speed: number = 128 / 30;
             if (entity.yaw !== entity.dstYaw && entity.targetId === -1) {
-                moveSpeed = 2;
+                speed *= 0.75;
             }
 
             if (entity.routeLength > 2) {
-                moveSpeed = 6;
-            }
-
-            if (entity.routeLength > 3) {
-                moveSpeed = 8;
+                speed *= Math.min(2, 1 + (entity.routeLength - 2) * 0.25);
             }
 
             if (entity.seqTrigger > 0 && entity.routeLength > 1) {
-                moveSpeed = 8;
+                speed = 256 / 30;
                 entity.seqTrigger--;
             }
 
             if (entity.routeRun[entity.routeLength - 1]) {
-                moveSpeed <<= 0x1;
+                speed *= 2;
             }
 
-            if (moveSpeed >= 8 && entity.secondarySeqId === entity.seqWalkId && entity.seqRunId !== -1) {
+            if (speed >= 8 && entity.secondarySeqId === entity.seqWalkId && entity.seqRunId !== -1) {
                 entity.secondarySeqId = entity.seqRunId;
             }
+
+            entity.stepFraction += speed;
+            const moveSpeed: number = entity.stepFraction | 0;
+            entity.stepFraction -= moveSpeed;
 
             if (x < dstX) {
                 entity.x += moveSpeed;
