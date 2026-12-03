@@ -7,6 +7,7 @@ import { Int32Array2d, TypedArray1d } from '#/util/Arrays.js';
 // noinspection JSSuspiciousNameCombination,DuplicatedCode
 export default class Pix3D extends Pix2D {
     static lowMemory: boolean = false;
+    static skipRaster: boolean = false; // custom: GPU renderer draws the 3D world instead
 
     static reciprocal15: Int32Array = new Int32Array(512);
     static reciprocal16: Int32Array = new Int32Array(2048);
@@ -88,7 +89,7 @@ export default class Pix3D extends Pix2D {
                     this.textures[i]?.crop();
                 }
                 this.textureCount++;
-            } catch (err) {
+            } catch {
                 /* empty */
             }
         }
@@ -233,6 +234,9 @@ export default class Pix3D extends Pix2D {
     }
 
     static fillGouraudTriangle(xA: number, xB: number, xC: number, yA: number, yB: number, yC: number, colorA: number, colorB: number, colorC: number): void {
+        if (Pix3D.skipRaster) {
+            return;
+        }
         let xStepAB: number = 0;
         let colorStepAB: number = 0;
         if (yB !== yA) {
@@ -856,6 +860,9 @@ export default class Pix3D extends Pix2D {
     }
 
     static fillTriangle(x0: number, x1: number, x2: number, y0: number, y1: number, y2: number, color: number): void {
+        if (Pix3D.skipRaster) {
+            return;
+        }
         let xStepAB: number = 0;
         if (y1 !== y0) {
             xStepAB = (((x1 - x0) << 16) / (y1 - y0)) | 0;
@@ -1298,6 +1305,9 @@ export default class Pix3D extends Pix2D {
         tzC: number,
         texture: number
     ): void {
+        if (Pix3D.skipRaster) {
+            return;
+        }
         const texels: Int32Array | null = this.getTexels(texture);
         this.opaque = !this.textureTranslucent[texture];
 

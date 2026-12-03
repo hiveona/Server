@@ -47,6 +47,7 @@ import { canvas2d } from '#/graphics/Canvas.js';
 import { Colors } from '#/graphics/Colors.js';
 import Pix2D from '#/graphics/Pix2D.js';
 import Pix3D from '#/graphics/Pix3D.js';
+import GpuWorld from '#/graphics/GpuWorld.js';
 import Model from '#/graphics/Model.js';
 import Pix8 from '#/graphics/Pix8.js';
 import Pix24 from '#/graphics/Pix24.js';
@@ -4350,8 +4351,15 @@ export class Client extends GameShell {
         Model.pickedCount = 0;
         Model.mouseX = this.mouseX - 8;
         Model.mouseY = this.mouseY - 11;
-        Pix2D.clear();
+        if (GpuWorld.enabled && GpuWorld.gl) {
+            // custom: GPU renderer. Fill the view with the key colour the page replaces with its own 3D picture
+            Pix2D.fillRect2d(0, 0, Pix2D.width2d, Pix2D.height2d, GpuWorld.KEY);
+        } else {
+            Pix2D.clear();
+        }
+        GpuWorld.begin(this.cameraX, this.cameraY, this.cameraZ, this.cameraYaw, this.cameraPitch);
         this.scene?.draw(this.cameraX, this.cameraY, this.cameraZ, level, this.cameraYaw, this.cameraPitch, this.loopCycle);
+        GpuWorld.end();
         this.scene?.clearTemporaryLocs();
         this.draw2DEntityElements();
         this.drawTileHint();

@@ -1,6 +1,7 @@
 import { CollisionConstants } from '#/dash3d/CollisionMap.js';
 import { LocAngle } from '#/dash3d/LocAngle.js';
 import Occlude from '#/dash3d/Occlude.js';
+import GpuWorld from '#/graphics/GpuWorld.js';
 
 import Entity from '#/dash3d/entity/Entity.js';
 
@@ -226,6 +227,7 @@ export default class World3D {
     private tmpMergeIndex: number = 0;
 
     constructor(levelHeightmaps: Int32Array[][], maxTileZ: number, maxLevel: number, maxTileX: number) {
+        GpuWorld.textureHsl = World3D.TEXTURE_HSL;
         this.maxLevel = maxLevel;
         this.maxTileX = maxTileX;
         this.maxTileZ = maxTileZ;
@@ -1940,6 +1942,9 @@ export default class World3D {
     }
 
     private drawTileUnderlay(underlay: TileUnderlay, level: number, tileX: number, tileZ: number, sinEyePitch: number, cosEyePitch: number, sinEyeYaw: number, cosEyeYaw: number): void {
+        if (GpuWorld.recording) {
+            GpuWorld.addUnderlay(underlay, this.levelHeightmaps[level], tileX, tileZ); // custom: GPU renderer
+        }
         let x3: number;
         let x0: number = (x3 = (tileX << 7) - World3D.eyeX);
         let z1: number;
@@ -2053,6 +2058,9 @@ export default class World3D {
     }
 
     private drawTileOverlay(tileX: number, tileZ: number, overlay: TileOverlay, sinEyePitch: number, cosEyePitch: number, sinEyeYaw: number, cosEyeYaw: number): void {
+        if (GpuWorld.recording) {
+            GpuWorld.addOverlay(overlay); // custom: GPU renderer
+        }
         let vertexCount: number = overlay.vertexX.length;
 
         for (let i: number = 0; i < vertexCount; i++) {

@@ -1,0 +1,707 @@
+import Pix3D from '#/graphics/Pix3D.js';
+
+import type Model from '#/graphics/Model.js';
+import type TileUnderlay from '#/dash3d/type/TileUnderlay.js';
+import type TileOverlay from '#/dash3d/type/TileOverlay.js';
+
+// custom: GPU renderer (beta).
+//
+// The software renderer still walks the scene every frame: it decides what is visible (draw
+// distance, hidden roofs, occlusion) and works out what is under the finger or mouse. While
+// GPU mode is on it stops filling pixels, and every tile and model it would have painted is
+// recorded here instead. The page's WebGL2 canvas (web/fx.js) then draws that list at the
+// screen's real resolution, with a depth buffer and distance fog, and lays the client's own
+// 2D bits (names, hitsplats, the tile marker) on top.
+//
+// Coordinates follow the client: x east, z north, y down, 128 units per tile. Everything is
+// stored relative to the camera so float precision stays good.
+
+const enum Layout {
+    STRIDE = 28, // bytes per vertex: position (3 floats), texture u, v, layer (3 floats), colour (4 bytes)
+    WORDS = 7
+}
+
+const TEX = 128; // texture size in the GPU texture array
+
+type Entry = {
+    vao: WebGLVertexArrayObject;
+    buf: WebGLBuffer;
+    opaque: number; // vertex counts
+    alpha: number;
+    sum: number;
+    frame: number;
+};
+
+type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number };
+
+const NEAR = 50;
+const FAR = 6000; // matches the software far plane (raised for camera zoom)
+
+const VERT = `#version 300 es
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec4 a_col;
+layout(location = 2) in vec3 a_uvt;
+uniform vec2 u_yaw;   // model yaw: sin, cos
+uniform vec3 u_off;   // model position relative to the camera
+uniform vec4 u_cam;   // camera: sin yaw, cos yaw, sin pitch, cos pitch
+uniform vec2 u_proj;  // focal length over half the view size
+out vec4 v_col;
+out vec3 v_uvt;
+out float v_dist;
+void main() {
+    vec3 p = vec3(a_pos.z * u_yaw.x + a_pos.x * u_yaw.y, a_pos.y, a_pos.z * u_yaw.y - a_pos.x * u_yaw.x) + u_off;
+    float xv = p.z * u_cam.x + p.x * u_cam.y;
+    float zv = p.z * u_cam.y - p.x * u_cam.x;
+    float yv = p.y * u_cam.w - zv * u_cam.z;
+    float zz = p.y * u_cam.z + zv * u_cam.w;
+    const float n = ${NEAR}.0;
+    const float f = ${FAR}.0;
+    gl_Position = vec4(xv * u_proj.x, -yv * u_proj.y, zz * (f + n) / (f - n) - 2.0 * f * n / (f - n), zz);
+    v_col = a_col;
+    v_uvt = a_uvt;
+    v_dist = length(p.xz); // the software draw distance is counted from the camera's tile, along the ground
+}`;
+
+const FRAG = `#version 300 es
+precision mediump float;
+precision mediump sampler2DArray;
+in vec4 v_col;
+in vec3 v_uvt;
+in float v_dist;
+uniform sampler2DArray u_tex;
+uniform vec3 u_fog;
+uniform vec2 u_fogRange;
+uniform float u_night;
+uniform float u_dusk;
+uniform float u_grade;
+out vec4 o_col;
+
+vec3 grade(vec3 c, float k) {
+    c = mix(c, (c - 0.5) * 1.1 + 0.5, k);
+    float l = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(c, mix(vec3(l), c, 1.2), k);
+    return c * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), k);
+}
+
+void main() {
+    vec3 c = v_col.rgb;
+    if (v_uvt.z >= 0.0) {
+        vec4 t = texture(u_tex, v_uvt);
+        if (t.a < 0.5) discard; // see-through texels (fences, leaves)
+        c *= t.rgb;
+    }
+    c = grade(c, u_grade);
+    float lum = dot(c, vec3(0.299, 0.587, 0.114));
+    float glow = smoothstep(0.65, 0.95, lum);
+    c = mix(c, c * vec3(0.5, 0.6, 0.9) * 0.75 + c * glow * 0.6, u_night);
+    c *= 1.0 + u_dusk * vec3(0.12, 0.02, -0.1);
+    float fog = smoothstep(u_fogRange.x, u_fogRange.y, v_dist);
+    o_col = vec4(mix(clamp(c, 0.0, 1.0), u_fog, fog), v_col.a);
+}`;
+
+export default class GpuWorld {
+    // set by the page (web/fx.js) when it can draw for us
+    static gl: WebGL2RenderingContext | null = null;
+    static enabled: boolean = false;
+
+    // the client fills its 3D view with this colour; the page shows the GPU picture wherever it remains
+    static readonly KEY: number = 0xff00ff;
+
+    // true between begin() and end(): the software renderer records instead of painting
+    static recording: boolean = false;
+
+    static textureHsl: Int32Array | null = null; // World3D.TEXTURE_HSL, set by World3D
+
+    private static frame: number = 0;
+    private static hasFrame: boolean = false;
+    private static sinYaw: number = 0;
+    private static cosYaw: number = 1;
+    private static sinPitch: number = 0;
+    private static cosPitch: number = 1;
+    private static eyeX: number = 0;
+    private static eyeY: number = 0;
+    private static eyeZ: number = 0;
+
+    // terrain: rebuilt every frame from the tiles the software renderer visits
+    private static terrain: ArrayBuffer = new ArrayBuffer(Layout.STRIDE * 65536);
+    private static terrainF: Float32Array = new Float32Array(GpuWorld.terrain);
+    private static terrainU: Uint32Array = new Uint32Array(GpuWorld.terrain);
+    private static terrainCount: number = 0;
+    private static terrainEntry: Entry | null = null;
+
+    // models: one GPU buffer per model, reused while its vertices don't change
+    private static cache: WeakMap<Model, Entry> = new WeakMap();
+    private static live: Set<Entry> = new Set();
+    private static draws: Draw[] = [];
+    private static drawCount: number = 0;
+
+    private static prog: WebGLProgram | null = null;
+    private static u: Record<string, WebGLUniformLocation | null> = {};
+
+    static begin(eyeX: number, eyeY: number, eyeZ: number, eyeYaw: number, eyePitch: number): void {
+        if (!this.enabled || !this.gl) {
+            this.recording = false;
+            Pix3D.skipRaster = false;
+            return;
+        }
+        this.frame++;
+        this.recording = true;
+        Pix3D.skipRaster = true;
+        this.eyeX = eyeX;
+        this.eyeY = eyeY;
+        this.eyeZ = eyeZ;
+        this.sinYaw = Pix3D.sin[eyeYaw] / 65536;
+        this.cosYaw = Pix3D.cos[eyeYaw] / 65536;
+        this.sinPitch = Pix3D.sin[eyePitch] / 65536;
+        this.cosPitch = Pix3D.cos[eyePitch] / 65536;
+        this.terrainCount = 0;
+        this.drawCount = 0;
+    }
+
+    static end(): void {
+        if (!this.recording) {
+            return;
+        }
+        this.recording = false;
+        Pix3D.skipRaster = false;
+        this.hasFrame = true;
+
+        // free buffers of models not seen for a while (animation frames, despawned things)
+        if ((this.frame & 63) === 0) {
+            for (const e of this.live) {
+                if (this.frame - e.frame > 120) {
+                    this.free(e);
+                }
+            }
+        }
+    }
+
+    // ---- recording
+
+    private static rgb(hsl: number): number {
+        const rgb: number = Pix3D.hslPal[hsl & 0xffff];
+        // little-endian RGBA bytes
+        return 0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff);
+    }
+
+    private static averages: Int32Array = new Int32Array(50);
+
+    // the texture's mean colour, weighted by how often each colour appears in it
+    private static textureAverage(id: number): number {
+        if (id < 0 || id >= 50) {
+            return 0;
+        }
+        if (this.averages[id] !== 0) {
+            return this.averages[id];
+        }
+        const tex = Pix3D.textures[id];
+        const pal: Int32Array | null = Pix3D.texPal[id];
+        if (!tex || !pal) {
+            return Pix3D.getAverageTextureRGB(id);
+        }
+        let r: number = 0;
+        let g: number = 0;
+        let b: number = 0;
+        const px: Int8Array = tex.pixels;
+        for (let i: number = 0; i < px.length; i++) {
+            const c: number = pal[px[i] & 0xff];
+            r += (c >> 16) & 0xff;
+            g += (c >> 8) & 0xff;
+            b += c & 0xff;
+        }
+        const n: number = px.length || 1;
+        const rgb: number = (((r / n) | 0) << 16) | (((g / n) | 0) << 8) | ((b / n) | 0) || 1;
+        this.averages[id] = rgb;
+        return rgb;
+    }
+
+    // Textured faces: the software renderer picks one of four darker copies of the texture by
+    // shade (0 = full light, 127 = darkest, each step about an eighth darker). Until real textures
+    // land, the texture's average colour stands in, darkened the same way.
+    // true when the texture can be drawn for real (the colour is then only its light level)
+    private static hasTexture(texture: number): boolean {
+        return texture >= 0 && texture < 50 && !!Pix3D.textures[texture] && !!Pix3D.texPal[texture];
+    }
+
+    private static textured(texture: number, shade: number): number {
+        if (this.hasTexture(texture)) {
+            const k: number = Math.round(255 * (1 - (shade < 0 ? 0 : shade > 127 ? 127 : shade) / 256));
+            return 0xff000000 | (k << 16) | (k << 8) | k;
+        }
+        let rgb: number = this.textureAverage(texture);
+        if (rgb === 0 && this.textureHsl) {
+            rgb = Pix3D.hslPal[this.textureHsl[texture]];
+        }
+        const k: number = 1 - (shade < 0 ? 0 : shade > 127 ? 127 : shade) / 256;
+        const r: number = (((rgb >> 16) & 0xff) * k) | 0;
+        const g: number = (((rgb >> 8) & 0xff) * k) | 0;
+        const b: number = ((rgb & 0xff) * k) | 0;
+        return 0xff000000 | (b << 16) | (g << 8) | r;
+    }
+
+    private static growTerrain(): void {
+        const next: ArrayBuffer = new ArrayBuffer(this.terrain.byteLength * 2);
+        new Uint8Array(next).set(new Uint8Array(this.terrain));
+        this.terrain = next;
+        this.terrainF = new Float32Array(next);
+        this.terrainU = new Uint32Array(next);
+    }
+
+    private static vertex(x: number, y: number, z: number, color: number, u: number = 0, v: number = 0, tex: number = -1): void {
+        if ((this.terrainCount + 1) * Layout.STRIDE > this.terrain.byteLength) {
+            this.growTerrain();
+        }
+        const o: number = this.terrainCount * Layout.WORDS;
+        this.terrainF[o] = x - this.eyeX;
+        this.terrainF[o + 1] = y - this.eyeY;
+        this.terrainF[o + 2] = z - this.eyeZ;
+        this.terrainF[o + 3] = u;
+        this.terrainF[o + 4] = v;
+        this.terrainF[o + 5] = tex;
+        this.terrainU[o + 6] = color;
+        this.terrainCount++;
+    }
+
+    static addUnderlay(underlay: TileUnderlay, heights: Int32Array[], tileX: number, tileZ: number): void {
+        const x0: number = tileX << 7;
+        const z0: number = tileZ << 7;
+        const x1: number = x0 + 128;
+        const z1: number = z0 + 128;
+        const ySW: number = heights[tileX][tileZ];
+        const ySE: number = heights[tileX + 1][tileZ];
+        const yNE: number = heights[tileX + 1][tileZ + 1];
+        const yNW: number = heights[tileX][tileZ + 1];
+        const tex: number = underlay.textureId;
+        const col = (c: number): number => (tex === -1 ? this.rgb(c) : this.textured(tex, c));
+        const layer: number = this.hasTexture(tex) ? tex : -1;
+
+        // one texture repeat per tile
+        if (tex !== -1 || underlay.northeastColor !== 12345678) {
+            this.vertex(x1, yNE, z1, col(underlay.northeastColor), 1, 0, layer);
+            this.vertex(x0, yNW, z1, col(underlay.northwestColor), 0, 0, layer);
+            this.vertex(x1, ySE, z0, col(underlay.southeastColor), 1, 1, layer);
+        }
+        if (tex !== -1 || underlay.southwestColor !== 12345678) {
+            this.vertex(x0, ySW, z0, col(underlay.southwestColor), 0, 1, layer);
+            this.vertex(x1, ySE, z0, col(underlay.southeastColor), 1, 1, layer);
+            this.vertex(x0, yNW, z1, col(underlay.northwestColor), 0, 0, layer);
+        }
+    }
+
+    static addOverlay(overlay: TileOverlay): void {
+        const ids: Int32Array | null = overlay.triangleTextureIds;
+        const count: number = overlay.triangleVertexA.length;
+        // the tile this overlay sits on, for texture coordinates
+        let minX: number = overlay.vertexX[0];
+        let maxZ: number = overlay.vertexZ[0];
+        for (let i: number = 1; i < overlay.vertexX.length; i++) {
+            minX = Math.min(minX, overlay.vertexX[i]);
+            maxZ = Math.max(maxZ, overlay.vertexZ[i]);
+        }
+        const baseX: number = minX & ~127;
+        const topZ: number = ((maxZ - 1) & ~127) + 128;
+        for (let t: number = 0; t < count; t++) {
+            const tex: number = ids ? ids[t] : -1;
+            let ca: number, cb: number, cc: number;
+            if (tex === -1) {
+                if (overlay.triangleColorA[t] === 12345678) {
+                    continue;
+                }
+                ca = this.rgb(overlay.triangleColorA[t]);
+                cb = this.rgb(overlay.triangleColorB[t]);
+                cc = this.rgb(overlay.triangleColorC[t]);
+            } else {
+                ca = this.textured(tex, overlay.triangleColorA[t]);
+                cb = this.textured(tex, overlay.triangleColorB[t]);
+                cc = this.textured(tex, overlay.triangleColorC[t]);
+            }
+            const layer: number = this.hasTexture(tex) ? tex : -1;
+            for (const v of [overlay.triangleVertexA[t], overlay.triangleVertexB[t], overlay.triangleVertexC[t]]) {
+                const vx: number = overlay.vertexX[v];
+                const vz: number = overlay.vertexZ[v];
+                const color: number = v === overlay.triangleVertexA[t] ? ca : v === overlay.triangleVertexB[t] ? cb : cc;
+                this.vertex(vx, overlay.vertexY[v], vz, color, (vx - baseX) / 128, (topZ - vz) / 128, layer);
+            }
+        }
+    }
+
+    private static checksum(model: Model): number {
+        let s: number = (model.vertexCount * 7919 + model.faceCount) | 0;
+        const vx: Int32Array = model.vertexX;
+        const vy: Int32Array = model.vertexY;
+        const vz: Int32Array = model.vertexZ;
+        for (let v: number = 0; v < model.vertexCount; v++) {
+            s = (Math.imul(s, 31) + vx[v]) | 0;
+            s = (Math.imul(s, 31) + vy[v]) | 0;
+            s = (Math.imul(s, 31) + vz[v]) | 0;
+        }
+        const ca: Int32Array | null = model.faceColorA;
+        if (ca) {
+            for (let f: number = 0; f < model.faceCount; f += 7) {
+                s = (Math.imul(s, 31) + ca[f]) | 0;
+            }
+        }
+        return s;
+    }
+
+    static addModel(model: Model, yaw: number, relX: number, relY: number, relZ: number): void {
+        const gl: WebGL2RenderingContext | null = this.gl;
+        if (!gl || model.faceCount === 0) {
+            return;
+        }
+
+        const sum: number = this.checksum(model);
+        let e: Entry | undefined = this.cache.get(model);
+        if (!e || e.sum !== sum) {
+            if (e && e.frame === this.frame) {
+                // the same model object was reshaped for another entity this frame:
+                // give this pose its own buffer instead of overwriting the earlier one
+                e = this.newEntry(gl);
+            } else if (!e) {
+                e = this.newEntry(gl);
+            }
+            this.upload(gl, e, model);
+            e.sum = sum;
+            this.cache.set(model, e);
+        }
+        e.frame = this.frame;
+
+        let d: Draw | undefined = this.draws[this.drawCount];
+        if (!d) {
+            d = { e, sin: 0, cos: 1, x: 0, y: 0, z: 0 };
+            this.draws[this.drawCount] = d;
+        }
+        this.drawCount++;
+        d.e = e;
+        d.sin = yaw === 0 ? 0 : Pix3D.sin[yaw] / 65536;
+        d.cos = yaw === 0 ? 1 : Pix3D.cos[yaw] / 65536;
+        d.x = relX;
+        d.y = relY;
+        d.z = relZ;
+    }
+
+    private static newEntry(gl: WebGL2RenderingContext): Entry {
+        const vao: WebGLVertexArrayObject = gl.createVertexArray()!;
+        const buf: WebGLBuffer = gl.createBuffer()!;
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, Layout.STRIDE, 0);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, Layout.STRIDE, 24);
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 3, gl.FLOAT, false, Layout.STRIDE, 12);
+        gl.bindVertexArray(null);
+        const e: Entry = { vao, buf, opaque: 0, alpha: 0, sum: 0, frame: this.frame };
+        this.live.add(e);
+        return e;
+    }
+
+    private static free(e: Entry): void {
+        const gl: WebGL2RenderingContext | null = this.gl;
+        this.live.delete(e);
+        if (gl) {
+            gl.deleteVertexArray(e.vao);
+            gl.deleteBuffer(e.buf);
+        }
+    }
+
+    private static scratch: ArrayBuffer = new ArrayBuffer(Layout.STRIDE * 3 * 4096);
+
+    private static upload(gl: WebGL2RenderingContext, e: Entry, model: Model): void {
+        const faces: number = model.faceCount;
+        if (this.scratch.byteLength < faces * 3 * Layout.STRIDE) {
+            this.scratch = new ArrayBuffer(faces * 3 * Layout.STRIDE * 2);
+        }
+        const f32: Float32Array = new Float32Array(this.scratch);
+        const u32: Uint32Array = new Uint32Array(this.scratch);
+        const info: Int32Array | null = model.faceInfo;
+        const alphas: Int32Array | null = model.faceAlpha;
+        const ca: Int32Array | null = model.faceColorA;
+        const cb: Int32Array | null = model.faceColorB;
+        const cc: Int32Array | null = model.faceColorC;
+        const texIds: Int32Array | null = model.faceColor;
+        if (!ca || !cb || !cc) {
+            e.opaque = e.alpha = 0;
+            return;
+        }
+        const vx: Int32Array = model.vertexX;
+        const vy: Int32Array = model.vertexY;
+        const vz: Int32Array = model.vertexZ;
+
+        const put = (slot: number, v: number, color: number, u: number, t: number, layer: number): void => {
+            const o: number = slot * Layout.WORDS;
+            f32[o] = vx[v];
+            f32[o + 1] = vy[v];
+            f32[o + 2] = vz[v];
+            f32[o + 3] = u;
+            f32[o + 4] = t;
+            f32[o + 5] = layer;
+            u32[o + 6] = color >>> 0;
+        };
+
+        // opaque faces fill from the front, see-through faces from the back
+        let front: number = 0;
+        let back: number = faces * 3;
+        const uv: Float32Array = this.uv;
+        for (let f: number = 0; f < faces; f++) {
+            const type: number = info ? info[f] & 0x3 : 0;
+            let a: number, b: number, c: number;
+            let layer: number = -1;
+            if (type === 0) {
+                a = this.rgb(ca[f]);
+                b = this.rgb(cb[f]);
+                c = this.rgb(cc[f]);
+            } else if (type === 1) {
+                a = b = c = this.rgb(ca[f]);
+            } else {
+                const id: number = texIds ? texIds[f] : -1;
+                a = this.textured(id, ca[f]);
+                if (type === 3) {
+                    b = c = a;
+                } else {
+                    b = this.textured(id, cb[f]);
+                    c = this.textured(id, cc[f]);
+                }
+                if (this.hasTexture(id) && info) {
+                    layer = id;
+                    this.faceUv(model, f, info[f] >> 2, uv);
+                }
+            }
+            const alpha: number = alphas ? alphas[f] : 0;
+            let slot: number;
+            if (alpha === 0) {
+                slot = front;
+                front += 3;
+            } else {
+                back -= 3;
+                slot = back;
+                const keep: number = (255 - alpha) << 24;
+                a = (a & 0xffffff) | keep;
+                b = (b & 0xffffff) | keep;
+                c = (c & 0xffffff) | keep;
+            }
+            if (layer >= 0) {
+                put(slot, model.faceVertexA[f], a, uv[0], uv[1], layer);
+                put(slot + 1, model.faceVertexB[f], b, uv[2], uv[3], layer);
+                put(slot + 2, model.faceVertexC[f], c, uv[4], uv[5], layer);
+            } else {
+                put(slot, model.faceVertexA[f], a, 0, 0, -1);
+                put(slot + 1, model.faceVertexB[f], b, 0, 0, -1);
+                put(slot + 2, model.faceVertexC[f], c, 0, 0, -1);
+            }
+        }
+
+        // close the gap so the buffer is [opaque..., see-through...]
+        const alphaVerts: number = faces * 3 - back;
+        if (back !== front) {
+            new Uint8Array(this.scratch).copyWithin(front * Layout.STRIDE, back * Layout.STRIDE, faces * 3 * Layout.STRIDE);
+        }
+        e.opaque = front;
+        e.alpha = alphaVerts;
+        gl.bindBuffer(gl.ARRAY_BUFFER, e.buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(this.scratch, 0, (front + alphaVerts) * Layout.STRIDE), gl.DYNAMIC_DRAW);
+    }
+
+    private static uv: Float32Array = new Float32Array(6);
+
+    // Texture coordinates for a textured face. The model gives three points P, M, N per texture
+    // mapping: P is the texture's corner, P->M runs along u and P->N along v. Each face corner is
+    // projected onto those two axes.
+    private static faceUv(model: Model, face: number, mapping: number, out: Float32Array): void {
+        const p: number = model.texturedVertexA[mapping];
+        const m: number = model.texturedVertexB[mapping];
+        const n: number = model.texturedVertexC[mapping];
+        const vx: Int32Array = model.vertexX;
+        const vy: Int32Array = model.vertexY;
+        const vz: Int32Array = model.vertexZ;
+        const ax: number = vx[m] - vx[p], ay: number = vy[m] - vy[p], az: number = vz[m] - vz[p];
+        const bx: number = vx[n] - vx[p], by: number = vy[n] - vy[p], bz: number = vz[n] - vz[p];
+        const aa: number = ax * ax + ay * ay + az * az;
+        const bb: number = bx * bx + by * by + bz * bz;
+        const ab: number = ax * bx + ay * by + az * bz;
+        const det: number = aa * bb - ab * ab;
+        const corners: number[] = [model.faceVertexA[face], model.faceVertexB[face], model.faceVertexC[face]];
+        for (let i: number = 0; i < 3; i++) {
+            const v: number = corners[i];
+            const dx: number = vx[v] - vx[p], dy: number = vy[v] - vy[p], dz: number = vz[v] - vz[p];
+            const da: number = dx * ax + dy * ay + dz * az;
+            const db: number = dx * bx + dy * by + dz * bz;
+            if (det === 0) {
+                out[i * 2] = aa ? da / aa : 0;
+                out[i * 2 + 1] = bb ? db / bb : 0;
+            } else {
+                out[i * 2] = (da * bb - db * ab) / det;
+                out[i * 2 + 1] = (db * aa - da * ab) / det;
+            }
+        }
+    }
+
+    // ---- textures
+
+    private static texArray: WebGLTexture | null = null;
+
+    private static uploadTextures(gl: WebGL2RenderingContext): void {
+        const data: Uint8Array = new Uint8Array(TEX * TEX * 4 * 50);
+        for (let id: number = 0; id < 50; id++) {
+            const tex = Pix3D.textures[id];
+            const pal: Int32Array | null = Pix3D.texPal[id];
+            if (!tex || !pal) {
+                continue;
+            }
+            // only textures the client marks see-through drop their black texels
+            const translucent: boolean = !!(Pix3D as unknown as { textureTranslucent: boolean[] }).textureTranslucent[id];
+            const w: number = tex.width2d;
+            const h: number = tex.height2d;
+            let o: number = id * TEX * TEX * 4;
+            for (let y: number = 0; y < TEX; y++) {
+                const row: number = ((y * h) / TEX) | 0;
+                for (let x: number = 0; x < TEX; x++) {
+                    const i: number = tex.pixels[row * w + (((x * w) / TEX) | 0)] & 0xff;
+                    const rgb: number = pal[i];
+                    data[o++] = (rgb >> 16) & 0xff;
+                    data[o++] = (rgb >> 8) & 0xff;
+                    data[o++] = rgb & 0xff;
+                    data[o++] = translucent && rgb === 0 ? 0 : 255;
+                }
+            }
+        }
+        const t: WebGLTexture = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
+        gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TEX, TEX, 50, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        this.texArray = t;
+    }
+
+    // ---- drawing (called by the page)
+
+    private static compile(gl: WebGL2RenderingContext): void {
+        const shader = (kind: number, src: string): WebGLShader => {
+            const s: WebGLShader = gl.createShader(kind)!;
+            gl.shaderSource(s, src);
+            gl.compileShader(s);
+            if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+                throw new Error(gl.getShaderInfoLog(s) ?? 'shader');
+            }
+            return s;
+        };
+        const p: WebGLProgram = gl.createProgram()!;
+        gl.attachShader(p, shader(gl.VERTEX_SHADER, VERT));
+        gl.attachShader(p, shader(gl.FRAGMENT_SHADER, FRAG));
+        gl.linkProgram(p);
+        if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+            throw new Error(gl.getProgramInfoLog(p) ?? 'link');
+        }
+        this.prog = p;
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex']) {
+            this.u[name] = gl.getUniformLocation(p, name);
+        }
+    }
+
+    // Draws the last recorded frame into the given rectangle (GL pixels, origin bottom-left).
+    // viewW/viewH are the client's own 3D view size (512x334), which fixes the field of view.
+    static render(x: number, y: number, w: number, h: number, viewW: number, viewH: number, night: number, dusk: number, grade: number): boolean {
+        const gl: WebGL2RenderingContext | null = this.gl;
+        if (!gl || !this.hasFrame) {
+            return false;
+        }
+        if (!this.prog) {
+            this.compile(gl);
+        }
+        if (!this.texArray && Pix3D.texPal[0]) {
+            this.uploadTextures(gl);
+        }
+
+        const fog: [number, number, number] = [0.62 - 0.45 * night + 0.12 * dusk, 0.72 - 0.5 * night, 0.86 - 0.45 * night - 0.1 * dusk];
+
+        gl.enable(gl.SCISSOR_TEST);
+        gl.scissor(x, y, w, h);
+        gl.viewport(x, y, w, h);
+        gl.clearColor(fog[0], fog[1], fog[2], 1);
+        gl.clearDepth(1);
+        gl.depthMask(true);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.enable(gl.CULL_FACE);
+        gl.frontFace(gl.CCW);
+        gl.disable(gl.BLEND);
+
+        gl.useProgram(this.prog);
+        const u = this.u;
+        gl.uniform4f(u.u_cam, this.sinYaw, this.cosYaw, this.sinPitch, this.cosPitch);
+        gl.uniform2f(u.u_proj, 512 / (viewW / 2), 512 / (viewH / 2));
+        gl.uniform3f(u.u_fog, fog[0], fog[1], fog[2]);
+        gl.uniform2f(u.u_fogRange, 2700, 3200); // fade out before the 25-tile edge
+        gl.uniform1f(u.u_night, night);
+        gl.uniform1f(u.u_dusk, dusk);
+        gl.uniform1f(u.u_grade, grade);
+        gl.uniform1i(u.u_tex, 1);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
+        gl.activeTexture(gl.TEXTURE0);
+
+        // terrain
+        if (this.terrainCount > 0) {
+            if (!this.terrainEntry) {
+                this.terrainEntry = this.newEntry(gl);
+                this.live.delete(this.terrainEntry); // never expires
+            }
+            gl.bindBuffer(gl.ARRAY_BUFFER, this.terrainEntry.buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(this.terrain, 0, this.terrainCount * Layout.STRIDE), gl.STREAM_DRAW);
+            gl.bindVertexArray(this.terrainEntry.vao);
+            gl.uniform2f(u.u_yaw, 0, 1);
+            gl.uniform3f(u.u_off, 0, 0, 0);
+            gl.disable(gl.CULL_FACE);
+            gl.drawArrays(gl.TRIANGLES, 0, this.terrainCount);
+            gl.enable(gl.CULL_FACE);
+        }
+
+        // solid model faces
+        for (let i: number = 0; i < this.drawCount; i++) {
+            const d: Draw = this.draws[i];
+            if (d.e.opaque === 0) {
+                continue;
+            }
+            gl.bindVertexArray(d.e.vao);
+            gl.uniform2f(u.u_yaw, d.sin, d.cos);
+            gl.uniform3f(u.u_off, d.x, d.y, d.z);
+            gl.drawArrays(gl.TRIANGLES, 0, d.e.opaque);
+        }
+
+        // see-through faces last, far to near as the client queued them, without writing depth
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.depthMask(false);
+        for (let i: number = 0; i < this.drawCount; i++) {
+            const d: Draw = this.draws[i];
+            if (d.e.alpha === 0) {
+                continue;
+            }
+            gl.bindVertexArray(d.e.vao);
+            gl.uniform2f(u.u_yaw, d.sin, d.cos);
+            gl.uniform3f(u.u_off, d.x, d.y, d.z);
+            gl.drawArrays(gl.TRIANGLES, d.e.opaque, d.e.alpha);
+        }
+
+        // leave the context the way the page expects it
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
+        gl.disable(gl.DEPTH_TEST);
+        gl.disable(gl.CULL_FACE);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.bindVertexArray(null);
+        gl.useProgram(null);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        gl.activeTexture(gl.TEXTURE0);
+        return true;
+    }
+}
+
+(globalThis as unknown as { GpuWorld: typeof GpuWorld }).GpuWorld = GpuWorld;
