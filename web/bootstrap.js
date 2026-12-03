@@ -5,7 +5,14 @@
     const base = new URL('./', location.href);
 
     // --- start the world ---
-    const world = new Worker(new URL('game/world.js?v=' + BUILD, base), { type: 'module' });
+    let world;
+    try {
+        world = new Worker(new URL('game/world.js?v=' + BUILD, base), { type: 'module' });
+    } catch (e) {
+        // e.g. a browser too old for module workers: say so on the loading screen
+        setTimeout(() => window.dispatchEvent(new CustomEvent('sp-error', { detail: 'This browser cannot start the world: ' + (e.message || e) })), 0);
+        world = { postMessage() {}, set onmessage(f) {}, set onerror(f) {} };
+    }
     let ready = false;
     const waiting = [];
     // resolves once the world has loaded; auto-login waits for it
@@ -16,6 +23,7 @@
         const msg = e.data;
         if (msg.type === 'ready') {
             ready = true;
+            window.singlePlayerWorldUp = true;
             console.log('[single-player] world ready');
             waiting.splice(0).forEach(fn => fn());
             return;
@@ -30,7 +38,10 @@
             sock._remoteClose();
         }
     };
-    world.onerror = e => console.error('[single-player] world error', e.message || e);
+    world.onerror = e => {
+        console.error('[single-player] world error', e.message || e);
+        window.dispatchEvent(new CustomEvent('sp-error', { detail: 'World: ' + (e.message || 'failed to start') }));
+    };
 
     // save when the tab is hidden or closed (phones rarely log out properly)
     const save = () => ready && world.postMessage({ type: 'autosave' });
@@ -126,19 +137,48 @@
     const cover = document.createElement('div');
     cover.id = 'sp-cover';
     cover.style.cssText =
-        'position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;' +
+        'position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;box-sizing:border-box;' +
         'background:#000;color:#f3ead7;font:16px/1.4 system-ui,-apple-system,sans-serif;text-align:center';
     const title = document.createElement('div');
     title.textContent = 'Lost City';
     title.style.cssText = 'font-size:28px;font-weight:700;color:#f5c542';
     const status = document.createElement('div');
     status.textContent = 'Loading…';
+    const detail = document.createElement('div');
+    detail.style.cssText = 'font-size:13px;color:#c9bda5;max-width:520px;word-break:break-word';
+    const buttonCss = 'min-width:150px;min-height:48px;border-radius:12px;border:1px solid #f5c542;background:#5a4524;color:#f5c542;font:inherit;font-weight:700;cursor:pointer';
     const play = document.createElement('button');
     play.textContent = 'Tap to play';
     play.hidden = true;
-    play.style.cssText = 'min-width:180px;min-height:52px;border-radius:12px;border:1px solid #f5c542;background:#5a4524;color:#f5c542;font:inherit;font-weight:700;cursor:pointer';
-    cover.append(title, status, play);
+    play.style.cssText = buttonCss;
+    const reload = document.createElement('button');
+    reload.textContent = 'Reload';
+    reload.style.cssText = buttonCss;
+    reload.onclick = () => location.reload();
+    const reveal = document.createElement('button');
+    reveal.textContent = 'Show game screen';
+    reveal.style.cssText = buttonCss.replace('#5a4524', '#2a2116');
+    const help = document.createElement('div');
+    help.style.cssText = 'display:none;gap:10px;flex-wrap:wrap;justify-content:center';
+    help.append(reload, reveal);
+    cover.append(title, status, detail, play, help);
     window.addEventListener('DOMContentLoaded', () => document.body.append(cover));
+
+    // show what goes wrong instead of loading forever
+    const errors = [];
+    const addError = msg => {
+        if (!msg || errors.length >= 3) return;
+        errors.push(String(msg).slice(0, 200));
+        detail.textContent = errors.join(' · ');
+    };
+    window.addEventListener('sp-error', e => addError(e.detail));
+    window.addEventListener('error', e => addError(e.message));
+    window.addEventListener('unhandledrejection', e => addError(e.reason && (e.reason.message || e.reason)));
+    let hidden = false; // "Show game screen": stop covering the game for this visit
+    reveal.onclick = () => {
+        hidden = true;
+        cover.style.display = 'none';
+    };
 
     let busy = false;
     const login = async () => {
@@ -146,8 +186,8 @@
         if (!c || busy || c.ingame) return;
         busy = true;
         play.hidden = true;
-        status.textContent = 'Loading…';
         await window.singlePlayerReady;
+        status.textContent = 'Logging in…';
         // after a dropped connection the world keeps the character in for up to a minute, so keep trying
         const until = Date.now() + 75000;
         for (let i = 0; !c.ingame && (i < 5 || Date.now() < until); i++) {
@@ -168,20 +208,28 @@
                 /* storage unavailable */
             }
         } else {
-            status.textContent = "Couldn't start the game.";
+            status.textContent = "Couldn't log in.";
+            addError([c.loginMessage0, c.loginMessage1].filter(Boolean).join(' '));
             play.textContent = 'Try again';
             play.hidden = false;
         }
     };
     play.onclick = login;
 
+    const started = Date.now();
     let wasIngame = false;
     setInterval(() => {
         const c = window.gameClient;
-        if (!c) return;
-        cover.style.display = c.ingame ? 'none' : 'flex';
-        if (c.ingame) {
+        if (c?.ingame) {
+            cover.style.display = 'none';
             wasIngame = true;
+            return;
+        }
+        if (!hidden) cover.style.display = 'flex';
+        const secs = Math.round((Date.now() - started) / 1000);
+        if (secs >= 40) help.style.display = 'flex';
+        if (!c) {
+            status.textContent = `Loading the game… ${secs}s`;
             return;
         }
         if (busy) return;
@@ -191,8 +239,10 @@
             status.textContent = 'Logged out — your progress is saved.';
             play.textContent = 'Tap to play';
             play.hidden = false;
-        } else if (play.hidden && c.imageTitlebox && c.fontBold12) {
-            login(); // first start: the client has loaded its title screen, go straight in
+        } else if (play.hidden) {
+            if (!(c.imageTitlebox && c.fontBold12)) status.textContent = `Loading game files… ${secs}s`;
+            else if (!window.singlePlayerWorldUp) status.textContent = `Starting the world… ${secs}s`;
+            if (c.imageTitlebox && c.fontBold12 && window.singlePlayerWorldUp) login(); // all ready: go straight in
         }
     }, 250);
 
