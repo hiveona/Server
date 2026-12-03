@@ -171,6 +171,14 @@ html.hud-on #hide-message {
 
 .hud-stat.run {
     color: var(--accent);
+    /* a taller tap target: tapping the run bar switches run on and off */
+    margin: -6px -10px -7px;
+    padding: 6px 10px 7px;
+    cursor: pointer;
+}
+
+.hud-stat.run.off {
+    opacity: 0.45;
 }
 
 .hud-stat b {
@@ -550,6 +558,12 @@ html.hud-on #hide-message {
     content: '';
     position: absolute;
     inset: -6px -8px;
+}
+
+.hud-worldmap p {
+    margin: 8px 0 0;
+    font-family: inherit; /* the page sets Arial on every p */
+    font-size: 13px;
 }
 
 /* tab bar: a rail on the right edge in landscape, flush along the bottom in portrait */
@@ -1464,4 +1478,49 @@ html.hud-on #hide-message {
 
 #hud .hud-menu button {
     font-size: 16px;
+}
+
+/* ---------- fixes from playing it on small phones ---------- */
+/* a big game window (character designer, bank, shop) or the world map has the minimap's corner */
+#hud.window-open .hud-mapwrap,
+#hud.world-open:not(.portrait) .hud-mapwrap {
+    display: none;
+}
+
+/* landscape world map: stay left of the tab rail, map beside its legend so nothing is cut off */
+#hud:not(.portrait) .hud-worldmap {
+    left: calc((100% - var(--rail)) / 2);
+    width: min(620px, calc(100% - var(--rail) - 24px));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 4px 14px;
+}
+
+#hud:not(.portrait) .hud-worldmap .hud-panel-head {
+    grid-column: 1 / -1;
+}
+
+#hud:not(.portrait) .hud-wm-frame {
+    grid-row: 2 / 4;
+    width: min(300px, calc(100vh - 110px));
+}
+
+#hud:not(.portrait) .hud-wm-legend {
+    grid-template-columns: 1fr;
+    margin-top: 0;
+    align-content: start;
+}
+
+#hud .hud-wm-close {
+    width: 44px;
+    height: 44px;
+}
+
+/* portrait: with a panel open, recent game messages move above it instead of covering the bag */
+#hud.portrait.panel-open .hud-chatbar {
+    bottom: auto;
+    top: calc(12px + var(--map) + 16px);
+    left: var(--l);
+    right: var(--r);
 }

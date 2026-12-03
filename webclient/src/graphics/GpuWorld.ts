@@ -30,6 +30,7 @@ type Entry = {
     alpha: number;
     sum: number;
     frame: number;
+    dead: boolean; // its GPU buffers were freed; the model must be uploaded again
 };
 
 type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number };
@@ -352,6 +353,10 @@ export default class GpuWorld {
 
         const sum: number = this.checksum(model);
         let e: Entry | undefined = this.cache.get(model);
+        if (e && e.dead) {
+            // freed while out of view (e.g. behind the camera): upload it again
+            e = undefined;
+        }
         if (!e || e.sum !== sum) {
             if (e && e.frame === this.frame) {
                 // the same model object was reshaped for another entity this frame:
@@ -392,7 +397,7 @@ export default class GpuWorld {
         gl.enableVertexAttribArray(2);
         gl.vertexAttribPointer(2, 3, gl.FLOAT, false, Layout.STRIDE, 12);
         gl.bindVertexArray(null);
-        const e: Entry = { vao, buf, opaque: 0, alpha: 0, sum: 0, frame: this.frame };
+        const e: Entry = { vao, buf, opaque: 0, alpha: 0, sum: 0, frame: this.frame, dead: false };
         this.live.add(e);
         return e;
     }
@@ -400,6 +405,8 @@ export default class GpuWorld {
     private static free(e: Entry): void {
         const gl: WebGL2RenderingContext | null = this.gl;
         this.live.delete(e);
+        e.dead = true;
+        e.opaque = e.alpha = 0;
         if (gl) {
             gl.deleteVertexArray(e.vao);
             gl.deleteBuffer(e.buf);
