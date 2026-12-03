@@ -25,6 +25,8 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
 - `hud.js` / `hud.css` are the mobile HUD: the 3D view fills the screen and the minimap, side panel, chatbox
   and tab icons are shown as live copies of the classic layout in touch-sized overlays. Taps on them are passed
   back to the client, hold = right-click. Phones get it by default; "Classic layout" in the More menu switches back
+- One character per phone: each browser keeps its own save and logs straight in (no login screen).
+  Loading and logging out show a simple cover with "Tap to play" instead
 - Saves happen on logout, every 30 seconds, and when the tab is hidden
 
 ## Modding

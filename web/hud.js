@@ -1,4 +1,4 @@
-/* global window, document, localStorage, sessionStorage, location, requestAnimationFrame, performance, MouseEvent, KeyboardEvent */
+/* global window, document, localStorage, location, requestAnimationFrame, performance, MouseEvent, KeyboardEvent */
 // Mobile HUD for the single-player web build.
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
@@ -223,14 +223,6 @@
             else (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d);
             toggleMore(false);
         };
-        const switchPlayer = () => {
-            try {
-                sessionStorage.setItem('singleplayer.choose', '1');
-            } catch {
-                /* storage unavailable */
-            }
-            location.reload();
-        };
         // the lighting picker (if this build has one) sits in the hidden controls row; cycle it from here
         const lightingSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /lighting/i.test(o.text)));
         const lightingButton = el('button', { hidden: '' });
@@ -253,7 +245,6 @@
                 { class: 'hud-more-links' },
                 el('button', { onclick: fullscreen }, 'Fullscreen'),
                 el('button', { onclick: () => setLayout('classic') }, 'Classic layout'),
-                el('button', { onclick: switchPlayer }, 'Switch player'),
                 lightingButton
             )
         );

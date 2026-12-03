@@ -108,75 +108,100 @@
     };
 })();
 
-// --- auto login: remember the last player and log straight back in ---
+// --- one character per phone: log straight in, never show the login screen ---
+// Each browser keeps its own save, so each phone simply has its own character.
 (() => {
     const KEY = 'singleplayer.username';
     const PASSWORD = 'singleplayer'; // the single-player world does not check passwords
-    const DEFAULT_NAME = 'Player'; // used the very first time, before anyone has logged in
-    const CHOOSE = 'singleplayer.choose'; // set by "Switch player" to show the title screen once
-    let tries = 0;
+    const DEFAULT_NAME = 'Player';
 
-    const timer = setInterval(() => {
+    let name = DEFAULT_NAME;
+    try {
+        name = localStorage.getItem(KEY) || DEFAULT_NAME; // keeps a name made before this change
+    } catch {
+        /* storage unavailable */
+    }
+
+    // a cover over the game whenever it is not in the world (loading, logged out, errors)
+    const cover = document.createElement('div');
+    cover.id = 'sp-cover';
+    cover.style.cssText =
+        'position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;' +
+        'background:#000;color:#f3ead7;font:16px/1.4 system-ui,-apple-system,sans-serif;text-align:center';
+    const title = document.createElement('div');
+    title.textContent = 'Lost City';
+    title.style.cssText = 'font-size:28px;font-weight:700;color:#f5c542';
+    const status = document.createElement('div');
+    status.textContent = 'Loading…';
+    const play = document.createElement('button');
+    play.textContent = 'Tap to play';
+    play.hidden = true;
+    play.style.cssText = 'min-width:180px;min-height:52px;border-radius:12px;border:1px solid #f5c542;background:#5a4524;color:#f5c542;font:inherit;font-weight:700;cursor:pointer';
+    cover.append(title, status, play);
+    window.addEventListener('DOMContentLoaded', () => document.body.append(cover));
+
+    let busy = false;
+    const login = async () => {
         const c = window.gameClient;
-        if (!c || ++tries > 600) return tries > 600 && clearInterval(timer);
-        if (!c.imageTitlebox || !c.fontBold12 || c.ingame) return;
-        clearInterval(timer);
-
-        // remember whoever logs in successfully
-        const tryLogin = c.tryLogin.bind(c);
-        c.tryLogin = async (user, pass, reconnect) => {
-            await tryLogin(user, pass, reconnect);
-            if (c.ingame) {
-                try {
-                    localStorage.setItem(KEY, user);
-                } catch {
-                    /* storage unavailable */
-                }
-            }
-        };
-
-        let name = DEFAULT_NAME;
-        try {
-            if (sessionStorage.getItem(CHOOSE)) {
-                sessionStorage.removeItem(CHOOSE);
-                return; // the player asked to pick a name this time
-            }
-            name = localStorage.getItem(KEY) || DEFAULT_NAME;
-        } catch {
-            /* storage unavailable */
-        }
-        c.usernameInput = name;
-        c.titleScreenState = 2;
-        // log in once the world is up; retry a few times if the first attempt fails
-        const attempt = async left => {
-            await window.singlePlayerReady;
-            if (c.ingame) return;
+        if (!c || busy || c.ingame) return;
+        busy = true;
+        play.hidden = true;
+        status.textContent = 'Loading…';
+        await window.singlePlayerReady;
+        // after a dropped connection the world keeps the character in for up to a minute, so keep trying
+        const until = Date.now() + 75000;
+        for (let i = 0; !c.ingame && (i < 5 || Date.now() < until); i++) {
+            c.usernameInput = name;
+            c.titleScreenState = 2;
             await c.tryLogin(name, PASSWORD, false);
-            if (!c.ingame && left > 0) setTimeout(() => attempt(left - 1), 1500);
-        };
-        attempt(4);
-    }, 250);
-
-    // "Switch player" link: show the title screen once so another name can be used
-    window.addEventListener('DOMContentLoaded', () => {
-        const controls = document.getElementById('controls');
-        if (!controls) return;
-        const link = document.createElement('a');
-        link.href = '#';
-        link.className = 'green';
-        link.textContent = 'Switch player';
-        link.onclick = e => {
-            e.preventDefault();
+            if (c.ingame) break;
+            const stillIn = /already logged in/i.test(c.loginMessage0 || '');
+            if (!stillIn && i >= 4) break;
+            if (stillIn) status.textContent = 'Reconnecting…';
+            await new Promise(r => setTimeout(r, stillIn ? 3000 : 1500));
+        }
+        busy = false;
+        if (c.ingame) {
             try {
-                sessionStorage.setItem(CHOOSE, '1');
+                localStorage.setItem(KEY, name);
             } catch {
                 /* storage unavailable */
             }
-            location.reload();
-        };
+        } else {
+            status.textContent = "Couldn't start the game.";
+            play.textContent = 'Try again';
+            play.hidden = false;
+        }
+    };
+    play.onclick = login;
+
+    let wasIngame = false;
+    setInterval(() => {
+        const c = window.gameClient;
+        if (!c) return;
+        cover.style.display = c.ingame ? 'none' : 'flex';
+        if (c.ingame) {
+            wasIngame = true;
+            return;
+        }
+        if (busy) return;
+        if (wasIngame) {
+            // logged out (or the connection dropped): wait for a tap instead of the login screen
+            wasIngame = false;
+            status.textContent = 'Logged out — your progress is saved.';
+            play.textContent = 'Tap to play';
+            play.hidden = false;
+        } else if (play.hidden && c.imageTitlebox && c.fontBold12) {
+            login(); // first start: the client has loaded its title screen, go straight in
+        }
+    }, 250);
+
+    window.addEventListener('DOMContentLoaded', () => {
+        const controls = document.getElementById('controls');
+        if (!controls) return;
         const tag = document.createElement('span');
         tag.style.color = '#888';
         tag.textContent = 'build ' + BUILD_LABEL;
-        controls.append(' | ', link, ' | ', tag);
+        controls.append(' | ', tag);
     });
 })();
