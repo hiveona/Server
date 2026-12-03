@@ -194,6 +194,7 @@ fs.copyFileSync('web/manifest.webmanifest', path.join(OUT, 'manifest.webmanifest
 // mobile HUD (see web/hud.js)
 fs.copyFileSync('web/hud.js', path.join(OUT, 'hud.js'));
 fs.copyFileSync('web/hud.css', path.join(OUT, 'hud.css'));
+fs.cpSync('web/fonts', path.join(OUT, 'fonts'), { recursive: true }); // the HUD's pixel font (SIL OFL, see web/fonts/OFL.txt)
 // world map of the generated island (written by tools/worldgen)
 if (fs.existsSync('web/worldmap')) fs.cpSync('web/worldmap', path.join(OUT, 'worldmap'), { recursive: true });
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');

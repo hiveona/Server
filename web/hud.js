@@ -3,7 +3,7 @@
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
 // script scales the canvas so only the 3D view fills the screen, and shows the rest of the
-// classic layout as a modern touch HUD: a status box, a round minimap, a labelled tab bar, a tile
+// classic layout as a pixel-art stone HUD: a status box, a round minimap, a labelled tab bar, a tile
 // inventory and a chat list. Anything that must stay exactly as the game draws it (other side
 // panels, dialogues) is shown as a live copy of that part of the canvas. Taps are passed back
 // to the client at the matching spot, so every game feature keeps working without changing it.
@@ -140,7 +140,33 @@
         return e;
     };
 
+    // pixel icons on a 12x12 grid ('#' = filled). Shown at 12 or 24 px so every pixel stays square.
+    const PIXEL = {
+        inventory: ['....####....', '...#....#...', '...#....#...', '.##########.', '.#........#.', '.#..####..#.', '.#........#.', '.#........#.', '.#........#.', '.#........#.', '.##########.', '............'],
+        equipment: ['.##########.', '.#........#.', '.#.######.#.', '.#.######.#.', '.#.######.#.', '.#.######.#.', '.#..####..#.', '..#.####.#..', '..#..##..#..', '...#....#...', '....#..#....', '.....##.....'],
+        stats: ['............', '.........##.', '.........##.', '.....##..##.', '.....##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '############', '............'],
+        menu: ['............', '............', '.##########.', '.##########.', '............', '.##########.', '.##########.', '............', '.##########.', '.##########.', '............', '............'],
+        heart: ['............', '.###....###.', '#####..#####', '############', '############', '############', '.##########.', '..########..', '...######...', '....####....', '.....##.....', '............'],
+        star: ['.....##.....', '.....##.....', '....####....', '....####....', '############', '.##########.', '...######...', '...######...', '..###..###..', '..##....##..', '.##......##.', '............'],
+        run: ['......###...', '.....###....', '....###.....', '...###......', '..#######...', '.......##...', '......##....', '.....##.....', '....##......', '...##.......', '..##........', '............'],
+        map: ['............', '.##..##..##.', '.#.##..##.#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#.##..##.#.', '.##..##..##.', '............', '............'],
+        close: ['##........##', '###......###', '.###....###.', '..###..###..', '...######...', '....####....', '....####....', '...######...', '..###..###..', '.###....###.', '###......###', '##........##'],
+        options: ['....####....', '.#.######.#.', '.##########.', '..###..###..', '.###....###.', '.###....###.', '..###..###..', '.##########.', '.#.######.#.', '....####....', '............', '............'],
+        music: ['.....#######', '.....#######', '.....#.....#', '.....#.....#', '.....#.....#', '.....#.....#', '.....#...###', '.....#..####', '...###..###.', '..####......', '..###.......', '............']
+    };
+
     const icon = (name, fill = false) => {
+        if (PIXEL[name]) {
+            const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            s.setAttribute('viewBox', '0 0 12 12');
+            s.setAttribute('aria-hidden', 'true');
+            s.setAttribute('shape-rendering', 'crispEdges');
+            s.classList.add('hud-px');
+            let rects = '';
+            PIXEL[name].forEach((row, y) => [...row].forEach((c, x) => c === '#' && (rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`)));
+            s.innerHTML = `<g fill="currentColor">${rects}</g>`;
+            return s;
+        }
         const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         s.setAttribute('viewBox', '0 0 24 24');
         s.setAttribute('aria-hidden', 'true');

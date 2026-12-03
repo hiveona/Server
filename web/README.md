@@ -23,7 +23,8 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   the client's cache URLs to static files
 - `fx.js` draws the game through a cheap WebGL shader (one texture read per pixel): color grading, vignette,
   day/night. It only redraws when the game has drawn a new frame
-- `hud.js` / `hud.css` are the mobile HUD: the 3D view fills the screen (or fits it, from More) with a
+- `hud.js` / `hud.css` are the mobile HUD, styled as pixel-art stonework (carved-stone panels, gold Pixelify Sans lettering
+  from `fonts/`, 12x12 pixel icons, no blur): the 3D view fills the screen (or fits it, from More) with a
   modern glass HUD on top: one status box (hitpoints, prayer, run), a round minimap with a compass arrow, a labelled
   tab bar (Bag, Gear, Skills, Menu; a switch on top of the panel picks Equipment/Combat or Stats/Prayer/Magic), a 7x4
   tile inventory (item pictures lifted off the classic panel) and a chat list. The tab bar runs along the bottom in
