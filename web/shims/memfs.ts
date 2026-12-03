@@ -8,7 +8,8 @@ const files = new Map<string, Uint8Array>();
 const dirs = new Set<string>(['']);
 
 const PERSIST_PREFIX = 'data/players/';
-const DB_NAME = 'lostcity-saves';
+// the modern reskin keeps its own saves, so playing it never touches a character on the live medieval build
+const DB_NAME = 'lostcity-saves-modern';
 const STORE = 'files';
 
 function norm(p: unknown): string {
