@@ -356,6 +356,7 @@
             worldOpen = open;
             worldMap.hidden = !open;
             worldButton.classList.toggle('on', open);
+            hud.classList.toggle('world-open', open);
         };
 
         // where you are, as island tile coordinates
