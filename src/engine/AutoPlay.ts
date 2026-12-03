@@ -17,6 +17,7 @@ import { PlayerStat, PlayerStatMap } from '#/engine/entity/PlayerStat.js';
 import { findPath } from '#/engine/GameMap.js';
 import ServerTriggerType from '#/engine/script/ServerTriggerType.js';
 import World from '#/engine/World.js';
+import { Activity, allActivities, collectables, GoalSkill, SKILL_STAT } from '#/engine/AutoPlayKnowledge.js';
 
 // ops that make sense to repeat
 const TASK_OPS = /^(chop|mine|net|small net|big net|bait|lure|cage|harpoon|attack|pick|pickpocket|steal)/i;
@@ -24,8 +25,10 @@ const TASK_OPS = /^(chop|mine|net|small net|big net|bait|lure|cage|harpoon|attac
 const STAT_NAMES: string[] = [];
 for (const [name, id] of PlayerStatMap) STAT_NAMES[id] = name.charAt(0) + name.slice(1).toLowerCase();
 
-export type AutoTarget = { kind: 'loc' | 'npc'; name: string; op: number; label: string; level?: number; distance?: number };
-export type AutoSettings = { target: AutoTarget; full: 'bank' | 'drop' | 'stop'; radius: number; stopMinutes: number; stopLevel: number; stopItems: number; breaks: boolean };
+export type AutoTarget = { kind: 'loc' | 'npc'; name: string; op: number; label: string; level?: number; distance?: number; types?: number[] };
+// a goal: train a skill to a level, or collect a number of one item; auto-play picks what to do
+export type Goal = { skill: GoalSkill; level?: number; item?: number; count?: number };
+export type AutoSettings = { target: AutoTarget; goal?: Goal; full: 'bank' | 'drop' | 'stop'; radius: number; stopMinutes: number; stopLevel: number; stopItems: number; breaks: boolean };
 type Phase = 'working' | 'waiting' | 'to_bank' | 'banking' | 'returning' | 'break';
 
 type Session = {
@@ -55,6 +58,16 @@ type Session = {
     bankWait: number;
     nextBreak: number; // tick a short break starts (breaks on)
     breakEnd: number;
+    // goals
+    activity: Activity | null;
+    gainedById: Map<number, number>;
+    skillLevel: number; // level the plan was made for
+    bankCheckedAt: number; // level we last went to the bank for a better tool
+    note: string;
+    lastX: number;
+    lastZ: number;
+    bad: Set<Loc | Npc>; // can't be reached (e.g. a fishing spot too far out in the water)
+    actionTick: number;
 };
 
 type Status = {
@@ -69,6 +82,8 @@ type Status = {
     banked?: number;
     full?: string;
     breakSeconds?: number;
+    goal?: { text: string; progress: number; detail: string };
+    note?: string;
 };
 
 // all ore rocks are just called "Rocks" in game; tell them apart by their config name
@@ -122,6 +137,8 @@ class AutoPlayManager {
                 this.start(player, cmd.settings);
             } else if (cmd.type === 'stop') {
                 this.stop(player, 'Stopped.');
+            } else if (cmd.type === 'goals') {
+                this.onReply?.({ kind: 'goals', goals: this.goalOptions(player) });
             } else if (cmd.type === 'status') {
                 this.sendStatus(player);
             }
@@ -178,7 +195,13 @@ class AutoPlayManager {
 
     // ---- start / stop
     start(player: Player, settings: AutoSettings): void {
-        if (!settings?.target?.name) return;
+        if (settings?.goal) {
+            const g = settings.goal;
+            if (!(g.skill in SKILL_STAT)) return;
+            settings.target = { kind: 'loc', name: '', op: 1, label: '' }; // the plan fills this in
+            if (g.item !== undefined && !(g.count && g.count > 0)) g.count = 100;
+        }
+        if (!settings?.goal && !settings?.target?.name) return;
         settings.radius = Math.max(4, Math.min(40, settings.radius || 12));
         const inv = player.getInventory(InvType.INV);
         const keep = new Set<number>();
@@ -209,9 +232,30 @@ class AutoPlayManager {
             stuck: 0,
             bankWait: 0,
             nextBreak: World.currentTick + this.breakGap(),
-            breakEnd: -1
+            breakEnd: -1,
+            activity: null,
+            gainedById: new Map(),
+            skillLevel: -1,
+            bankCheckedAt: -1,
+            note: '',
+            lastX: -1,
+            lastZ: -1,
+            bad: new Set(),
+            actionTick: 0
         });
         const session = this.sessions.get(player)!;
+        if (settings.goal) {
+            this.lastStopped.delete(player);
+            const done = this.checkStops(player, session);
+            if (done) {
+                this.stop(player, done.replace('goal reached', 'already there'));
+                return;
+            }
+            if (!this.plan(player, session)) return;
+            player.messageGame(`Auto: ${this.goalText(settings.goal)}.`);
+            this.sendStatus(player);
+            return;
+        }
         const first = this.findTarget(player, session, 30);
         if (!first) {
             this.sessions.delete(player);
@@ -224,7 +268,7 @@ class AutoPlayManager {
             session.homeZ = first.z;
         }
         this.lastStopped.delete(player);
-        player.messageGame(`Script started: ${settings.target.label}.`);
+        player.messageGame(`Auto: ${settings.target.label}.`);
         this.sendStatus(player);
     }
 
@@ -233,7 +277,7 @@ class AutoPlayManager {
         this.sendStatus(player); // final numbers
         this.sessions.delete(player);
         this.lastStopped.set(player, reason);
-        player.messageGame(`Script stopped: ${reason}`);
+        player.messageGame(`Auto stopped: ${reason}`);
         this.onStatus?.({ running: false, reason });
     }
 
@@ -315,7 +359,7 @@ class AutoPlayManager {
                 this.bank(player, s);
                 break;
             case 'returning':
-                if (this.walkTo(player, s, s.homeX, s.homeZ, 3)) {
+                if (this.walkTo(player, s, s.homeX, s.homeZ, 3, s.activity ? s.activity.name.toLowerCase() : 'the work spot')) {
                     s.phase = 'working';
                     s.idleTicks = 0;
                 }
@@ -339,12 +383,22 @@ class AutoPlayManager {
             } else {
                 s.noGainRow++;
                 s.skip.set(s.lastTarget, World.currentTick + 50);
+                // gave up almost at once: most likely "I can't reach that!", so never try it again
+                if (World.currentTick - s.actionTick <= 6) s.bad.add(s.lastTarget);
                 if (s.noGainRow >= 6) {
-                    this.stop(player, 'nothing is happening. Check your tool and level.');
+                    this.stop(player, `nothing happened the last 6 times it tried to ${s.settings.target.label.toLowerCase()}. Check the chat for what the game said.`);
                     return;
                 }
             }
             s.lastTarget = null;
+        }
+
+        if (s.settings.goal) {
+            // a new level can open up a better tree, rock or spot
+            const level = player.baseLevels[SKILL_STAT[s.settings.goal.skill]];
+            if (level !== s.skillLevel && !this.plan(player, s)) return;
+            if (s.phase !== 'working' && s.phase !== 'waiting') return; // plan sent us walking
+            if (!this.ready(player, s)) return;
         }
 
         const inv = player.getInventory(InvType.INV);
@@ -357,7 +411,7 @@ class AutoPlayManager {
                 this.stop(player, 'the bag is full.');
                 return;
             }
-            if (!this.hasLoot(player, s)) {
+            if (!s.settings.goal && !this.hasLoot(player, s)) {
                 this.stop(player, 'the bag is full of things you started with.');
                 return;
             }
@@ -376,10 +430,17 @@ class AutoPlayManager {
         }
 
         const target = this.findTarget(player, s);
+        if (!target && s.settings.goal && s.idleTicks > 8 && [...s.bad].some(e => Math.max(Math.abs(e.x - s.homeX), Math.abs(e.z - s.homeZ)) <= s.settings.radius)) {
+            // the ones here can't be reached: try somewhere else
+            s.activity = null;
+            if (!this.plan(player, s)) return;
+            s.idleTicks = 0;
+            return;
+        }
         if (!target) {
             s.phase = 'waiting'; // everything is chopped or busy: wait for respawns
             if (s.idleTicks > 300) {
-                this.stop(player, 'nothing to work on for 3 minutes.');
+                this.stop(player, `no ${s.settings.target.name || 'target'} free nearby for 3 minutes.`);
                 return;
             }
             if (Math.max(Math.abs(player.x - s.homeX), Math.abs(player.z - s.homeZ)) > 4 && s.idleTicks === 10) {
@@ -396,6 +457,7 @@ class AutoPlayManager {
         s.phase = 'working';
         this.interact(player, target, s.settings.target);
         s.lastTarget = target;
+        s.actionTick = World.currentTick;
         s.xpAtAction = totalXp(player);
         s.itemsAtAction = s.gained;
         s.actions++;
@@ -407,7 +469,9 @@ class AutoPlayManager {
         let best: Loc | Npc | null = null;
         let bestDist = Infinity;
         const consider = (e: Loc | Npc, typeName: string | null, ops: (string | null)[] | null) => {
-            if (typeName !== t.name || !ops || !ops[t.op - 1]) return;
+            if (!ops || !ops[t.op - 1]) return;
+            if (t.types ? !t.types.includes(e.type) : typeName !== t.name) return;
+            if (s.bad.has(e)) return;
             const until = s.skip.get(e);
             if (until !== undefined) {
                 if (World.currentTick < until) return;
@@ -465,6 +529,7 @@ class AutoPlayManager {
             if (diff > 0) {
                 s.keep.delete(id);
                 s.gained += diff;
+                s.gainedById.set(id, (s.gainedById.get(id) ?? 0) + diff);
                 const name = ObjType.get(id).name ?? 'item';
                 s.gainedByName.set(name, (s.gainedByName.get(name) ?? 0) + diff);
             }
@@ -514,7 +579,7 @@ class AutoPlayManager {
             return;
         }
         if (CoordGrid.distanceTo(player, booth) > 12) {
-            this.walkTo(player, s, booth.x, booth.z, 0);
+            this.walkTo(player, s, booth.x, booth.z, 0, 'the bank');
             return;
         }
         // open the bank like a tap on "Use-quickly" would
@@ -536,31 +601,30 @@ class AutoPlayManager {
         }
         const bankInv = InvType.getId('bank');
         const inv = player.getInventory(InvType.INV);
-        if (inv && bankInv !== -1) {
+        if (s.activity) {
+            this.bankForGoal(player, s);
+        } else if (inv && bankInv !== -1) {
             for (let slot = 0; slot < inv.capacity; slot++) {
                 const item = inv.items[slot];
                 if (!item || s.keep.has(item.id)) continue;
-                const type = ObjType.get(item.id);
-                const id = type.certtemplate !== -1 && type.certlink !== -1 ? type.certlink : item.id; // notes go in as the real item
-                const added = player.invAdd(bankInv, id, item.count, false);
-                if (added <= 0) continue;
-                player.invDel(InvType.INV, item.id, added, slot);
+                const added = this.deposit(player, item.id, item.count, slot);
                 s.banked += added;
             }
         }
         s.prevCounts = this.countAll(player);
         player.closeModal();
-        if (this.hasLoot(player, s) && inv && inv.freeSlotCount === 0) {
+        if (inv && inv.freeSlotCount === 0 && (s.activity || this.hasLoot(player, s))) {
             this.stop(player, 'the bank is full.');
             return;
         }
+        if (s.settings.goal && !this.plan(player, s)) return;
         s.phase = 'returning';
         s.walkGoal = null;
         s.stuck = 0;
     }
 
     // walk in legs (the path finder only searches about 60 tiles out); returns true on arrival
-    private walkTo(player: Player, s: Session, x: number, z: number, within: number): boolean {
+    private walkTo(player: Player, s: Session, x: number, z: number, within: number, what: string): boolean {
         const dist = Math.max(Math.abs(player.x - x), Math.abs(player.z - z));
         if (dist <= within) {
             s.walkGoal = null;
@@ -569,7 +633,7 @@ class AutoPlayManager {
         const here = CoordGrid.packCoord(player.level, player.x, player.z);
         if (s.walkFrom === here) {
             if (++s.stuck > 8) {
-                this.stop(player, "can't find the way.");
+                this.stop(player, `got stuck on the way to ${what}.`);
                 return false;
             }
         } else {
@@ -596,6 +660,12 @@ class AutoPlayManager {
     // ---- stop rules
     private checkStops(player: Player, s: Session): string | null {
         const st = s.settings;
+        if (st.goal) {
+            const g = st.goal;
+            const level = player.baseLevels[SKILL_STAT[g.skill]];
+            if (g.level && level >= g.level) return `goal reached: ${g.skill} level ${level}.`;
+            if (g.item !== undefined && g.count && (s.gainedById.get(g.item) ?? 0) >= g.count) return `goal reached: ${g.count} ${(ObjType.get(g.item).name ?? 'items').toLowerCase()}.`;
+        }
         const minutes = ((World.currentTick - s.startTick) * 0.6) / 60;
         if (st.stopMinutes > 0 && minutes >= st.stopMinutes) return `${st.stopMinutes} minutes are up.`;
         if (st.stopItems > 0 && s.gained >= st.stopItems) return `got ${s.gained} items.`;
@@ -603,11 +673,15 @@ class AutoPlayManager {
             const main = this.mainSkill(player, s);
             if (main !== -1 && player.baseLevels[main] >= st.stopLevel) return `${STAT_NAMES[main]} reached level ${player.baseLevels[main]}.`;
         }
-        if (st.target.kind === 'npc' && /^attack/i.test(st.target.label)) {
-            const hp = player.levels[PlayerStat.HITPOINTS];
-            const max = player.baseLevels[PlayerStat.HITPOINTS];
-            if (hp * 10 < max * 3) return 'health is low.';
-        }
+        // safety: stop while there's still time to eat or run (fighting goes down to 30%, anything else 50%)
+        const hp = player.levels[PlayerStat.HITPOINTS];
+        const max = player.baseLevels[PlayerStat.HITPOINTS];
+        const fighting = st.target.kind === 'npc' && /^attack/i.test(st.target.label);
+        if (hp * 10 < max * (fighting ? 3 : 5)) return `health is low (${hp}/${max}). Eat or get to safety.`;
+        // a sudden jump means a teleport or a death
+        if (s.lastX !== -1 && Math.max(Math.abs(player.x - s.lastX), Math.abs(player.z - s.lastZ)) > 12) return 'you were moved (teleported or died).';
+        s.lastX = player.x;
+        s.lastZ = player.z;
         return null;
     }
 
@@ -623,6 +697,233 @@ class AutoPlayManager {
         }
         if (best === -1 && player.stats[PlayerStat.HITPOINTS] > s.startXp[PlayerStat.HITPOINTS]) best = PlayerStat.HITPOINTS;
         return best;
+    }
+
+    // ---- goals: plan what to do, make sure the tool is there, use the bank
+
+    private goalText(g: Goal): string {
+        if (g.item !== undefined) return `collect ${g.count} ${(ObjType.get(g.item).name ?? 'items').toLowerCase()}`;
+        return `${g.skill} to level ${g.level}`;
+    }
+
+    private goalStatus(player: Player, s: Session): { text: string; progress: number; detail: string } {
+        const g = s.settings.goal!;
+        const stat = SKILL_STAT[g.skill];
+        if (g.item !== undefined) {
+            const have = s.gainedById.get(g.item) ?? 0;
+            return { text: this.goalText(g), progress: Math.min(1, have / (g.count || 1)), detail: `${have} / ${g.count}` };
+        }
+        const from = s.startXp[stat];
+        const to = getExpByLevel(g.level ?? 2);
+        const progress = to > from ? Math.min(1, Math.max(0, (player.stats[stat] - from) / (to - from))) : 1;
+        return { text: this.goalText(g), progress, detail: `level ${player.baseLevels[stat]} / ${g.level}` };
+    }
+
+    private bankInv(player: Player) {
+        const id = InvType.getId('bank');
+        return id === -1 ? null : player.getInventory(id);
+    }
+
+    private total(inv: { items: ({ id: number; count: number } | null)[] } | null, obj: number): number {
+        if (!inv) return 0;
+        let n = 0;
+        for (const item of inv.items) if (item && item.id === obj) n += item.count;
+        return n;
+    }
+
+    private carried(player: Player, obj: number): boolean {
+        return this.total(player.getInventory(InvType.INV), obj) > 0 || this.total(player.getInventory(InvType.WORN), obj) > 0;
+    }
+
+    private owned(player: Player, obj: number): boolean {
+        return this.carried(player, obj) || this.total(this.bankInv(player), obj) > 0;
+    }
+
+    // usable tools for this activity at the player's level, best first
+    private usableTools(player: Player, a: Activity): number[] {
+        const level = player.baseLevels[SKILL_STAT[a.skill]];
+        return a.tool.options.filter(o => o.level <= level).map(o => o.obj);
+    }
+
+    // pick the best tree, rock or spot for the goal that you have the level and the tool for
+    private plan(player: Player, s: Session): boolean {
+        const g = s.settings.goal!;
+        const level = player.baseLevels[SKILL_STAT[g.skill]];
+        s.skillLevel = level;
+        const fits = allActivities()
+            .filter(a => a.skill === g.skill && (g.item === undefined || a.products.includes(g.item)))
+            .sort((a, b) => b.level - a.level);
+        const levelOk = fits.filter(a => a.level <= level);
+        if (!levelOk.length) {
+            const need = fits.length ? fits[fits.length - 1].level : 0;
+            this.stop(player, need ? `you need ${g.skill} level ${need} for that.` : `there's nothing to train ${g.skill} on.`);
+            return false;
+        }
+        const equipped = levelOk.filter(a => this.usableTools(player, a).some(t => this.owned(player, t)));
+        if (!equipped.length) {
+            this.stop(player, `you don't have ${levelOk[0].tool.name} in your bag or your bank.`);
+            return false;
+        }
+        const baited = equipped.filter(a => a.bait === -1 || this.owned(player, a.bait));
+        if (!baited.length) {
+            this.stop(player, `you're out of ${(ObjType.get(equipped[0].bait).name ?? 'bait').toLowerCase()} and there's none in the bank.`);
+            return false;
+        }
+
+        // monsters clearly stronger than you make a spot unsafe
+        const myLevel = player.getCombatLevel();
+        const danger: { x: number; z: number }[] = [];
+        for (const npc of World.npcs) {
+            if (!npc.isActive || npc.level !== player.level) continue;
+            const type = NpcType.get(npc.type);
+            if (type.vislevel > myLevel + 4 && type.op?.some(o => o === 'Attack')) danger.push({ x: npc.x, z: npc.z });
+        }
+        const unsafe = (x: number, z: number) => danger.some(n => Math.max(Math.abs(n.x - x), Math.abs(n.z - z)) <= 12);
+
+        // nearest safe place for each candidate
+        const range = 200; // most of the island; fishing spots are out on the coast
+        const nearest = new Map<Activity, { x: number; z: number; d: number }>();
+        const consider = (a: Activity, e: Loc | Npc) => {
+            const x = e.x;
+            const z = e.z;
+            if (s.bad.has(e) || unsafe(x, z)) return;
+            const d = Math.max(Math.abs(x - player.x), Math.abs(z - player.z));
+            const old = nearest.get(a);
+            if (!old || d < old.d) nearest.set(a, { x, z, d });
+        };
+        const locActs = baited.filter(a => a.kind === 'loc');
+        if (locActs.length) {
+            for (const loc of this.locsAround(player.level, player.x, player.z, range)) {
+                for (const a of locActs) if (a.types.includes(loc.type)) consider(a, loc);
+            }
+        }
+        for (const npc of this.npcsAround(player.level, player.x, player.z, 400)) {
+            for (const a of baited) if (a.kind === 'npc' && a.types.includes(npc.type)) consider(a, npc);
+        }
+        const pick = baited.find(a => nearest.has(a));
+        if (!pick) {
+            this.stop(player, `there's no ${baited[0].name.toLowerCase()} you can safely reach. The ones nearby are out of reach or have strong monsters around them.`);
+            return false;
+        }
+        const spot = nearest.get(pick)!;
+        if (s.activity !== pick) {
+            if (s.activity) player.messageGame(`Auto: you can now use ${pick.name.toLowerCase()}, moving on.`);
+            s.activity = pick;
+            s.settings.target = { kind: pick.kind, name: pick.name, op: pick.op, label: `${pick.opName} ${pick.kind === 'npc' ? pick.name.replace(/ \(.*\)$/, '').toLowerCase() : pick.name}`, types: pick.types };
+            s.homeX = spot.x;
+            s.homeZ = spot.z;
+            s.skip.clear();
+        }
+        s.note = '';
+        if (Math.max(Math.abs(player.x - s.homeX), Math.abs(player.z - s.homeZ)) > s.settings.radius) {
+            s.phase = 'returning';
+            s.walkGoal = null;
+            s.stuck = 0;
+        } else {
+            s.phase = 'working';
+        }
+        return true;
+    }
+
+    // tool (and bait) in hand? if not, the bank; if the bank has nothing, stop and say why
+    private ready(player: Player, s: Session): boolean {
+        const a = s.activity!;
+        const tools = this.usableTools(player, a);
+        const bank = this.bankInv(player);
+        const carriedIdx = tools.findIndex(t => this.carried(player, t));
+        const bankIdx = tools.findIndex(t => this.total(bank, t) > 0);
+        const needBait = a.bait !== -1 && this.total(player.getInventory(InvType.INV), a.bait) === 0;
+        const level = player.baseLevels[SKILL_STAT[a.skill]];
+
+        if (carriedIdx === -1 && bankIdx === -1) {
+            this.stop(player, `you don't have ${a.tool.name} in your bag or your bank.`);
+            return false;
+        }
+        if (needBait && this.total(bank, a.bait) === 0) {
+            this.stop(player, `you're out of ${(ObjType.get(a.bait).name ?? 'bait').toLowerCase()} and there's none in the bank.`);
+            return false;
+        }
+        const upgrade = carriedIdx !== -1 && bankIdx !== -1 && bankIdx < carriedIdx && s.bankCheckedAt !== level;
+        if (carriedIdx === -1 || needBait || upgrade) {
+            s.bankCheckedAt = level;
+            if (carriedIdx === -1) s.note = `Getting ${a.tool.name} from the bank`;
+            else if (needBait) s.note = `Getting ${(ObjType.get(a.bait).name ?? 'bait').toLowerCase()} from the bank`;
+            else s.note = `Swapping to a better ${ObjType.get(tools[bankIdx]).name?.toLowerCase() ?? 'tool'}`;
+            s.phase = 'to_bank';
+            s.walkGoal = null;
+            s.stuck = 0;
+            this.toBank(player, s);
+            return false;
+        }
+        return true;
+    }
+
+    // at the bank: keep the best tool and the bait, put everything else away
+    private bankForGoal(player: Player, s: Session): void {
+        const a = s.activity!;
+        const inv = player.getInventory(InvType.INV);
+        const bank = this.bankInv(player);
+        if (!inv || !bank) return;
+        const tools = this.usableTools(player, a);
+        const best = tools.find(t => this.owned(player, t)) ?? -1;
+        const wornBest = best !== -1 && this.total(player.getInventory(InvType.WORN), best) > 0;
+        const keep = new Set<number>();
+        if (best !== -1 && !wornBest) keep.add(best);
+        if (a.bait !== -1) keep.add(a.bait);
+
+        // put away what was gathered and spare or worse tools of this kind; the rest of the bag
+        // (food, coins, other gear) stays unless space is tight
+        const toolKinds = new Set(a.tool.options.map(o => o.obj));
+        let keptTool = false;
+        for (let pass = 0; pass < 2; pass++) {
+            if (pass === 1 && inv.freeSlotCount >= 6) break;
+            for (let slot = 0; slot < inv.capacity; slot++) {
+                const item = inv.items[slot];
+                if (!item) continue;
+                if (item.id === best && !wornBest && !keptTool) {
+                    keptTool = true; // one is enough
+                    continue;
+                }
+                if (keep.has(item.id) && item.id !== best) continue;
+                const gathered = a.products.includes(item.id) || s.gainedById.has(item.id);
+                if (pass === 0 && !gathered && !toolKinds.has(item.id)) continue;
+                const added = this.deposit(player, item.id, item.count, slot);
+                if (gathered) s.banked += added;
+            }
+        }
+        if (best !== -1 && !wornBest && !keptTool && this.total(bank, best) > 0) {
+            player.invDel(InvType.getId('bank'), best, 1);
+            player.invAdd(InvType.INV, best, 1);
+            player.messageGame(`Auto: took ${ObjType.get(best).name?.toLowerCase() ?? 'a tool'} from the bank.`);
+        }
+        if (a.bait !== -1) {
+            const n = this.total(bank, a.bait);
+            if (n > 0) {
+                player.invDel(InvType.getId('bank'), a.bait, n);
+                player.invAdd(InvType.INV, a.bait, n);
+            }
+        }
+        s.keep = keep;
+        s.note = '';
+    }
+
+    private deposit(player: Player, id: number, count: number, slot: number): number {
+        const bankInv = InvType.getId('bank');
+        if (bankInv === -1) return 0;
+        const type = ObjType.get(id);
+        const real = type.certtemplate !== -1 && type.certlink !== -1 ? type.certlink : id; // notes go in as the real item
+        const added = player.invAdd(bankInv, real, count, false);
+        if (added > 0) player.invDel(InvType.INV, id, added, slot);
+        return added;
+    }
+
+    // what the panel offers: skills with goals and the items each can collect
+    goalOptions(player: Player) {
+        return (['Woodcutting', 'Mining', 'Fishing'] as GoalSkill[]).map(skill => ({
+            skill,
+            level: player.baseLevels[SKILL_STAT[skill]],
+            items: collectables(skill).map(c => ({ obj: c.obj, name: c.name, level: c.level }))
+        }));
     }
 
     // ---- status for the HUD
@@ -647,6 +948,8 @@ class AutoPlayManager {
         this.onStatus({
             running: true,
             label: s.settings.target.label,
+            goal: s.settings.goal ? this.goalStatus(player, s) : undefined,
+            note: s.note || undefined,
             breakSeconds: s.phase === 'break' ? Math.max(0, (s.breakEnd - World.currentTick) * 0.6) : undefined,
             phase: s.phase,
             seconds,

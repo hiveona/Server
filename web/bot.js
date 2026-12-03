@@ -1,13 +1,22 @@
 /* global window, document */
-// Bot scripts: pick a script (Woodcutter, Miner, Fisher, Fighter), set it up, and the character
-// plays it on its own. The work happens inside the game world (src/engine/AutoPlay.ts); this file
-// is only the Scripts button, the setup panel and the "paint" overlay with runtime and XP/hr.
+// Auto-play: set a goal ("Woodcutting to 30", "collect 200 iron ore") or pick something nearby, and
+// the character plays on its own. It uses the tool in your bag or takes one from the bank, picks
+// the best tree, rock or spot for your level, and stops with a reason when it can't go on.
+// The work happens inside the game world (src/engine/AutoPlay.ts); this file is only the setup
+// panel and the running strip (the HUD's Tasks sheet opens it). The UI can also drive it directly:
+//   window.singlePlayerBot({ type: 'goals' | 'scan' | 'start' | 'stop' | 'status', ... })
+//   and listen for 'sp-bot' events ({ status } or { reply }).
 (() => {
     const SCRIPTS = [
-        { id: 'wc', name: 'Woodcutter', blurb: 'Chops trees, banks or drops the logs.', ops: /^chop/i, kind: 'loc', icon: 'axe', skill: 8 },
-        { id: 'mine', name: 'Miner', blurb: 'Mines rocks, banks or drops the ore.', ops: /^mine/i, kind: 'loc', icon: 'pick', skill: 14 },
-        { id: 'fish', name: 'Fisher', blurb: 'Fishes at a spot, banks or drops the catch.', ops: /^(net|small net|big net|bait|lure|cage|harpoon)/i, kind: 'npc', icon: 'fish', skill: 10 },
-        { id: 'fight', name: 'Fighter', blurb: 'Fights monsters. Stops when health gets low.', ops: /^attack/i, kind: 'npc', icon: 'sword', skill: 0 }
+        { id: 'wc', name: 'Chop trees', blurb: 'Pick a tree near you.', ops: /^chop/i, kind: 'loc', icon: 'axe', skill: 8 },
+        { id: 'mine', name: 'Mine rocks', blurb: 'Pick a rock near you.', ops: /^mine/i, kind: 'loc', icon: 'pick', skill: 14 },
+        { id: 'fish', name: 'Fish', blurb: 'Pick a fishing spot near you.', ops: /^(net|small net|big net|bait|lure|cage|harpoon)/i, kind: 'npc', icon: 'fish', skill: 10 },
+        { id: 'fight', name: 'Fight', blurb: 'Pick a monster near you. Stops when health gets low.', ops: /^attack/i, kind: 'npc', icon: 'sword', skill: 0 }
+    ];
+    const SKILLS = [
+        { skill: 'Woodcutting', icon: 'axe', id: 8, what: 'logs' },
+        { skill: 'Mining', icon: 'pick', id: 14, what: 'ore' },
+        { skill: 'Fishing', icon: 'fish', id: 10, what: 'fish' }
     ];
     const PHASES = { working: 'Working', waiting: 'Waiting for respawn', to_bank: 'Walking to the bank', banking: 'Banking', returning: 'Walking back', break: 'On a break' };
     const SAVE_KEY = 'singleplayer.bot';
@@ -56,7 +65,7 @@
     const root = el('div', 'bot');
     const openBtn = el('button', 'bot-open');
     openBtn.type = 'button';
-    openBtn.innerHTML = '<span>▶</span> Scripts';
+    openBtn.innerHTML = '<span>▶</span> Auto';
 
     const paint = el('div', 'bot-paint');
     paint.hidden = true;
@@ -75,6 +84,7 @@
     let starting = false; // Start was just tapped: show why if it stops right away
     let picked = null; // script being set up
     let targets = null; // scan results
+    let goals = null; // skills, levels and what each can collect
     let settings = load();
 
     const showToast = text => {
@@ -109,7 +119,21 @@
 
     function showList() {
         picked = null;
-        panel.replaceChildren(header('Scripts'));
+        panel.replaceChildren(header('Auto'));
+        panel.append(el('div', 'bot-sub', 'Set a goal'));
+        const goalList = el('div', 'bot-list');
+        for (const k of SKILLS) {
+            const b = el('button', 'bot-script');
+            b.type = 'button';
+            b.append(iconEl(k.icon, k.id));
+            const t = el('span', 'bot-script-text');
+            const lvl = goals && goals.find(g => g.skill === k.skill);
+            t.append(el('b', '', k.skill), el('small', '', lvl ? `Level ${lvl.level}. Train to a level or collect ${k.what}.` : `Train to a level or collect ${k.what}.`));
+            b.append(t);
+            b.onclick = () => showGoal(k);
+            goalList.append(b);
+        }
+        panel.append(goalList, el('div', 'bot-sub bot-sub-gap', 'Or just do something nearby'));
         const list = el('div', 'bot-list');
         for (const s of SCRIPTS) {
             const b = el('button', 'bot-script');
@@ -121,7 +145,86 @@
             b.onclick = () => showSetup(s);
             list.append(b);
         }
-        panel.append(list, el('p', 'bot-note', 'Stand near what you want to work on, then pick a script. Tapping to walk stops it.'));
+        panel.append(list, el('p', 'bot-note', 'It uses the tool in your bag, or takes one from your bank. If it gets stuck, it stops and says why. Tapping to walk also stops it.'));
+        if (!goals) send({ type: 'goals' });
+    }
+
+    function showGoal(k) {
+        picked = k;
+        const saved = settings['goal_' + k.skill] || {};
+        panel.replaceChildren(header(k.skill, showList));
+        const info = goals && goals.find(g => g.skill === k.skill);
+        const level = info ? info.level : 1;
+
+        const mode = select(
+            [
+                ['level', 'Reach a level'],
+                ['collect', `Collect ${k.what}`]
+            ],
+            saved.mode ?? 'level'
+        );
+        const target = el('input');
+        target.type = 'number';
+        target.inputMode = 'numeric';
+        target.min = String(Math.min(99, level + 1));
+        target.max = '99';
+        target.value = String(Math.min(99, Math.max(level + 1, saved.level ?? level + 5)));
+        const items = el('select');
+        for (const it of info ? info.items : []) {
+            const o = el('option', '', it.level > level ? `${it.name} (needs level ${it.level})` : it.name);
+            o.value = String(it.obj);
+            o.disabled = it.level > level;
+            items.append(o);
+        }
+        if (saved.item !== undefined && [...items.options].some(o => o.value === String(saved.item) && !o.disabled)) items.value = String(saved.item);
+        const count = select(
+            [
+                [28, '28'],
+                [100, '100'],
+                [250, '250'],
+                [500, '500'],
+                [1000, '1,000']
+            ],
+            saved.count ?? 100
+        );
+        const full = select(
+            [
+                ['bank', 'Bank it'],
+                ['drop', 'Drop it']
+            ],
+            saved.full ?? 'bank'
+        );
+        const breaks = el('input');
+        breaks.type = 'checkbox';
+        breaks.checked = !!saved.breaks;
+
+        const levelField = field('Level', target);
+        const itemField = field('What', items);
+        const countField = field('How many', count);
+        const grid = el('div', 'bot-fields');
+        grid.append(field('Goal', mode), levelField, itemField, countField, field('Bag full', full));
+        const sync = () => {
+            const collect = mode.value === 'collect';
+            levelField.hidden = collect;
+            itemField.hidden = !collect;
+            countField.hidden = !collect;
+        };
+        mode.onchange = sync;
+        sync();
+        const br = el('label', 'bot-check');
+        br.append(breaks, el('span', '', 'Take short breaks now and then'));
+        const start = el('button', 'bot-start', 'Start');
+        start.type = 'button';
+        panel.append(el('p', 'bot-note bot-note-top', 'It picks the best spot for your level, moves on when you level up, and uses the best tool in your bag or bank.'), grid, br, start);
+        start.onclick = () => {
+            const collect = mode.value === 'collect';
+            const goal = collect ? { skill: k.skill, item: Number(items.value), count: Number(count.value) } : { skill: k.skill, level: Math.max(level + 1, Math.min(99, parseInt(target.value, 10) || level + 1)) };
+            settings['goal_' + k.skill] = { mode: mode.value, level: goal.level, item: goal.item, count: goal.count, full: full.value, breaks: breaks.checked };
+            store(settings);
+            starting = true;
+            send({ type: 'start', settings: { goal, target: null, radius: 12, full: full.value, stopLevel: 0, stopMinutes: 0, stopItems: 0, breaks: breaks.checked } });
+            close();
+        };
     }
 
     function field(label, control) {
@@ -263,12 +366,14 @@
     openBtn.onclick = () => {
         if (running) return;
         sheet.hidden = false;
+        goals = null; // levels may have changed
         showList();
     };
 
     // the HUD's Tasks sheet lists the scripts and opens their setup here
     const api = {
         scripts: SCRIPTS,
+        goals: SKILLS,
         running: false,
         get current() {
             return current;
@@ -278,6 +383,13 @@
             if (!s || running) return;
             sheet.hidden = false;
             showSetup(s);
+        },
+        goal(skill) {
+            const k = SKILLS.find(x => x.skill === skill);
+            if (!k || running) return;
+            sheet.hidden = false;
+            showGoal(k);
+            if (!goals) send({ type: 'goals' }); // the reply redraws this page with levels and items
         }
     };
     window.hudBot = api;
@@ -300,10 +412,19 @@
     let current = null;
     function renderPaint(st) {
         const script = SCRIPTS.find(s => s.name === st.script) || SCRIPTS.find(s => st.label && s.ops.test(st.label)) || SCRIPTS[0];
-        current = script.name;
-        paintTop.replaceChildren(iconEl(script.icon, script.skill), el('b', '', script.name), el('span', '', fmtTime(st.seconds || 0)), stopBtn);
+        const goalSkill = st.goal && SKILLS.find(k => st.goal.text.toLowerCase().startsWith(k.skill.toLowerCase())); // "Woodcutting to level 30"
+        const title = st.goal ? st.goal.text.charAt(0).toUpperCase() + st.goal.text.slice(1) : script.name;
+        current = st.goal ? null : script.name;
+        paintTop.replaceChildren(goalSkill ? iconEl(goalSkill.icon, goalSkill.id) : iconEl(script.icon, script.skill), el('b', '', title), el('span', '', fmtTime(st.seconds || 0)), stopBtn);
         paintBody.replaceChildren(el('div', 'bot-target-name', st.label || ''));
-        const phase = st.phase === 'break' && st.breakSeconds !== undefined ? `On a break (${fmtTime(st.breakSeconds)})` : PHASES[st.phase] || '';
+        if (st.goal) {
+            const bar = el('div', 'bot-bar');
+            const fill = el('i');
+            fill.style.width = `${Math.round(st.goal.progress * 100)}%`;
+            bar.append(fill);
+            paintBody.append(bar, el('div', 'bot-goal-line', st.goal.detail || ''));
+        }
+        const phase = st.phase === 'break' && st.breakSeconds !== undefined ? `On a break (${fmtTime(st.breakSeconds)})` : st.note || PHASES[st.phase] || '';
         paintBody.append(el('div', 'bot-phase', phase));
         const rows = el('div', 'bot-rows');
         for (const x of (st.xp || []).slice(0, 2)) {
@@ -318,7 +439,11 @@
     window.addEventListener('sp-bot', e => {
         const msg = e.detail;
         if (msg.reply) {
-            if (msg.reply.kind === 'targets') {
+            if (msg.reply.kind === 'goals') {
+                goals = msg.reply.goals;
+                if (!sheet.hidden && !picked) showList();
+                else if (!sheet.hidden && picked && picked.skill) showGoal(picked);
+            } else if (msg.reply.kind === 'targets') {
                 targets = msg.reply.targets;
                 if (picked && showSetup.render) showSetup.render();
             } else if (msg.reply.kind === 'error') {
@@ -336,7 +461,7 @@
             openBtn.hidden = true;
             renderPaint(st);
         } else {
-            if ((running || starting) && st.reason) showToast(`Script stopped: ${st.reason}`);
+            if ((running || starting) && st.reason) showToast(`Auto stopped: ${st.reason}`);
             running = false;
             api.running = false;
             starting = false;

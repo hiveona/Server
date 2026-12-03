@@ -1175,16 +1175,26 @@
                 };
                 return row(sc.icon, sc.name, sc.blurb, el('span', { class: 'hud-task-go' }, state), start, sc.skill);
             };
-            const scriptRows = bot ? bot.scripts.map(scriptRow) : [el('p', { class: 'hud-muted hud-task-empty' }, 'Scripts are still loading.')];
+            const goalRow = k => {
+                const go = () => {
+                    if (bot.running) return;
+                    setTasks(false);
+                    bot.goal(k.skill);
+                };
+                return row(k.icon, k.skill, `Train to a level or collect ${k.what}.`, el('span', { class: 'hud-task-go' }, bot.running ? '' : 'Set goal'), go, k.id);
+            };
+            const goalRows = bot?.goals ? bot.goals.map(goalRow) : [];
+            const scriptRows = bot ? bot.scripts.map(scriptRow) : [el('p', { class: 'hud-muted hud-task-empty' }, 'Auto-play is still loading.')];
             tasks.replaceChildren(
                 sheetHead('Tasks'),
                 el('h3', {}, 'Town job'),
                 job
                     ? row(job.icon, job.long, job.need ? `${job.done} of ${job.need} done` : 'Talk to them again when it is done', el('span', { class: 'hud-task-count' }, job.need ? `${job.done}/${job.need}` : ''), undefined, job.skill)
                     : el('p', { class: 'hud-muted hud-task-empty' }, 'No job right now. Shopkeepers and the job board in Brackenford hand them out.'),
-                el('h3', {}, 'Scripts'),
+                ...(goalRows.length ? [el('h3', {}, 'Auto: set a goal'), ...goalRows] : []),
+                el('h3', {}, 'Auto: something nearby'),
                 ...scriptRows,
-                el('p', { class: 'hud-muted hud-task-empty' }, 'Stand near what you want to work on, then pick a script. Tapping to walk stops it.')
+                el('p', { class: 'hud-muted hud-task-empty' }, 'It uses the tool in your bag or takes one from the bank, and stops and says why if it gets stuck. Tapping to walk stops it.')
             );
         };
         const setTasks = (open, mode = 'tasks') => {

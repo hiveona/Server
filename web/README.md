@@ -29,11 +29,14 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   and fills its 3D view with magenta. `fx.js` draws the recorded world with a depth buffer, textures and distance fog,
   then lays the client's picture over it with the magenta cut out (names, hitsplats, the interface).
   'Renderer: classic' is the default and keeps the 2004 software picture
-- `bot.js` / `bot.css` are bot scripts (Woodcutter, Miner, Fisher, Fighter), picked from the HUD's Tasks tab. Pick a
-  target from what's nearby, set roam size, bank/drop/stop when the bag is full, stop rules and breaks, and the character
-  plays it on its own while a one-line strip under the status box shows the script, its runtime and a Stop button (tap the
-  strip for XP/hr and items/hr). The work runs inside the world (`src/engine/AutoPlay.ts`), driving the same interactions
-  a tap would, so all skill rules apply. Tapping to walk or act stops it, and idle logout is off while a script runs
+- `bot.js` / `bot.css` are auto-play, opened from the HUD's Tasks sheet. Set a goal (Woodcutting, Mining or Fishing to
+  a level, or collect N of an item) and it picks the best tree, rock or fishing spot for your level that is safe to reach
+  (`src/engine/AutoPlayKnowledge.ts` reads the game's own skill tables), uses the best tool in your bag or takes one from
+  the bank, swaps to a better tool and a better spot as you level, and banks what you gather. It never buys anything; if
+  it can't go on (no tool, no bait, low health, can't reach) it stops and says why. "Do something nearby" keeps the
+  simpler pick-a-target mode (also for fighting). A one-line strip under the status bars shows the goal, its runtime and
+  a Stop button (tap it for progress and XP/hr). The work runs inside the world (`src/engine/AutoPlay.ts`), driving the
+  same interactions a tap would. Tapping to walk or act stops it
 - `hud.js` / `hud.css` are the game's only interface ("Clean frame"), styled as pixel-art stonework (carved-stone panels,
   gold Pixelify Sans lettering from `fonts/`, 12x12 pixel icons). Only three thin bars (hitpoints, prayer, run energy; tap
   the energy bar to run), a small button-free round minimap (tap it for the world map, which holds zoom, minimap zoom and
