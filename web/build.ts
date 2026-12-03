@@ -197,6 +197,7 @@ fs.copyFileSync('web/hud.css', path.join(OUT, 'hud.css'));
 // bot scripts panel and overlay (see web/bot.js)
 fs.copyFileSync('web/bot.js', path.join(OUT, 'bot.js'));
 fs.copyFileSync('web/bot.css', path.join(OUT, 'bot.css'));
+fs.cpSync('web/fonts', path.join(OUT, 'fonts'), { recursive: true }); // the HUD's pixel font (SIL OFL, see web/fonts/OFL.txt)
 // world map of the generated island (written by tools/worldgen)
 if (fs.existsSync('web/worldmap')) fs.cpSync('web/worldmap', path.join(OUT, 'worldmap'), { recursive: true });
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');

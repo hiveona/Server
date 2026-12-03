@@ -10,8 +10,8 @@
 // forests, swamps, hills and mountains with patchy, rolling ground; grass tufts, flowers, ferns,
 // bushes, mushrooms, boulders and lily pads; trees, ores and monsters that suit their surroundings
 // and get better the further you go from the town in the middle; fishing spots on the coast, rivers
-// and lakes; and Brackenford, a hand-laid starter town in the middle with real buildings (walls,
-// doors, windows, floors and roofs): a bank, an inn, shops, a smithy, a chapel and cottages.
+// and lakes; three hand-laid villages (Brackenford, Gullhaven, Thornby) with real buildings (walls,
+// doors, windows, floors and roofs); and landmarks round the island. See "the island of Wenmoor" below.
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -30,7 +30,7 @@ const argSeed = process.argv.indexOf('--seed');
 const SEED = argSeed > -1 ? Number(process.argv[argSeed + 1]) : Math.floor(Math.random() * 1e9);
 
 // floors (map files store floor id + 1)
-const FLOOR = { water: 6, road: 10, pebbles: 12, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27 };
+const FLOOR = { water: 6, road: 22, pebbles: 12, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27 };
 const UNDER = { grass: 48, muddygrass: 49, vmuddygrass: 50, lightgrass: 51, sandygrass: 52, swamp: 53, swamp2: 54, lightrock: 55, darkrock: 56, sand: 68, mud: 63, mud2: 64, seabed: 65 };
 
 // locs
@@ -113,6 +113,7 @@ const NPC = {
     mervyn: 1024,
     marta: 1025,
     rosalind: 1026,
+    nell: 1027,
     saltfish: 316,
     freshfish: 309,
     rarefish: 312
@@ -183,22 +184,231 @@ const patchNoise = fbm(SEED + 41, 3, 14);
 const bumpNoise = fbm(SEED + 43, 2, 6);
 const flowerNoise = fbm(SEED + 47, 2, 9);
 
-// ---------------------------------------------------------------- terrain
-const TOWN_R = 32;
+// ---------------------------------------------------------------- the island of Wenmoor
+//
+// The shape is designed, not random: the coast, the mountains, the rivers, the roads and the regions
+// are laid out below (in tiles from the town centre, +x east, +z north), and the seed only adds
+// the wiggles, the bumps and where each tree and rock goes.
+//
+//   Greyspine Mountains along the north, with a pass the north road climbs to Cragmouth
+//   Thornwood, a forested western lobe cut off by an inlet, with the Thorn running through it
+//   Brackenford in the middle, where the north road fords the Bracken
+//   Bracken farms south-west of town; Gullhaven on a sheltered southern bay at the Bracken's mouth
+//   Fenmarsh, low swamp in the east where the Fen spreads out to the sea
+//   The Hollow Keep on a rocky headland in the north-east, reached by a causeway
+type P = [number, number];
+// three small villages instead of one big town (tiles from the island centre)
+const BRACKENFORD: P = [0, 22]; // where you start, just south of the Bracken ford
+const GULLHAVEN: P = [-14, -84]; // on Gullhaven bay
+const THORNBY: P = [-82, 6]; // at the edge of Thornwood
+const VILLAGES: P[] = [BRACKENFORD, GULLHAVEN, THORNBY];
+const TOWN_R = 24; // each village's flat, tree-free ground
 const elev: number[][] = [];
 const moist: number[][] = [];
-const dist = (x: number, z: number) => Math.hypot(x - C, z - C) / (C - 8); // 0 centre .. 1 edge
-const townDist = (x: number, z: number) => Math.hypot(x - C, z - C);
+const townDist = (x: number, z: number) => Math.min(...VILLAGES.map(([vx, vz]) => Math.hypot(x - C - vx, z - C - vz)));
+const segDist = (px: number, pz: number, [ax, az]: P, [bx, bz]: P) => {
+    const vx = bx - ax;
+    const vz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
+    return Math.hypot(px - ax - vx * t, pz - az - vz * t);
+};
+const lineDist = (px: number, pz: number, pts: P[]) => {
+    let d = Infinity;
+    for (let i = 1; i < pts.length; i++) d = Math.min(d, segDist(px, pz, pts[i - 1], pts[i]));
+    return d;
+};
 
+// land: a few overlapping lobes, less the bays, plus the causeway [cx, cz, rx, rz]
+const LOBES: [number, number, number, number][] = [
+    [0, 0, 122, 112], // the heartland round Brackenford
+    [-16, 98, 128, 60], // the Greyspine
+    [-114, 6, 64, 92], // Thornwood
+    [16, -96, 110, 58], // the south coast
+    [108, -26, 66, 80], // Fenmarsh
+    [160, 142, 26, 22], // the Hollow Keep's headland
+    [-148, -142, 13, 11] // a lonely islet
+];
+const BAYS: [number, number, number, number][] = [
+    [8, -142, 44, 38], // Gullhaven bay
+    [-132, 88, 34, 30], // Thornwood inlet
+    [64, 156, 26, 26], // a northern cove
+    [118, 150, 22, 20], // the channel west of the headland
+    [150, 84, 34, 28] // the sound south of the headland
+];
+const CAUSEWAY: P[] = [
+    [104, 100],
+    [128, 118],
+    [150, 134]
+];
+// the mountains: a ridge with a low pass where the north road goes over
+const GREYSPINE: P[] = [
+    [-138, 108],
+    [-92, 128],
+    [-40, 124],
+    [-12, 114],
+    [16, 114],
+    [52, 128],
+    [92, 108],
+    [104, 102]
+];
+const PASS: P = [3, 114];
+// lesser high ground [cx, cz, r, height]
+const HILLS: [number, number, number, number][] = [
+    [-58, 24, 22, 0.3], // Stonering Hill, west of town
+    [160, 142, 16, 0.32], // the Keep's bluff
+    [-150, 50, 26, 0.2], // the Thornwood heights
+    [62, -64, 24, 0.18], // downs between the Bracken and the fen
+    [-74, -100, 20, 0.16] // sea cliffs west of the bay
+];
+// rivers, from source to sea
+const RIVERS: { pts: P[]; lake?: number }[] = [
+    {
+        // the Bracken: out of Mirrormere, past the town to Gullhaven bay
+        pts: [
+            [-78, 88],
+            [-48, 68],
+            [-8, 54],
+            [36, 42],
+            [50, 8],
+            [46, -30],
+            [30, -72],
+            [16, -110]
+        ],
+        lake: 11
+    },
+    {
+        // the Fen: down from the mountains and out through the marsh
+        pts: [
+            [76, 104],
+            [100, 62],
+            [108, 22],
+            [124, -18],
+            [150, -44],
+            [190, -56]
+        ]
+    },
+    {
+        // the Thorn: through the forest to the west coast
+        pts: [
+            [-94, 66],
+            [-118, 32],
+            [-140, -4],
+            [-190, -22]
+        ]
+    }
+];
+// roads out of town to every region
+const ROADS: P[][] = [
+    [
+        [0, 46],
+        [3, 70],
+        [4, 98],
+        [3, 114],
+        [6, 136]
+    ], // north from Brackenford, over the pass to Cragmouth
+    [
+        [0, -2],
+        [-1, -20],
+        [-4, -46],
+        [-6, -62]
+    ], // south from Brackenford, past the crossroads, down to Gullhaven
+    [
+        [0, -20],
+        [30, -16],
+        [70, -10],
+        [96, -20],
+        [112, -28]
+    ], // east from the crossroads, over the Bracken to Fenmarsh
+    [
+        [112, -28],
+        [96, 10],
+        [84, 50],
+        [94, 84],
+        [106, 100],
+        [128, 118],
+        [156, 138]
+    ], // the old track north to the Keep
+    [
+        [0, -20],
+        [-28, -12],
+        [-56, 2]
+    ], // west from the crossroads to Thornby
+    [
+        [-108, 10],
+        [-116, 12]
+    ], // on from Thornby to the woodcutter's lodge
+    [
+        [-3, -42],
+        [-26, -46],
+        [-46, -46]
+    ] // the farm lane
+];
+// places: the regions' hearts, how dangerous each is (0 safe .. 1 deadly) and how far it reaches
+const PLACES: { name: string; at: P; danger: number }[] = [
+    { name: 'Brackenford', at: [0, 22], danger: 0 },
+    { name: 'the crossroads', at: [0, -20], danger: 0.06 },
+    { name: 'Thornby', at: [-82, 6], danger: 0.1 },
+    { name: 'Bracken farms', at: [-44, -48], danger: 0.12 },
+    { name: 'Stonering Hill', at: [-58, 24], danger: 0.22 },
+    { name: 'Gullhaven', at: [-14, -84], danger: 0.12 },
+    { name: 'Gullhaven bay', at: [10, -120], danger: 0.3 },
+    { name: 'Thornwood', at: [-112, 12], danger: 0.42 },
+    { name: 'Deep Thornwood', at: [-152, 40], danger: 0.58 },
+    { name: 'Fenmarsh', at: [112, -28], danger: 0.6 },
+    { name: 'Cragmouth', at: [6, 138], danger: 0.62 },
+    { name: 'Greyspine West', at: [-92, 124], danger: 0.82 },
+    { name: 'Greyspine East', at: [60, 124], danger: 0.86 },
+    { name: 'The Hollow Keep', at: [160, 142], danger: 0.97 }
+];
+// danger at a tile: a smooth blend of the nearby places (this sets trees, ores and monsters)
+const dangerAt = (dx: number, dz: number) => {
+    let sum = 0;
+    let weight = 0;
+    for (const p of PLACES) {
+        const w = 1 / ((dx - p.at[0]) ** 2 + (dz - p.at[1]) ** 2 + 400) ** 1.5;
+        sum += w * p.danger;
+        weight += w;
+    }
+    return sum / weight;
+};
+const dangerGrid: number[][] = Array.from({ length: N }, (_, x) => Array.from({ length: N }, (_, z) => dangerAt(x - C, z - C)));
+const dist = (x: number, z: number) => dangerGrid[Math.max(0, Math.min(N - 1, x))][Math.max(0, Math.min(N - 1, z))];
+// how much a tile belongs to a region, 0..1
+const near = (dx: number, dz: number, [cx, cz]: P, r: number) => smoothstep(r, r * 0.4, Math.hypot(dx - cx, dz - cz));
+const FEN: P = [120, -22];
+const THORNWOOD: P = [-120, 20];
+
+const warpA = fbm(SEED + 51, 3, 30);
+const warpB = fbm(SEED + 53, 3, 30);
 for (let x = 0; x < N; x++) {
     elev[x] = [];
     moist[x] = [];
     for (let z = 0; z < N; z++) {
-        const d = dist(x, z) + (coastNoise(x, z) - 0.5) * 0.35;
-        let e = elevNoise(x, z) * 1.25 - 0.1 - Math.max(0, d) ** 2.2 * 1.15;
+        // a wobbly coast: look the shapes up at a slightly shifted spot
+        const dx = x - C + (warpA(x, z) - 0.5) * 34;
+        const dz = z - C + (warpB(x, z) - 0.5) * 34;
+        let land = -1;
+        for (const [cx, cz, rx, rz] of LOBES) land = Math.max(land, 1 - Math.hypot((dx - cx) / rx, (dz - cz) / rz));
+        for (const [cx, cz, rx, rz] of BAYS) land = Math.min(land, Math.hypot((dx - cx) / rx, (dz - cz) / rz) - 1);
+        land = Math.max(land, (5 - lineDist(dx, dz, CAUSEWAY)) / 40);
+        land += (coastNoise(x, z) - 0.5) * 0.14;
+        let e: number;
+        if (land < 0) e = Math.max(-0.4, land * 2.2);
+        else {
+            // lowland: rolling, rising gently inland
+            e = 0.04 + Math.min(land, 0.5) * 0.32 + (elevNoise(x, z) - 0.5) * 0.14;
+            // the Greyspine: steep sides, rugged tops, dipping to a pass
+            const rd = lineDist(dx, dz, GREYSPINE);
+            const pass = 1 - 0.55 * smoothstep(26, 4, Math.hypot(dx - PASS[0], dz - PASS[1]));
+            e += 0.7 * smoothstep(30, 6, rd) * (0.65 + elevNoise(x * 2, z * 2) * 0.6) * pass;
+            for (const [cx, cz, r, h] of HILLS) e += h * smoothstep(r, 0, Math.hypot(dx - cx, dz - cz));
+            // Fenmarsh sinks to just above the water
+            e = e * (1 - near(dx, dz, FEN, 56) * 0.65) + near(dx, dz, FEN, 56) * 0.03;
+            e = Math.max(e, 0.005);
+        }
         // keep the town flat and dry
         const td = townDist(x, z);
-        if (td < TOWN_R + 10) {
+        if (td < TOWN_R + 10 && e >= 0) {
             const k = Math.max(0, Math.min(1, (TOWN_R + 10 - td) / 10));
             e = e * (1 - k) + 0.22 * k;
         }
@@ -206,13 +416,12 @@ for (let x = 0; x < N; x++) {
         const edge = Math.min(x, z, N - 1 - x, N - 1 - z);
         if (edge < 6) e = Math.min(e, -0.2);
         elev[x][z] = e;
-        moist[x][z] = moistNoise(x, z);
+        moist[x][z] = Math.max(moistNoise(x, z) * 0.85 * (1 - near(dx, dz, FEN, 62)), near(dx, dz, FEN, 62) * 0.9); // swamp only in the fen
     }
 }
 
-// fresh water: rivers run downhill from the high ground to the sea, lakes fill hollows
+// fresh water: the rivers above, each widening as it goes, and Mirrormere at the Bracken's source
 const fresh: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
-const bridges: { x: number; z: number }[] = [];
 const inBounds = (x: number, z: number) => x >= 0 && z >= 0 && x < N && z < N;
 const sea = (x: number, z: number) => !inBounds(x, z) || (elev[x][z] < 0 && !fresh[x][z]);
 
@@ -227,7 +436,6 @@ const carve = (cx: number, cz: number, r: number) => {
         }
     }
 };
-
 const lake = (cx: number, cz: number, size: number) => {
     const shape = fbm(SEED + cx * 7 + cz, 2, 6);
     for (let dx = -size - 3; dx <= size + 3; dx++) {
@@ -237,90 +445,71 @@ const lake = (cx: number, cz: number, size: number) => {
         }
     }
 };
-
-const river = (sx: number, sz: number) => {
-    // follows a smooth heading: turns towards the downhill slope, with a gentle meander
-    const meander = fbm(SEED + sx * 13 + sz, 2, 16);
-    const slope = (x: number, z: number) => {
-        const r = 4;
-        const at = (ax: number, az: number) => (inBounds(Math.round(ax), Math.round(az)) ? elev[Math.round(ax)][Math.round(az)] : -1);
-        let gx = at(x + r, z) - at(x - r, z);
-        let gz = at(x, z + r) - at(x, z - r);
-        // the town pushes rivers away
-        const td = townDist(x, z);
-        if (td < TOWN_R + 30) {
-            gx -= ((x - C) / td) * 0.2;
-            gz -= ((z - C) / td) * 0.2;
-        }
-        return Math.atan2(-gz, -gx);
-    };
-    let x = sx;
-    let z = sz;
-    let heading = slope(x, z);
-    let lastBridge = 0;
-    let lowest = elev[sx][sz];
-    let stuck = 0;
-    for (let step = 0; step < 900; step++) {
-        const width = Math.min(2.6, 0.9 + step / 80);
-        const tx = Math.round(x);
-        const tz = Math.round(z);
-        carve(tx, tz, width);
-        if (step - lastBridge > 45 && step > 20 && townDist(tx, tz) > TOWN_R + 6) {
-            bridges.push({ x: tx, z: tz });
-            lastBridge = step;
-        }
-        let diff = slope(x, z) - heading;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        heading += diff * 0.07 + (meander(x, z) - 0.5) * 0.55;
-        x += Math.cos(heading) * 0.7;
-        z += Math.sin(heading) * 0.7;
-        const nx = Math.round(x);
-        const nz = Math.round(z);
-        if (sea(nx, nz)) return; // reached the sea
-        // not getting any lower for a long way: a hollow, so it becomes a lake
-        if (elev[nx][nz] < lowest - 0.005) {
-            lowest = elev[nx][nz];
-            stuck = 0;
-        } else if (++stuck > 120) {
-            lake(nx, nz, 4 + Math.floor(rand() * 4));
-            return;
+// a smooth curve through the points (Catmull-Rom), about one sample per tile
+const curve = (pts: P[]) => {
+    const out: P[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[Math.min(pts.length - 1, i + 2)];
+        const steps = Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * 1.5);
+        for (let s = 0; s < steps; s++) {
+            const t = s / steps;
+            const t2 = t * t;
+            const t3 = t2 * t;
+            const f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+            out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
         }
     }
+    out.push(pts[pts.length - 1]);
+    return out;
 };
-
-const highPoints: [number, number][] = [];
-for (let i = 0; i < 4000 && highPoints.length < 5; i++) {
-    const x = 20 + Math.floor(rand() * (N - 40));
-    const z = 20 + Math.floor(rand() * (N - 40));
-    // inland high ground, so rivers have a long way to run
-    if (elev[x][z] > 0.45 && dist(x, z) < 0.55 && townDist(x, z) > 45 && highPoints.every(([px, pz]) => Math.hypot(px - x, pz - z) > 60)) highPoints.push([x, z]);
-}
-highPoints.forEach(([x, z]) => river(x, z));
-// a couple of standalone lakes in the lowlands
-for (let i = 0, made = 0; i < 2000 && made < 3; i++) {
-    const x = 30 + Math.floor(rand() * (N - 60));
-    const z = 30 + Math.floor(rand() * (N - 60));
-    if (elev[x][z] > 0.08 && elev[x][z] < 0.3 && townDist(x, z) > 50) {
-        lake(x, z, 5 + Math.floor(rand() * 6));
-        made++;
-    }
+for (const r of RIVERS) {
+    const meander = fbm(SEED + r.pts[0][0] * 13 + r.pts[0][1], 2, 18);
+    const path = curve(r.pts);
+    if (r.lake) lake(C + r.pts[0][0], C + r.pts[0][1], r.lake);
+    path.forEach(([px, pz], i) => {
+        // wiggle sideways a little, so it doesn't look drawn with a ruler
+        const [nx, nz] = path[Math.min(path.length - 1, i + 1)];
+        const [ox, oz] = path[Math.max(0, i - 1)];
+        const len = Math.hypot(nx - ox, nz - oz) || 1;
+        const side = (meander(px, pz) - 0.5) * 14;
+        const x = Math.round(C + px - ((nz - oz) / len) * side);
+        const z = Math.round(C + pz + ((nx - ox) / len) * side);
+        carve(x, z, Math.min(2.8, 1 + i / 90));
+    });
 }
 
 const isWater = (x: number, z: number) => !inBounds(x, z) || elev[x][z] < 0;
+// roads: three tiles wide; where one crosses a river it becomes a plank bridge
 const isBridge: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
-// bridges: a plank path straight across the river where it was marked
-for (const b of bridges) {
-    // find the river's direction here: the axis with more water is along the river
-    const along = (dx: number, dz: number) => [-3, -2, -1, 1, 2, 3].filter(k => isWater(b.x + dx * k, b.z + dz * k)).length;
-    const [cx, cz] = along(1, 0) >= along(0, 1) ? [0, 1] : [1, 0]; // cross perpendicular to it
-    for (let w = -1; w <= 1; w++) {
-        for (let k = -6; k <= 6; k++) {
-            const x = b.x + cx * k + cz * w;
-            const z = b.z + cz * k + cx * w;
-            if (inBounds(x, z) && fresh[x][z]) isBridge[x][z] = true;
+const roadTiles: P[] = [];
+const onRoad: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
+for (const road of ROADS) {
+    const wobble = fbm(SEED + road[0][0] * 5 + road[0][1] * 3, 2, 20);
+    for (const [px, pz] of curve(road)) {
+        const cx = Math.round(C + px + (wobble(px, pz) - 0.5) * 6);
+        const cz = Math.round(C + pz + (wobble(pz, px) - 0.5) * 6);
+        for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = -1; oz <= 1; oz++) {
+                const x = cx + ox;
+                const z = cz + oz;
+                if (!inBounds(x, z) || onRoad[x][z] || townDist(x, z) < TOWN_R + 4) continue;
+                if (fresh[x][z]) isBridge[x][z] = true;
+                else if (!isWater(x, z)) {
+                    onRoad[x][z] = true;
+                    roadTiles.push([x, z]);
+                }
+            }
         }
     }
+}
+// widen the bridges along the road a little so they reach dry land on both banks
+for (let pass = 0; pass < 2; pass++) {
+    const add: P[] = [];
+    for (let x = 1; x < N - 1; x++) for (let z = 1; z < N - 1; z++) if (isBridge[x][z]) for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as P[]) if (fresh[x + ox][z + oz] && (onRoad[x - ox]?.[z - oz] || isBridge[x - ox][z - oz])) add.push([x + ox, z + oz]);
+    for (const [x, z] of add) isBridge[x][z] = true;
 }
 
 const nearWater = (x: number, z: number, r: number, freshOnly = false) => {
@@ -328,7 +517,9 @@ const nearWater = (x: number, z: number, r: number, freshOnly = false) => {
     return false;
 };
 type Biome = 'sea' | 'beach' | 'grass' | 'forest' | 'swamp' | 'hills' | 'mountain' | 'town';
-const forestDensity = (x: number, z: number) => smoothstep(0.47, 0.64, forestNoise(x, z));
+// Thornwood is thick forest, the farmland and the coast round Gullhaven are open
+const forestBias = (x: number, z: number) => near(x - C, z - C, THORNWOOD, 90) * 0.2 - near(x - C, z - C, [-44, -48], 40) * 0.25 - near(x - C, z - C, [-12, -102], 30) * 0.2;
+const forestDensity = (x: number, z: number) => smoothstep(0.47, 0.64, forestNoise(x, z) + forestBias(x, z));
 const biome = (x: number, z: number): Biome => {
     const e = elev[x][z];
     if (e < 0) return 'sea';
@@ -381,11 +572,10 @@ const putNpc = (x: number, z: number, id: number) => {
     return true;
 };
 
-// ---- Brackenford: the starter town in the middle of the island
+// ---- the building kit
 //
-// Real buildings (walls, doors, windows, floors and roofs) on a cobbled square, laid out by hand
-// rather than generated, so the town looks designed. Buildings are stamped from the 2004 cache's
-// generic building kit: plain walls, roof slopes and roof edges in a few materials.
+// Real buildings (walls, doors, windows, floors and roofs), laid out by hand rather than generated,
+// stamped from the 2004 cache's generic pieces: plain walls, roof slopes and roof edges in a few materials.
 const BLD = {
     door: 1530,
     torch: 724,
@@ -495,156 +685,396 @@ const prop = (dx: number, dz: number, id: number, angle = 0, w = 1, l = 1) => {
     locs.push({ x, z, id, shape: 10, angle });
     for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) used[x + i][z + j] = true;
 };
+// points of interest for the HUD's map icons (tile coordinates on the island; kinds match MAP_ICONS in web/hud.js)
+const pois: { kind: string; x: number; z: number; name: string }[] = [];
+const poi = (kind: string, dx: number, dz: number, name: string) => pois.push({ kind, x: C + dx, z: C + dz, name });
 const townNpc = (dx: number, dz: number, id: number) => {
     npcs.push({ x: C + dx, z: C + dz, id });
     used[C + dx][C + dz] = true;
 };
 
-// streets and the square
-const SQUARE = 7;
-for (let x = 0; x < N; x++) {
-    for (let z = 0; z < N; z++) {
-        const dx = x - C;
-        const dz = z - C;
-        if (Math.abs(dx) <= SQUARE && Math.abs(dz) <= SQUARE) overlay[x][z] = `o${FLOOR.pebbles}`; // the square
-        else if (Math.hypot(dx, dz) < TOWN_R + 8 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && !isWater(x, z)) overlay[x][z] = `o${FLOOR.road}`; // main streets
-    }
-}
-
-// north side of the square: the bank and the inn
-building(-16, 11, -3, 18, STYLE.stone, [['s', 6], ['s', 7]], { floor: FLOOR.marble });
-for (let dx = -15; dx <= -4; dx++) {
-    prop(dx, 15, LOC.bankbooth, 2); // angle 2: the counter faces south, bankers stand behind it to the north
-    if (dx % 2 === 0) townNpc(dx, 16, NPC.banker);
-}
-prop(-11, 10, BLD.torch);
-prop(-8, 10, BLD.torch);
-
-building(3, 11, 16, 18, STYLE.plaster, [['s', 6]]);
-prop(15, 17, LOC.range, 3);
-prop(5, 13, BLD.table);
-prop(5, 14, BLD.chair, 1);
-prop(5, 12, BLD.chair, 3);
-prop(12, 13, BLD.table);
-prop(12, 14, BLD.chair, 1);
-prop(12, 12, BLD.chair, 3);
-prop(4, 17, BLD.barrel);
-prop(5, 17, BLD.barrel);
-prop(9, 16, BLD.counter, 0, 2, 1);
-townNpc(10, 17, NPC.marta);
-prop(8, 10, BLD.torch);
-
-// south side: the general store and the smithy
-building(-14, -17, -4, -11, STYLE.timber, [['n', 5]]);
-prop(-11, -14, BLD.counter, 0, 2, 1);
-townNpc(-10, -15, NPC.shopkeeper);
-prop(-13, -16, BLD.crate);
-prop(-13, -15, BLD.crate);
-prop(-5, -16, BLD.barrel);
-prop(-6, -16, BLD.barrel);
-
-building(3, -18, 14, -11, STYLE.workshop, [['n', 5]]);
-prop(10, -17, LOC.furnace, 0, 3, 3);
-prop(5, -16, LOC.anvil);
-prop(7, -16, LOC.anvil);
-prop(4, -12, BLD.barrel);
-townNpc(5, -13, NPC.dorran);
-townNpc(12, -13, NPC.corwin);
-townNpc(8, -14, NPC.greta);
-
-// west side: the outfitter and the bowyer
-building(-19, 3, -12, 8, STYLE.plaster, [['e', 2]]);
-townNpc(-16, 6, NPC.rosalind);
-prop(-18, 4, BLD.crate);
-building(-19, -8, -12, -3, STYLE.timber, [['e', 3]]);
-townNpc(-16, -6, NPC.elwyn);
-prop(-18, -7, BLD.barrel);
-
-// east side: the rune shop (runes and staves) and the tackle shop
-building(12, 3, 19, 8, STYLE.stone, [['w', 2]]);
-townNpc(16, 7, NPC.mervyn);
-townNpc(16, 4, NPC.isolde);
-building(12, -8, 19, -3, STYLE.workshop, [['w', 3]], { floor: FLOOR.wood });
-townNpc(16, -5, NPC.tam);
-prop(18, -7, BLD.barrel);
-
-// the chapel up the north road, with an altar to pray at
-building(-11, 22, -4, 32, STYLE.stone, [['e', 4]], { ridge: 'z', chimney: false });
-prop(-8, 30, BLD.altar, 0, 2, 1);
-prop(-10, 30, BLD.candles);
-prop(-5, 30, BLD.candles);
-for (const dz of [24, 26, 28]) {
-    prop(-9, dz, BLD.chair, 1);
-    prop(-6, dz, BLD.chair, 1);
-}
-
-// cottages along the streets
-const cottage = (dx0: number, dz0: number, style: Style, door: [Side, number]) => {
-    building(dx0, dz0, dx0 + 5, dz0 + 4, style, [door]);
-    prop(dx0 + 1, dz0 + 2, BLD.bed);
-    prop(dx0 + 4, dz0 + 3, BLD.table);
-    prop(dx0 + 3, dz0 + 3, BLD.chair, 2);
+const LM = {
+    pillar: 1867,
+    brokenPillar: 1866,
+    castleWall: 1911,
+    oldWall: 1631,
+    rubble: [174, 175],
+    logpile: 309,
+    hollowlog: 1334,
+    stump: 1341,
+    graves: [403, 404, 405],
+    net: 969
 };
-cottage(4, 22, STYLE.timber, ['w', 2]);
-cottage(4, 29, STYLE.plaster, ['w', 2]);
-cottage(-28, 3, STYLE.plaster, ['s', 2]);
-cottage(-28, -8, STYLE.timber, ['n', 3]);
-cottage(22, 3, STYLE.timber, ['s', 3]);
-cottage(22, -8, STYLE.plaster, ['n', 2]);
-cottage(-9, -29, STYLE.timber, ['e', 2]);
-cottage(4, -29, STYLE.plaster, ['w', 2]);
 
-// paths from every door out to the nearest street or the square
+// ---- the villages: lanes that wander, houses of all sizes set at angles to them, a green with a well
+//
+// Everything below is in tiles from each village's own centre (VILLAGES above).
+const lane = (v: P, pts: P[], width = 1) => {
+    for (const [px, pz] of curve(pts)) {
+        for (let ox = -width; ox <= width; ox++) {
+            for (let oz = -width; oz <= width; oz++) {
+                if (Math.abs(ox) + Math.abs(oz) > width + (width > 0 ? 0 : 0)) continue;
+                const x = Math.round(C + v[0] + px) + ox;
+                const z = Math.round(C + v[1] + pz) + oz;
+                if (inBounds(x, z) && !isWater(x, z) && !roofed[x][z]) overlay[x][z] = `o${FLOOR.pebbles}`;
+            }
+        }
+    }
+};
+const green = (v: P, gx: number, gz: number, r: number) => {
+    const cx = C + v[0] + gx;
+    const cz = C + v[1] + gz;
+    for (let x = cx - r - 1; x <= cx + r + 1; x++) for (let z = cz - r - 1; z <= cz + r + 1; z++) if (Math.hypot(x - cx, z - cz) <= r + 0.5 && overlay[x][z] !== `o${FLOOR.road}`) overlay[x][z] = null;
+    putLoc(cx - 1, cz - 1, LOC.well);
+    for (let a = 0; a < Math.PI * 2; a += 0.5) {
+        const x = Math.round(cx + Math.cos(a) * (r - 0.5));
+        const z = Math.round(cz + Math.sin(a) * (r - 0.5));
+        if (!overlay[x][z] && !used[x][z] && rand() < 0.7) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
+    }
+};
+// shorthand: a building, prop or shopkeeper in village v
+const vb = (v: P, dx0: number, dz0: number, dx1: number, dz1: number, style: Style, doors: [Side, number][], opts: { floor?: number; ridge?: 'x' | 'z'; chimney?: boolean } = {}) =>
+    building(v[0] + dx0, v[1] + dz0, v[0] + dx1, v[1] + dz1, style, doors, opts);
+const vp = (v: P, dx: number, dz: number, id: number, angle = 0, w = 1, l = 1) => prop(v[0] + dx, v[1] + dz, id, angle, w, l);
+const vn = (v: P, dx: number, dz: number, id: number) => townNpc(v[0] + dx, v[1] + dz, id);
+const vpoi = (v: P, kind: string, dx: number, dz: number, name: string) => poi(kind, v[0] + dx, v[1] + dz, name);
+const cottage = (v: P, dx0: number, dz0: number, w: number, d: number, style: Style, door: [Side, number]) => {
+    vb(v, dx0, dz0, dx0 + w - 1, dz0 + d - 1, style, [door]);
+    vp(v, dx0 + 1, dz0 + 1, BLD.bed, rand() < 0.5 ? 0 : 2);
+    vp(v, dx0 + w - 2, dz0 + d - 2, BLD.table);
+};
+const folk = (v: P, n: number) => {
+    for (let i = 0; i < n; i++) putNpc(C + v[0] - 6 + Math.floor(rand() * 12), C + v[1] - 6 + Math.floor(rand() * 12), i % 2 ? NPC.man : NPC.woman);
+};
+
+// Brackenford, the starting village, just south of the ford where the north road crosses the Bracken
+{
+    const v = BRACKENFORD;
+    // the high street follows the old road, bending round the green; a side lane runs to the chapel
+    lane(v, [
+        [1, -24],
+        [-1, -12],
+        [2, -2],
+        [0, 8],
+        [-2, 16],
+        [0, 24]
+    ]);
+    lane(v, [
+        [1, 3],
+        [-6, 6],
+        [-12, 10]
+    ], 0);
+    green(v, -9, -3, 4);
+    // the bank, east of the street, booths facing the door
+    vb(v, 4, -2, 12, 5, STYLE.stone, [['w', 3]], { floor: FLOOR.marble, ridge: 'z' });
+    for (let dz = -1; dz <= 4; dz++) {
+        vp(v, 9, dz, LOC.bankbooth, 1); // angle 1: the counter faces west, bankers behind it to the east
+        if (dz % 2 === 0) vn(v, 10, dz, NPC.banker);
+    }
+    vpoi(v, 'bank', 8, 1, 'Brackenford bank');
+    vp(v, 3, 0, BLD.torch);
+    // the Bracken Arms, west of the street, turned end-on
+    vb(v, -15, -14, -6, -8, STYLE.plaster, [['e', 3]]);
+    vp(v, -14, -9, LOC.range, 3);
+    vp(v, -12, -12, BLD.table);
+    vp(v, -12, -11, BLD.chair, 1);
+    vp(v, -12, -13, BLD.chair, 3);
+    vp(v, -9, -13, BLD.barrel);
+    vp(v, -10, -10, BLD.counter, 0, 2, 1);
+    vn(v, -9, -9, NPC.marta);
+    vpoi(v, 'inn', -11, -11, 'The Bracken Arms');
+    vpoi(v, 'range', -14, -9, 'Cooking range');
+    // the general store, a little back from the street
+    vb(v, 5, -13, 11, -8, STYLE.timber, [['w', 2]]);
+    vp(v, 8, -11, BLD.counter, 1, 1, 2);
+    vn(v, 9, -11, NPC.shopkeeper);
+    vpoi(v, 'store', 8, -10, 'General store');
+    vp(v, 10, -12, BLD.crate);
+    vp(v, 6, -9, BLD.barrel);
+    // the smithy faces the green across the side lane; the job board can hang on its south wall
+    vb(v, -18, -2, -11, 3, STYLE.workshop, [['e', 2]]);
+    vp(v, -17, -1, LOC.furnace, 0, 3, 3);
+    vp(v, -13, 2, LOC.anvil);
+    vp(v, -15, 2, LOC.anvil);
+    vn(v, -13, 0, NPC.dorran);
+    vn(v, -14, -1, NPC.greta);
+    vpoi(v, 'smithy', -14, 1, 'Smithy');
+    vpoi(v, 'furnace', -16, 0, 'Furnace');
+    vpoi(v, 'anvil', -14, 2, 'Anvils');
+    // the chapel at the end of the side lane
+    vb(v, -17, 9, -11, 17, STYLE.stone, [['e', 2]], { ridge: 'z', chimney: false });
+    vp(v, -15, 15, BLD.altar, 0, 2, 1);
+    vpoi(v, 'altar', -14, 14, 'Chapel altar');
+    vp(v, -16, 16, BLD.candles);
+    vp(v, -12, 16, BLD.candles);
+    vp(v, -15, 11, BLD.chair, 1);
+    vp(v, -13, 11, BLD.chair, 1);
+    // cottages along the street
+    cottage(v, 4, 8, 6, 5, STYLE.timber, ['w', 2]);
+    cottage(v, 5, 15, 5, 4, STYLE.plaster, ['w', 1]);
+    cottage(v, -9, 18, 5, 4, STYLE.timber, ['e', 2]);
+    cottage(v, -8, -22, 6, 4, STYLE.timber, ['e', 1]);
+    cottage(v, 5, -21, 5, 5, STYLE.plaster, ['w', 3]);
+    folk(v, 4);
+}
+
+// Gullhaven, strung along the shore of the bay
+{
+    const v = GULLHAVEN;
+    lane(v, [
+        [8, 22],
+        [5, 10],
+        [1, 0],
+        [-1, -8],
+        [-8, -12],
+        [-20, -10]
+    ]);
+    lane(v, [
+        [-1, -8],
+        [8, -12],
+        [18, -8]
+    ], 0);
+    green(v, 9, 2, 3);
+    // Old Tam's tackle shop by the water
+    vb(v, -15, -7, -9, -2, STYLE.workshop, [['s', 3]], { floor: FLOOR.wood });
+    vn(v, -12, -4, NPC.tam);
+    vpoi(v, 'tackle', -12, -5, "Tam's tackle");
+    vp(v, -14, -3, BLD.barrel);
+    vp(v, -10, -3, BLD.crate);
+    // Nell's fish and provisions
+    vb(v, -9, 4, -3, 9, STYLE.timber, [['e', 2]]);
+    vn(v, -6, 7, NPC.nell);
+    vpoi(v, 'store', -6, 6, "Ned's Provisions");
+    vp(v, -5, 5, BLD.counter, 1, 1, 2);
+    vp(v, -8, 8, BLD.barrel);
+    // a pair of bank booths in the harbour office
+    vb(v, 5, -8, 10, -4, STYLE.stone, [['s', 2]], { floor: FLOOR.wood });
+    vp(v, 6, -6, LOC.bankbooth, 2);
+    vp(v, 9, -6, LOC.bankbooth, 2);
+    vn(v, 6, -5, NPC.banker);
+    vpoi(v, 'bank', 7, -6, 'Harbour bank');
+    // fishermen's cottages
+    cottage(v, 11, -4, 5, 4, STYLE.plaster, ['w', 1]);
+    cottage(v, -22, -7, 5, 4, STYLE.timber, ['n', 2]);
+    cottage(v, 12, 9, 5, 5, STYLE.timber, ['w', 2]);
+    cottage(v, -4, 13, 5, 4, STYLE.plaster, ['e', 1]);
+    folk(v, 3);
+    // the jetty: from the shore below the lane, out into the bay
+    let sz = C + v[1] - 12;
+    const jx = C + v[0] - 2;
+    while (sz > C + v[1] - 40 && !isWater(jx, sz - 1)) {
+        overlay[jx][sz] = overlay[jx][sz] ?? `o${FLOOR.pebbles}`;
+        overlay[jx + 1][sz] = overlay[jx + 1][sz] ?? `o${FLOOR.pebbles}`;
+        sz--;
+    }
+    for (let i = 0; i < 14; i++) for (const ox of [0, 1]) if (isWater(jx + ox, sz - i)) isBridge[jx + ox][sz - i] = true;
+    for (const ox of [-1, 2]) npcs.push({ x: jx + ox, z: sz - 13, id: NPC.saltfish });
+    prop(v[0] + 1, sz - C + 1, BLD.barrel);
+    locs.push({ x: jx - 1, z: sz + 1, id: LM.net, shape: 4, angle: 0 });
+}
+
+// Thornby, a clearing at the edge of Thornwood on the west road
+{
+    const v = THORNBY;
+    lane(v, [
+        [24, -4],
+        [12, -1],
+        [2, 2],
+        [-8, 0],
+        [-18, 3],
+        [-26, 6]
+    ]);
+    lane(v, [
+        [2, 2],
+        [0, -6],
+        [-3, -12]
+    ], 0);
+    green(v, -4, -9, 4);
+    // Elwyn the bowyer and Rosalind the outfitter, north of the lane
+    vb(v, -13, 6, -7, 11, STYLE.timber, [['s', 3]]);
+    vn(v, -10, 9, NPC.elwyn);
+    vpoi(v, 'bows', -10, 8, 'Bowyer');
+    vp(v, -12, 10, BLD.barrel);
+    vb(v, -3, 5, 3, 9, STYLE.plaster, [['s', 2]]);
+    vn(v, 0, 7, NPC.rosalind);
+    vpoi(v, 'clothes', 0, 7, 'Outfitter');
+    vp(v, 2, 8, BLD.crate);
+    // Corwin's axes, with logs stacked outside
+    vb(v, 8, 3, 14, 8, STYLE.timber, [['s', 2]], { ridge: 'z' });
+    vn(v, 11, 6, NPC.corwin);
+    vpoi(v, 'store', 11, 5, "Corwin's axes");
+    vp(v, 16, 5, LM.logpile, 1);
+    // the rune shop: Mervyn's runes and Isolde's staves, in the old stone house by the green
+    vb(v, -18, -13, -10, -6, STYLE.stone, [['n', 4]]);
+    vn(v, -15, -10, NPC.mervyn);
+    vn(v, -12, -9, NPC.isolde);
+    vpoi(v, 'runes', -14, -9, 'Rune shop');
+    // cottages
+    cottage(v, 6, -11, 5, 4, STYLE.timber, ['n', 2]);
+    cottage(v, 14, -10, 5, 5, STYLE.plaster, ['n', 2]);
+    cottage(v, -24, -4, 5, 4, STYLE.timber, ['n', 2]);
+    folk(v, 3);
+}
+
+// paths from every door out to the nearest lane
 for (const d of doorways) {
     const [ox, oz] = OUTSIDE[d.side];
-    for (let i = 1; i < 16; i++) {
+    for (let i = 1; i < 12; i++) {
         const x = d.x + ox * i;
         const z = d.z + oz * i;
-        if (!inBounds(x, z) || isWater(x, z) || overlay[x][z]) break;
+        if (!inBounds(x, z) || isWater(x, z) || overlay[x][z] || roofed[x][z]) break;
         overlay[x][z] = `o${FLOOR.pebbles}`;
     }
 }
-
-// the well in the middle of the square, torches and flower beds on its corners
-for (let x = C - 3; x <= C + 2; x++) for (let z = C - 3; z <= C + 2; z++) overlay[x][z] = null;
-putLoc(C - 1, C - 1, LOC.well);
-for (let x = C - 3; x <= C + 2; x++) {
-    for (let z = C - 3; z <= C + 2; z++) {
-        const edge = x === C - 3 || x === C + 2 || z === C - 3 || z === C + 2;
-        if (edge && (x + z) % 2 === 0) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
-    }
-}
-// market corner: crates and barrels by the general store path
-prop(-6, -6, BLD.crate);
-prop(-5, -6, BLD.barrel);
-prop(-6, -5, BLD.crate, 1);
-prop(5, 6, BLD.barrel);
-prop(6, 6, BLD.crate);
-for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
-    prop(sx * SQUARE, sz * SQUARE, BLD.torch);
-    for (const [ax, az] of [[1, 1], [2, 1], [1, 2]]) {
-        const x = C + sx * (SQUARE + ax);
-        const z = C + sz * (SQUARE + az);
-        if (!overlay[x][z] && !used[x][z]) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
-    }
-}
-// townsfolk wander the square
-for (let i = 0; i < 6; i++) putNpc(C - 7 + Math.floor(rand() * 14), C - 7 + Math.floor(rand() * 14), i % 2 ? NPC.man : NPC.woman);
-// some greenery between the buildings: a few trees, bushes and grass
-for (let x = C - TOWN_R; x <= C + TOWN_R; x++) {
-    for (let z = C - TOWN_R; z <= C + TOWN_R; z++) {
+// some greenery round the houses: trees, bushes, flowers and grass
+for (let x = 0; x < N; x++) {
+    for (let z = 0; z < N; z++) {
         if (townDist(x, z) >= TOWN_R - 1 || overlay[x][z] || used[x][z] || isWater(x, z)) continue;
-        // keep clear of walls, doors and roof eaves
         let crowded = false;
-        for (let ox = -2; ox <= 2 && !crowded; ox++) for (let oz = -2; oz <= 2 && !crowded; oz++) if (roofSpace[x + ox]?.[z + oz] || overlay[x + ox]?.[z + oz]?.startsWith(`o${FLOOR.road}`)) crowded = true;
+        for (let ox = -2; ox <= 2 && !crowded; ox++) for (let oz = -2; oz <= 2 && !crowded; oz++) if (roofSpace[x + ox]?.[z + oz] || overlay[x + ox]?.[z + oz]) crowded = true;
         const r = rand();
-        if (!crowded && r < 0.012) putLoc(x, z, pick([LOC.tree, LOC.tree2, LOC.oak]), Math.floor(rand() * 4), 1);
-        else if (!crowded && r < 0.02) putLoc(x, z, pick(DECOR.bushes), Math.floor(rand() * 4));
-        else if (r < 0.03) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
-        else if (r < 0.12) putGround(x, z, pick(DECOR.grass));
+        if (!crowded && r < 0.02) putLoc(x, z, pick([LOC.tree, LOC.tree2, LOC.oak]), Math.floor(rand() * 4), 1);
+        else if (!crowded && r < 0.03) putLoc(x, z, pick(DECOR.bushes), Math.floor(rand() * 4));
+        else if (r < 0.045) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
+        else if (r < 0.14) putGround(x, z, pick(DECOR.grass));
     }
 }
 
+// ---- landmarks round the island (tiles from the town centre). Each site is levelled and kept clear of trees
+const flatSites: { x: number; z: number; r: number }[] = [];
+const clearSite = (dx: number, dz: number, r: number) => {
+    flatSites.push({ x: C + dx, z: C + dz, r });
+    for (let x = C + dx - r; x <= C + dx + r; x++) for (let z = C + dz - r; z <= C + dz + r; z++) if (inBounds(x, z) && Math.hypot(x - C - dx, z - C - dz) <= r) used[x][z] = true;
+};
+const dry = (dx: number, dz: number) => !isWater(C + dx, C + dz);
+// a loose prop that skips water and taken tiles
+const scatter = (dx: number, dz: number, id: number, angle = 0, shape = 10) => {
+    const x = C + dx;
+    const z = C + dz;
+    if (!inBounds(x, z) || isWater(x, z) || overlay[x][z]) return;
+    locs.push({ x, z, id, shape, angle });
+    used[x][z] = true;
+};
+// a broken square of walls: straight pieces with gaps, rubble where the wall has fallen
+const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, intact: number, floor?: number) => {
+    for (let dx = dx0; dx <= dx1; dx++) {
+        for (let dz = dz0; dz <= dz1; dz++) {
+            const x = C + dx;
+            const z = C + dz;
+            if (isWater(x, z)) continue;
+            if (floor && rand() < 0.8) overlay[x][z] = `o${floor}`;
+            const s: Side | null = dx === dx0 ? 'w' : dx === dx1 ? 'e' : dz === dz0 ? 's' : dz === dz1 ? 'n' : null;
+            if (!s) continue;
+            const corner = (dx === dx0 || dx === dx1) && (dz === dz0 || dz === dz1);
+            if (corner) locs.push({ x, z, id: wall, shape: 2, angle: dx === dx0 && dz === dz1 ? 0 : dx === dx1 && dz === dz1 ? 1 : dx === dx1 ? 2 : 3 });
+            else if (rand() < intact) locs.push({ x, z, id: wall, shape: 0, angle: WALL_ANGLE[s] });
+            else if (rand() < 0.5) locs.push({ x, z, id: pick(LM.rubble), shape: 22, angle: Math.floor(rand() * 4) });
+        }
+    }
+};
+
+// Stonering Hill: a ring of standing stones on the hilltop west of town
+{
+    const [hx, hz] = [-58, 24];
+    clearSite(hx, hz, 10);
+    for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2;
+        scatter(Math.round(hx + Math.cos(a) * 6), Math.round(hz + Math.sin(a) * 6), i % 3 === 2 ? LM.brokenPillar : LM.pillar, i % 4);
+    }
+    scatter(hx, hz, BLD.altar, 0); // the old stone table in the middle
+}
+
+// the woodcutter's lodge in Thornwood, where the west road ends
+{
+    const [lx, lz] = [-116, 10];
+    clearSite(lx + 3, lz + 2, 9);
+    building(lx, lz, lx + 6, lz + 4, STYLE.timber, [['e', 2]]);
+    prop(lx + 1, lz + 3, BLD.bed);
+    prop(lx + 5, lz + 3, BLD.table);
+    prop(lx + 4, lz + 3, BLD.chair, 2);
+    scatter(lx + 8, lz + 5, LM.logpile, 1);
+    scatter(lx + 8, lz - 1, LM.logpile, 0);
+    scatter(lx - 2, lz + 6, LM.stump);
+    scatter(lx + 3, lz - 3, LM.stump);
+    scatter(lx + 6, lz + 7, LM.stump);
+}
+
+// Cragmouth: a stone hut and a forge on the far side of the pass, below the mines
+{
+    const [cx, cz] = [10, 134];
+    clearSite(cx + 3, cz + 2, 9);
+    if (dry(cx, cz) && dry(cx + 7, cz + 5)) {
+        building(cx, cz, cx + 7, cz + 5, STYLE.workshop, [['w', 2]]);
+        prop(cx + 2, cz + 3, LOC.anvil);
+        prop(cx + 5, cz + 1, BLD.barrel);
+        prop(cx + 6, cz + 1, BLD.crate);
+    }
+    scatter(cx - 3, cz + 7, LM.logpile, 1);
+}
+
+// Fenmarsh ruins: a sunken chapel with a graveyard, where the dead walk
+{
+    const [fx, fz] = [116, -32];
+    clearSite(fx + 5, fz + 4, 12);
+    ruin(fx, fz, fx + 9, fz + 8, LM.oldWall, 0.55, FLOOR.oldbrick);
+    for (let i = 0; i < 8; i++) scatter(fx - 6 + (i % 4) * 2, fz + 1 + Math.floor(i / 4) * 3, pick(LM.graves), 1);
+    scatter(fx + 4, fz + 6, LM.brokenPillar);
+    for (let i = 0; i < 4; i++) putNpc(C + fx + 2 + i * 2, C + fz + 2 + (i % 2) * 3, i % 2 ? NPC.zombie : NPC.skeleton);
+}
+
+// the Hollow Keep: a broken fortress on the headland, guarded by the toughest things on Wenmoor
+{
+    const [kx, kz] = [152, 134];
+    clearSite(kx + 8, kz + 8, 14);
+    ruin(kx, kz, kx + 16, kz + 16, LM.castleWall, 0.7, FLOOR.oldbrick);
+    ruin(kx + 5, kz + 5, kx + 11, kz + 11, LM.castleWall, 0.6);
+    for (const [px, pz] of [[2, 2], [14, 2], [2, 14], [14, 14]] as P[]) scatter(kx + px, kz + pz, pick([LM.pillar, LM.brokenPillar]));
+    for (let i = 0; i < 6; i++) putNpc(C + kx + 2 + ((i * 5) % 13), C + kz + 3 + ((i * 7) % 11), i < 2 ? NPC.greaterDemon : i < 4 ? NPC.lesserDemon : NPC.blackKnight);
+}
+
+// ---- country roads (the town's own streets are laid above)
+for (const [x, z] of roadTiles) if (!overlay[x][z]) overlay[x][z] = `o${FLOOR.road}`;
+
+// ---- soft path edges: the staircase edges of roads and lanes become diagonals, like hand-made paths.
+// A path tile that sticks out (path on only two neighbouring sides) keeps the half towards them, and a
+// grass tile in a path's inside corner gets the path's half. Shape 1 is the diagonal half tile; its
+// rotation names the half that keeps the overlay (SW 0, NW 1, NE 2, SE 3).
+const PATHS = new Set([`o${FLOOR.road}`, `o${FLOOR.pebbles}`]);
+const pathEdges: [number, number, string][] = [];
+const solid = (x: number, z: number) => !inBounds(x, z) || isWater(x, z) || isBridge[x][z] || roofed[x][z] || (!!overlay[x][z] && !PATHS.has(overlay[x][z]!));
+for (let x = 1; x < N - 1; x++) {
+    for (let z = 1; z < N - 1; z++) {
+        if (isWater(x, z) || isBridge[x][z] || roofed[x][z]) continue;
+        const here = overlay[x][z];
+        if (here && !PATHS.has(here)) continue;
+        // never touch a tile next to a building, a bridge or the water, so doorways and jetties stay square
+        let nearSolid = false;
+        for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) if (solid(x + ox, z + oz)) nearSolid = true;
+        if (nearSolid) continue;
+        const kind = here ?? [overlay[x][z + 1], overlay[x + 1][z], overlay[x][z - 1], overlay[x - 1][z]].find(o => o && PATHS.has(o));
+        if (!kind) continue;
+        const is = (dx: number, dz: number) => overlay[x + dx][z + dz] === kind;
+        const n = is(0, 1);
+        const e = is(1, 0);
+        const s = is(0, -1);
+        const w = is(-1, 0);
+        if ([n, e, s, w].filter(Boolean).length !== 2) continue;
+        let rot = -1;
+        if (s && w && !n && !e) rot = 0;
+        else if (n && w && !s && !e) rot = 1;
+        else if (n && e && !s && !w) rot = 2;
+        else if (s && e && !n && !w) rot = 3;
+        if (rot < 0) continue;
+        // filling an inside corner needs the diagonal tile between the two sides to be path as well
+        if (!here && !is(rot === 0 || rot === 1 ? -1 : 1, rot === 0 || rot === 3 ? -1 : 1)) continue;
+        if (!here && used[x][z]) continue;
+        pathEdges.push([x, z, rot ? `${kind};1;${rot}` : `${kind};1`]);
+    }
+}
+for (const [x, z, o] of pathEdges) overlay[x][z] = o;
+// worn verges: the grass along a path is trodden muddy, and the client blends that into a soft edge
+const verge: boolean[][] = Array.from({ length: N }, () => new Array(N).fill(false));
+for (let x = 1; x < N - 1; x++) for (let z = 1; z < N - 1; z++) if (overlay[x][z] && PATHS.has(overlay[x][z]!.split(';')[0])) for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) verge[x + ox][z + oz] = true;
 
 // ---- trees: clumped forests of a few species, better trees further out
 const tierTree = (d: number, s: number) => {
@@ -689,7 +1119,7 @@ for (let x = 2; x < N - 2; x++) {
         const b = biome(x, z);
         const d = dist(x, z);
         const rocky = b === 'mountain' || b === 'hills';
-        const starter = d > 0.12 && d < 0.2 && rockNoise(x, z) > 0.68 && b !== 'forest';
+        const starter = townDist(x, z) > TOWN_R + 10 && townDist(x, z) < TOWN_R + 40 && rockNoise(x, z) > 0.68 && b !== 'forest' && !onRoad[x][z];
         if (!rocky && !starter) continue;
         const chance = starter ? 0.25 : rockNoise(x, z) > 0.66 ? 0.12 : b === 'mountain' ? 0.004 : 0;
         if (rand() < chance) putLoc(x, z, oreFor(starter ? 0.2 : d), Math.floor(rand() * 4));
@@ -783,7 +1213,7 @@ for (let i = 0; i < 950; i++) {
     const x = 4 + Math.floor(rand() * (N - 8));
     const z = 4 + Math.floor(rand() * (N - 8));
     const b = biome(x, z);
-    if (b === 'sea' || b === 'town' || dist(x, z) < 0.16) continue;
+    if (b === 'sea' || b === 'town' || townDist(x, z) < TOWN_R + 6 || onRoad[x][z]) continue;
     const id = creatureFor(x, z);
     // farm animals come in small groups
     const group = id === NPC.chicken || id === NPC.cow || id === NPC.sheep ? 3 : 1;
@@ -791,15 +1221,24 @@ for (let i = 0; i < 950; i++) {
 }
 
 // a few starter items on the ground near the well
-objs.push({ x: C + 4, z: C - 2, id: 1351, count: 1 }); // bronze axe
-objs.push({ x: C - 4, z: C + 3, id: 1265, count: 1 }); // bronze pickaxe
+// a few starter items on Brackenford green
+objs.push({ x: C + BRACKENFORD[0] - 5, z: C + BRACKENFORD[1] - 6, id: 1351, count: 1 }); // bronze axe
+objs.push({ x: C + BRACKENFORD[0] - 12, z: C + BRACKENFORD[1] - 1, id: 1265, count: 1 }); // bronze pickaxe
 
 // ---------------------------------------------------------------- tiles
 const TOWN_H = Math.round(8 + 0.22 * 70);
+const rawHeight = (x: number, z: number) => Math.max(4, Math.round(8 + elev[x][z] * 70 + (bumpNoise(x, z) - 0.5) * 7));
 const landHeight = (x: number, z: number) => {
     if (biome(x, z) === 'town') return TOWN_H; // dead flat, so buildings sit level
-    const bumps = (bumpNoise(x, z) - 0.5) * 7;
-    return Math.max(4, Math.round(8 + elev[x][z] * 70 + bumps));
+    // landmark sites are levelled to their middle, blending back into the land at the edge
+    for (const s of flatSites) {
+        const d = Math.hypot(x - s.x, z - s.z);
+        if (d <= s.r + 3) {
+            const k = smoothstep(s.r + 3, s.r - 1, d);
+            return Math.round(rawHeight(s.x, s.z) * k + rawHeight(x, z) * (1 - k));
+        }
+    }
+    return rawHeight(x, z);
 };
 // fresh water sits a little below its own banks (not at sea level), so rivers don't cut canyons
 const freshLevel: number[][] = Array.from({ length: N }, () => Array(N).fill(1));
@@ -814,7 +1253,7 @@ for (let x = 0; x < N; x++) {
     }
 }
 const height = (x: number, z: number) => {
-    if (isBridge[x][z]) return freshLevel[x][z] + 4; // level with the banks
+    if (isBridge[x][z]) return fresh[x][z] ? freshLevel[x][z] + 4 : 9; // level with the banks (a sea jetty sits just above the waves)
     if (fresh[x][z]) return freshLevel[x][z];
     if (elev[x][z] < 0) return 1;
     return landHeight(x, z);
@@ -833,12 +1272,12 @@ const under = (x: number, z: number) => {
         case 'mountain':
             return elev[x][z] > 0.75 || p > 0.6 ? UNDER.darkrock : UNDER.lightrock;
         case 'hills':
+            if (verge[x][z]) return UNDER.muddygrass;
             return p > 0.66 ? UNDER.lightrock : m > 0.55 ? UNDER.muddygrass : UNDER.sandygrass;
         case 'forest':
             return p > 0.72 ? UNDER.mud : p < 0.36 ? UNDER.grass : UNDER.vmuddygrass;
-        case 'town':
-            return UNDER.lightgrass;
-        default:
+        default: // meadows, and the villages, which sit in the meadow rather than on a patch of their own
+            if (verge[x][z]) return p > 0.5 ? UNDER.muddygrass : UNDER.vmuddygrass;
             // meadows: soft patches of different grasses, sandier near the coast
             if (elev[x][z] < 0.07 && !nearWater(x, z, 2, true)) return p > 0.5 ? UNDER.sandygrass : UNDER.lightgrass;
             if (p > 0.66) return UNDER.muddygrass;
@@ -912,7 +1351,7 @@ fs.writeFileSync(
     [
         `// written by tools/worldgen/Generate.ts (seed ${SEED})`,
         `^worldgen_seed = ${SEED}`,
-        `^worldgen_spawn = ${coord(C + 3, C - 3)}`,
+        `^worldgen_spawn = ${coord(C + BRACKENFORD[0] - 4, C + BRACKENFORD[1] - 3)}`,
         `^worldgen_min = ${coord(0, 0)}`,
         `^worldgen_max = 3_${ORIGIN_MX + SQUARES - 1}_${ORIGIN_MZ + SQUARES - 1}_63_63`,
         ''
@@ -971,8 +1410,10 @@ const BIOME_COLOUR: Record<Biome, [number, number, number]> = {
     swamp: [86, 102, 64],
     hills: [146, 152, 92],
     mountain: [138, 136, 128],
-    town: [196, 182, 142]
+    town: [104, 156, 74] // villages read by their roofs and lanes, not as a disc
 };
+// buildings show as roofs with a dark outline, so the villages read when the map is zoomed in
+const roofEdge = (x: number, z: number) => !roofed[x - 1]?.[z] || !roofed[x + 1]?.[z] || !roofed[x]?.[z - 1] || !roofed[x]?.[z + 1];
 const pixels = new Uint8Array(N * N * 3);
 for (let x = 0; x < N; x++) {
     for (let z = 0; z < N; z++) {
@@ -981,6 +1422,7 @@ for (let x = 0; x < N; x++) {
         if (isBridge[x][z]) [r, g, bl] = [132, 92, 52];
         else if (fresh[x][z]) [r, g, bl] = [58, 118, 178];
         else if (b === 'sea' && elev[x][z] > -0.06) [r, g, bl] = [44, 92, 150];
+        else if (roofed[x][z]) [r, g, bl] = roofEdge(x, z) ? [70, 44, 34] : [142, 74, 52];
         else if (overlay[x][z]) [r, g, bl] = [150, 132, 104];
         else if (treeTiles.has(x * N + z)) [r, g, bl] = [38, 84, 34];
         else if (oreTiles.has(x * N + z)) [r, g, bl] = [226, 146, 48];
@@ -1014,10 +1456,66 @@ for (let cz = 0; cz < N / CELL; cz++) {
         cells += land.length && land.reduce((n, [, v]) => n + v, 0) > 12 ? land.sort((a, b) => b[1] - a[1])[0][0] : 's';
     }
 }
-fs.writeFileSync(path.join(WEB_DIR, 'island.json'), JSON.stringify({ seed: SEED, originX: ORIGIN_MX * 64, originZ: ORIGIN_MZ * 64, size: N, cell: CELL, town: [ORIGIN_MX * 64 + C, ORIGIN_MZ * 64 + C], townRadius: TOWN_R, areas: cells }) + '\n');
+
+// fishing spots and ore rocks: one icon per cluster, at the member nearest its middle
+function clusters<T extends { x: number; z: number }>(items: T[], radius: number) {
+    const groups: T[][] = [];
+    for (const it of items) {
+        const g = groups.find(g => g.some(o => Math.hypot(o.x - it.x, o.z - it.z) <= radius));
+        if (g) g.push(it);
+        else groups.push([it]);
+    }
+    return groups.map(g => {
+        const mx = g.reduce((n, o) => n + o.x, 0) / g.length;
+        const mz = g.reduce((n, o) => n + o.z, 0) / g.length;
+        const mid = g.reduce((a, b) => (Math.hypot(a.x - mx, a.z - mz) <= Math.hypot(b.x - mx, b.z - mz) ? a : b));
+        return { x: mid.x, z: mid.z, members: g };
+    });
+}
+for (const c of clusters(npcs.filter(n => FISH.includes(n.id)), 6)) {
+    const sea = c.members.some(n => n.id !== NPC.freshfish);
+    pois.push({ kind: 'fishing', x: c.x, z: c.z, name: sea ? 'Sea fishing' : 'River fishing' });
+}
+const ORE_NAME: Record<number, string> = {
+    [LOC.copper]: 'copper',
+    [LOC.tin]: 'tin',
+    [LOC.clay]: 'clay',
+    [LOC.iron]: 'iron',
+    [LOC.silver]: 'silver',
+    [LOC.coal]: 'coal',
+    [LOC.gold]: 'gold',
+    [LOC.mithril]: 'mithril',
+    [LOC.adamant]: 'adamant',
+    [LOC.rune]: 'rune'
+};
+for (const c of clusters(locs.filter(l => ORES.includes(l.id)), 5)) {
+    if (c.members.length < 3) continue; // a lone rock or two is not a mine
+    const ores = ORES.filter(id => c.members.some(l => l.id === id)).map(id => ORE_NAME[id]);
+    pois.push({ kind: 'mine', x: c.x, z: c.z, name: 'Rocks: ' + ores.join(', ') });
+}
+// village names sit just north of each village on the world map
+const VILLAGE_NAMES = ['Brackenford', 'Gullhaven', 'Thornby'];
+const labels = VILLAGES.map(([vx, vz], i) => ({ x: ORIGIN_MX * 64 + C + vx, z: ORIGIN_MZ * 64 + C + vz + 20, name: VILLAGE_NAMES[i] }));
+fs.writeFileSync(
+    path.join(WEB_DIR, 'island.json'),
+    JSON.stringify({
+        seed: SEED,
+        originX: ORIGIN_MX * 64,
+        originZ: ORIGIN_MZ * 64,
+        size: N,
+        cell: CELL,
+        town: [ORIGIN_MX * 64 + C + BRACKENFORD[0], ORIGIN_MZ * 64 + C + BRACKENFORD[1]],
+        townRadius: TOWN_R,
+        villages: VILLAGES.map(([vx, vz]) => [ORIGIN_MX * 64 + C + vx, ORIGIN_MZ * 64 + C + vz]),
+        places: PLACES.map(p => ({ name: p.name, x: ORIGIN_MX * 64 + C + p.at[0], z: ORIGIN_MZ * 64 + C + p.at[1] })),
+        areas: cells,
+        labels,
+        pois: pois.map(p => ({ kind: p.kind, x: ORIGIN_MX * 64 + p.x, z: ORIGIN_MZ * 64 + p.z, name: p.name }))
+    }) + '\n'
+);
 
 const count = (ids: number[]) => locs.filter(l => ids.includes(l.id)).length;
 const freshTiles = fresh.flat().filter(Boolean).length;
 console.log(
-    `world seed ${SEED}: ${N}x${N} tiles, ${highPoints.length} rivers, ${bridges.length} bridges, ${freshTiles} fresh water tiles, ${count(TREES)} trees, ${count(ORES)} rocks, ${locs.length - count(TREES) - count(ORES)} other objects, ${npcs.length} npcs`
+    `world seed ${SEED}: ${N}x${N} tiles, ${RIVERS.length} rivers, ${isBridge.flat().filter(Boolean).length} bridge tiles, ${freshTiles} fresh water tiles, ${count(TREES)} trees, ${count(ORES)} rocks, ${locs.length - count(TREES) - count(ORES)} other objects, ${npcs.length} npcs`
 );
