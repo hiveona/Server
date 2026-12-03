@@ -183,19 +183,215 @@ const patchNoise = fbm(SEED + 41, 3, 14);
 const bumpNoise = fbm(SEED + 43, 2, 6);
 const flowerNoise = fbm(SEED + 47, 2, 9);
 
-// ---------------------------------------------------------------- terrain
+// ---------------------------------------------------------------- the island of Wenmoor
+//
+// The shape is designed, not random: the coast, the mountains, the rivers, the roads and the regions
+// are laid out below (in tiles from the town centre, +x east, +z north), and the seed only adds
+// the wiggles, the bumps and where each tree and rock goes.
+//
+//   Greyspine Mountains along the north, with a pass the north road climbs to Cragmouth
+//   Thornwood, a forested western lobe cut off by an inlet, with the Thorn running through it
+//   Brackenford in the middle, where the north road fords the Bracken
+//   Bracken farms south-west of town; Gullhaven on a sheltered southern bay at the Bracken's mouth
+//   Fenmarsh, low swamp in the east where the Fen spreads out to the sea
+//   The Hollow Keep on a rocky headland in the north-east, reached by a causeway
 const TOWN_R = 32;
+type P = [number, number];
 const elev: number[][] = [];
 const moist: number[][] = [];
-const dist = (x: number, z: number) => Math.hypot(x - C, z - C) / (C - 8); // 0 centre .. 1 edge
 const townDist = (x: number, z: number) => Math.hypot(x - C, z - C);
+const segDist = (px: number, pz: number, [ax, az]: P, [bx, bz]: P) => {
+    const vx = bx - ax;
+    const vz = bz - az;
+    const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / (vx * vx + vz * vz)));
+    return Math.hypot(px - ax - vx * t, pz - az - vz * t);
+};
+const lineDist = (px: number, pz: number, pts: P[]) => {
+    let d = Infinity;
+    for (let i = 1; i < pts.length; i++) d = Math.min(d, segDist(px, pz, pts[i - 1], pts[i]));
+    return d;
+};
 
+// land: a few overlapping lobes, less the bays, plus the causeway [cx, cz, rx, rz]
+const LOBES: [number, number, number, number][] = [
+    [0, 0, 122, 112], // the heartland round Brackenford
+    [-16, 98, 128, 60], // the Greyspine
+    [-114, 6, 64, 92], // Thornwood
+    [16, -96, 110, 58], // the south coast
+    [108, -26, 66, 80], // Fenmarsh
+    [160, 142, 26, 22], // the Hollow Keep's headland
+    [-148, -142, 13, 11] // a lonely islet
+];
+const BAYS: [number, number, number, number][] = [
+    [8, -142, 44, 38], // Gullhaven bay
+    [-132, 88, 34, 30], // Thornwood inlet
+    [64, 156, 26, 26], // a northern cove
+    [118, 150, 22, 20], // the channel west of the headland
+    [150, 84, 34, 28] // the sound south of the headland
+];
+const CAUSEWAY: P[] = [
+    [104, 100],
+    [128, 118],
+    [150, 134]
+];
+// the mountains: a ridge with a low pass where the north road goes over
+const GREYSPINE: P[] = [
+    [-138, 108],
+    [-92, 128],
+    [-40, 124],
+    [-12, 114],
+    [16, 114],
+    [52, 128],
+    [92, 108],
+    [104, 102]
+];
+const PASS: P = [3, 114];
+// lesser high ground [cx, cz, r, height]
+const HILLS: [number, number, number, number][] = [
+    [-58, 24, 22, 0.3], // Stonering Hill, west of town
+    [160, 142, 16, 0.32], // the Keep's bluff
+    [-150, 50, 26, 0.2], // the Thornwood heights
+    [62, -64, 24, 0.18], // downs between the Bracken and the fen
+    [-74, -100, 20, 0.16] // sea cliffs west of the bay
+];
+// rivers, from source to sea
+const RIVERS: { pts: P[]; lake?: number }[] = [
+    {
+        // the Bracken: out of Mirrormere, past the town to Gullhaven bay
+        pts: [
+            [-78, 88],
+            [-48, 68],
+            [-8, 54],
+            [36, 42],
+            [50, 8],
+            [46, -30],
+            [30, -72],
+            [16, -110]
+        ],
+        lake: 11
+    },
+    {
+        // the Fen: down from the mountains and out through the marsh
+        pts: [
+            [76, 104],
+            [100, 62],
+            [108, 22],
+            [124, -18],
+            [150, -44],
+            [190, -56]
+        ]
+    },
+    {
+        // the Thorn: through the forest to the west coast
+        pts: [
+            [-94, 66],
+            [-118, 32],
+            [-140, -4],
+            [-190, -22]
+        ]
+    }
+];
+// roads out of town to every region
+const ROADS: P[][] = [
+    [
+        [0, 30],
+        [2, 70],
+        [4, 98],
+        [3, 114],
+        [6, 136]
+    ], // north, over the pass to Cragmouth
+    [
+        [30, 0],
+        [70, -6],
+        [96, -20],
+        [112, -28]
+    ], // east, over the Bracken to Fenmarsh
+    [
+        [112, -28],
+        [96, 10],
+        [84, 50],
+        [94, 84],
+        [106, 100],
+        [128, 118],
+        [156, 138]
+    ], // the old track north to the Keep
+    [
+        [0, -30],
+        [-4, -68],
+        [-12, -98]
+    ], // south to Gullhaven
+    [
+        [-30, 0],
+        [-70, 8],
+        [-96, 10],
+        [-112, 12]
+    ], // west to the Thornwood lodge
+    [
+        [-3, -52],
+        [-26, -50],
+        [-46, -46]
+    ] // the farm lane
+];
+// places: the regions' hearts, how dangerous each is (0 safe .. 1 deadly) and how far it reaches
+const PLACES: { name: string; at: P; danger: number }[] = [
+    { name: 'Brackenford', at: [0, 0], danger: 0 },
+    { name: 'Bracken farms', at: [-44, -48], danger: 0.12 },
+    { name: 'Stonering Hill', at: [-58, 24], danger: 0.22 },
+    { name: 'Gullhaven', at: [-12, -102], danger: 0.28 },
+    { name: 'Thornwood', at: [-112, 12], danger: 0.42 },
+    { name: 'Deep Thornwood', at: [-152, 40], danger: 0.58 },
+    { name: 'Fenmarsh', at: [112, -28], danger: 0.6 },
+    { name: 'Cragmouth', at: [6, 138], danger: 0.62 },
+    { name: 'Greyspine West', at: [-92, 124], danger: 0.82 },
+    { name: 'Greyspine East', at: [60, 124], danger: 0.86 },
+    { name: 'The Hollow Keep', at: [160, 142], danger: 0.97 }
+];
+// danger at a tile: a smooth blend of the nearby places (this sets trees, ores and monsters)
+const dangerAt = (dx: number, dz: number) => {
+    let sum = 0;
+    let weight = 0;
+    for (const p of PLACES) {
+        const w = 1 / ((dx - p.at[0]) ** 2 + (dz - p.at[1]) ** 2 + 400) ** 1.5;
+        sum += w * p.danger;
+        weight += w;
+    }
+    return sum / weight;
+};
+const dangerGrid: number[][] = Array.from({ length: N }, (_, x) => Array.from({ length: N }, (_, z) => dangerAt(x - C, z - C)));
+const dist = (x: number, z: number) => dangerGrid[Math.max(0, Math.min(N - 1, x))][Math.max(0, Math.min(N - 1, z))];
+// how much a tile belongs to a region, 0..1
+const near = (dx: number, dz: number, [cx, cz]: P, r: number) => smoothstep(r, r * 0.4, Math.hypot(dx - cx, dz - cz));
+const FEN: P = [120, -22];
+const THORNWOOD: P = [-120, 20];
+
+const warpA = fbm(SEED + 51, 3, 30);
+const warpB = fbm(SEED + 53, 3, 30);
 for (let x = 0; x < N; x++) {
     elev[x] = [];
     moist[x] = [];
     for (let z = 0; z < N; z++) {
-        const d = dist(x, z) + (coastNoise(x, z) - 0.5) * 0.35;
-        let e = elevNoise(x, z) * 1.25 - 0.1 - Math.max(0, d) ** 2.2 * 1.15;
+        // a wobbly coast: look the shapes up at a slightly shifted spot
+        const dx = x - C + (warpA(x, z) - 0.5) * 34;
+        const dz = z - C + (warpB(x, z) - 0.5) * 34;
+        let land = -1;
+        for (const [cx, cz, rx, rz] of LOBES) land = Math.max(land, 1 - Math.hypot((dx - cx) / rx, (dz - cz) / rz));
+        for (const [cx, cz, rx, rz] of BAYS) land = Math.min(land, Math.hypot((dx - cx) / rx, (dz - cz) / rz) - 1);
+        land = Math.max(land, (5 - lineDist(dx, dz, CAUSEWAY)) / 40);
+        land += (coastNoise(x, z) - 0.5) * 0.14;
+        let e: number;
+        if (land < 0) e = Math.max(-0.4, land * 2.2);
+        else {
+            // lowland: rolling, rising gently inland
+            e = 0.04 + Math.min(land, 0.5) * 0.32 + (elevNoise(x, z) - 0.5) * 0.14;
+            // the Greyspine: steep sides, rugged tops, dipping to a pass
+            const rd = lineDist(dx, dz, GREYSPINE);
+            const pass = 1 - 0.55 * smoothstep(26, 4, Math.hypot(dx - PASS[0], dz - PASS[1]));
+            e += 0.7 * smoothstep(30, 6, rd) * (0.65 + elevNoise(x * 2, z * 2) * 0.6) * pass;
+            for (const [cx, cz, r, h] of HILLS) e += h * smoothstep(r, 0, Math.hypot(dx - cx, dz - cz));
+            // Fenmarsh sinks to just above the water
+            e = e * (1 - near(dx, dz, FEN, 56) * 0.65) + near(dx, dz, FEN, 56) * 0.03;
+            e = Math.max(e, 0.005);
+        }
         // keep the town flat and dry
         const td = townDist(x, z);
         if (td < TOWN_R + 10) {
@@ -206,13 +402,12 @@ for (let x = 0; x < N; x++) {
         const edge = Math.min(x, z, N - 1 - x, N - 1 - z);
         if (edge < 6) e = Math.min(e, -0.2);
         elev[x][z] = e;
-        moist[x][z] = moistNoise(x, z);
+        moist[x][z] = Math.max(moistNoise(x, z) * 0.85 * (1 - near(dx, dz, FEN, 62)), near(dx, dz, FEN, 62) * 0.9); // swamp only in the fen
     }
 }
 
-// fresh water: rivers run downhill from the high ground to the sea, lakes fill hollows
+// fresh water: the rivers above, each widening as it goes, and Mirrormere at the Bracken's source
 const fresh: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
-const bridges: { x: number; z: number }[] = [];
 const inBounds = (x: number, z: number) => x >= 0 && z >= 0 && x < N && z < N;
 const sea = (x: number, z: number) => !inBounds(x, z) || (elev[x][z] < 0 && !fresh[x][z]);
 
@@ -227,7 +422,6 @@ const carve = (cx: number, cz: number, r: number) => {
         }
     }
 };
-
 const lake = (cx: number, cz: number, size: number) => {
     const shape = fbm(SEED + cx * 7 + cz, 2, 6);
     for (let dx = -size - 3; dx <= size + 3; dx++) {
@@ -237,90 +431,71 @@ const lake = (cx: number, cz: number, size: number) => {
         }
     }
 };
-
-const river = (sx: number, sz: number) => {
-    // follows a smooth heading: turns towards the downhill slope, with a gentle meander
-    const meander = fbm(SEED + sx * 13 + sz, 2, 16);
-    const slope = (x: number, z: number) => {
-        const r = 4;
-        const at = (ax: number, az: number) => (inBounds(Math.round(ax), Math.round(az)) ? elev[Math.round(ax)][Math.round(az)] : -1);
-        let gx = at(x + r, z) - at(x - r, z);
-        let gz = at(x, z + r) - at(x, z - r);
-        // the town pushes rivers away
-        const td = townDist(x, z);
-        if (td < TOWN_R + 30) {
-            gx -= ((x - C) / td) * 0.2;
-            gz -= ((z - C) / td) * 0.2;
-        }
-        return Math.atan2(-gz, -gx);
-    };
-    let x = sx;
-    let z = sz;
-    let heading = slope(x, z);
-    let lastBridge = 0;
-    let lowest = elev[sx][sz];
-    let stuck = 0;
-    for (let step = 0; step < 900; step++) {
-        const width = Math.min(2.6, 0.9 + step / 80);
-        const tx = Math.round(x);
-        const tz = Math.round(z);
-        carve(tx, tz, width);
-        if (step - lastBridge > 45 && step > 20 && townDist(tx, tz) > TOWN_R + 6) {
-            bridges.push({ x: tx, z: tz });
-            lastBridge = step;
-        }
-        let diff = slope(x, z) - heading;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        heading += diff * 0.07 + (meander(x, z) - 0.5) * 0.55;
-        x += Math.cos(heading) * 0.7;
-        z += Math.sin(heading) * 0.7;
-        const nx = Math.round(x);
-        const nz = Math.round(z);
-        if (sea(nx, nz)) return; // reached the sea
-        // not getting any lower for a long way: a hollow, so it becomes a lake
-        if (elev[nx][nz] < lowest - 0.005) {
-            lowest = elev[nx][nz];
-            stuck = 0;
-        } else if (++stuck > 120) {
-            lake(nx, nz, 4 + Math.floor(rand() * 4));
-            return;
+// a smooth curve through the points (Catmull-Rom), about one sample per tile
+const curve = (pts: P[]) => {
+    const out: P[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[Math.max(0, i - 1)];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[Math.min(pts.length - 1, i + 2)];
+        const steps = Math.ceil(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) * 1.5);
+        for (let s = 0; s < steps; s++) {
+            const t = s / steps;
+            const t2 = t * t;
+            const t3 = t2 * t;
+            const f = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3);
+            out.push([f(p0[0], p1[0], p2[0], p3[0]), f(p0[1], p1[1], p2[1], p3[1])]);
         }
     }
+    out.push(pts[pts.length - 1]);
+    return out;
 };
-
-const highPoints: [number, number][] = [];
-for (let i = 0; i < 4000 && highPoints.length < 5; i++) {
-    const x = 20 + Math.floor(rand() * (N - 40));
-    const z = 20 + Math.floor(rand() * (N - 40));
-    // inland high ground, so rivers have a long way to run
-    if (elev[x][z] > 0.45 && dist(x, z) < 0.55 && townDist(x, z) > 45 && highPoints.every(([px, pz]) => Math.hypot(px - x, pz - z) > 60)) highPoints.push([x, z]);
-}
-highPoints.forEach(([x, z]) => river(x, z));
-// a couple of standalone lakes in the lowlands
-for (let i = 0, made = 0; i < 2000 && made < 3; i++) {
-    const x = 30 + Math.floor(rand() * (N - 60));
-    const z = 30 + Math.floor(rand() * (N - 60));
-    if (elev[x][z] > 0.08 && elev[x][z] < 0.3 && townDist(x, z) > 50) {
-        lake(x, z, 5 + Math.floor(rand() * 6));
-        made++;
-    }
+for (const r of RIVERS) {
+    const meander = fbm(SEED + r.pts[0][0] * 13 + r.pts[0][1], 2, 18);
+    const path = curve(r.pts);
+    if (r.lake) lake(C + r.pts[0][0], C + r.pts[0][1], r.lake);
+    path.forEach(([px, pz], i) => {
+        // wiggle sideways a little, so it doesn't look drawn with a ruler
+        const [nx, nz] = path[Math.min(path.length - 1, i + 1)];
+        const [ox, oz] = path[Math.max(0, i - 1)];
+        const len = Math.hypot(nx - ox, nz - oz) || 1;
+        const side = (meander(px, pz) - 0.5) * 14;
+        const x = Math.round(C + px - ((nz - oz) / len) * side);
+        const z = Math.round(C + pz + ((nx - ox) / len) * side);
+        carve(x, z, Math.min(2.8, 1 + i / 90));
+    });
 }
 
 const isWater = (x: number, z: number) => !inBounds(x, z) || elev[x][z] < 0;
+// roads: three tiles wide; where one crosses a river it becomes a plank bridge
 const isBridge: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
-// bridges: a plank path straight across the river where it was marked
-for (const b of bridges) {
-    // find the river's direction here: the axis with more water is along the river
-    const along = (dx: number, dz: number) => [-3, -2, -1, 1, 2, 3].filter(k => isWater(b.x + dx * k, b.z + dz * k)).length;
-    const [cx, cz] = along(1, 0) >= along(0, 1) ? [0, 1] : [1, 0]; // cross perpendicular to it
-    for (let w = -1; w <= 1; w++) {
-        for (let k = -6; k <= 6; k++) {
-            const x = b.x + cx * k + cz * w;
-            const z = b.z + cz * k + cx * w;
-            if (inBounds(x, z) && fresh[x][z]) isBridge[x][z] = true;
+const roadTiles: P[] = [];
+const onRoad: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
+for (const road of ROADS) {
+    const wobble = fbm(SEED + road[0][0] * 5 + road[0][1] * 3, 2, 20);
+    for (const [px, pz] of curve(road)) {
+        const cx = Math.round(C + px + (wobble(px, pz) - 0.5) * 6);
+        const cz = Math.round(C + pz + (wobble(pz, px) - 0.5) * 6);
+        for (let ox = -1; ox <= 1; ox++) {
+            for (let oz = -1; oz <= 1; oz++) {
+                const x = cx + ox;
+                const z = cz + oz;
+                if (!inBounds(x, z) || onRoad[x][z] || townDist(x, z) < TOWN_R + 4) continue;
+                if (fresh[x][z]) isBridge[x][z] = true;
+                else if (!isWater(x, z)) {
+                    onRoad[x][z] = true;
+                    roadTiles.push([x, z]);
+                }
+            }
         }
     }
+}
+// widen the bridges along the road a little so they reach dry land on both banks
+for (let pass = 0; pass < 2; pass++) {
+    const add: P[] = [];
+    for (let x = 1; x < N - 1; x++) for (let z = 1; z < N - 1; z++) if (isBridge[x][z]) for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as P[]) if (fresh[x + ox][z + oz] && (onRoad[x - ox]?.[z - oz] || isBridge[x - ox][z - oz])) add.push([x + ox, z + oz]);
+    for (const [x, z] of add) isBridge[x][z] = true;
 }
 
 const nearWater = (x: number, z: number, r: number, freshOnly = false) => {
@@ -328,7 +503,9 @@ const nearWater = (x: number, z: number, r: number, freshOnly = false) => {
     return false;
 };
 type Biome = 'sea' | 'beach' | 'grass' | 'forest' | 'swamp' | 'hills' | 'mountain' | 'town';
-const forestDensity = (x: number, z: number) => smoothstep(0.47, 0.64, forestNoise(x, z));
+// Thornwood is thick forest, the farmland and the coast round Gullhaven are open
+const forestBias = (x: number, z: number) => near(x - C, z - C, THORNWOOD, 90) * 0.2 - near(x - C, z - C, [-44, -48], 40) * 0.25 - near(x - C, z - C, [-12, -102], 30) * 0.2;
+const forestDensity = (x: number, z: number) => smoothstep(0.47, 0.64, forestNoise(x, z) + forestBias(x, z));
 const biome = (x: number, z: number): Biome => {
     const e = elev[x][z];
     if (e < 0) return 'sea';
@@ -646,6 +823,9 @@ for (let x = C - TOWN_R; x <= C + TOWN_R; x++) {
 }
 
 
+// ---- country roads (the town's own streets are laid above)
+for (const [x, z] of roadTiles) if (!overlay[x][z]) overlay[x][z] = `o${FLOOR.road}`;
+
 // ---- trees: clumped forests of a few species, better trees further out
 const tierTree = (d: number, s: number) => {
     if (d > 0.82) return s > 0.6 ? LOC.magic : LOC.yew;
@@ -689,7 +869,7 @@ for (let x = 2; x < N - 2; x++) {
         const b = biome(x, z);
         const d = dist(x, z);
         const rocky = b === 'mountain' || b === 'hills';
-        const starter = d > 0.12 && d < 0.2 && rockNoise(x, z) > 0.68 && b !== 'forest';
+        const starter = townDist(x, z) > TOWN_R + 10 && townDist(x, z) < TOWN_R + 40 && rockNoise(x, z) > 0.68 && b !== 'forest' && !onRoad[x][z];
         if (!rocky && !starter) continue;
         const chance = starter ? 0.25 : rockNoise(x, z) > 0.66 ? 0.12 : b === 'mountain' ? 0.004 : 0;
         if (rand() < chance) putLoc(x, z, oreFor(starter ? 0.2 : d), Math.floor(rand() * 4));
@@ -783,7 +963,7 @@ for (let i = 0; i < 950; i++) {
     const x = 4 + Math.floor(rand() * (N - 8));
     const z = 4 + Math.floor(rand() * (N - 8));
     const b = biome(x, z);
-    if (b === 'sea' || b === 'town' || dist(x, z) < 0.16) continue;
+    if (b === 'sea' || b === 'town' || townDist(x, z) < TOWN_R + 6 || onRoad[x][z]) continue;
     const id = creatureFor(x, z);
     // farm animals come in small groups
     const group = id === NPC.chicken || id === NPC.cow || id === NPC.sheep ? 3 : 1;
@@ -1019,5 +1199,5 @@ fs.writeFileSync(path.join(WEB_DIR, 'island.json'), JSON.stringify({ seed: SEED,
 const count = (ids: number[]) => locs.filter(l => ids.includes(l.id)).length;
 const freshTiles = fresh.flat().filter(Boolean).length;
 console.log(
-    `world seed ${SEED}: ${N}x${N} tiles, ${highPoints.length} rivers, ${bridges.length} bridges, ${freshTiles} fresh water tiles, ${count(TREES)} trees, ${count(ORES)} rocks, ${locs.length - count(TREES) - count(ORES)} other objects, ${npcs.length} npcs`
+    `world seed ${SEED}: ${N}x${N} tiles, ${RIVERS.length} rivers, ${isBridge.flat().filter(Boolean).length} bridge tiles, ${freshTiles} fresh water tiles, ${count(TREES)} trees, ${count(ORES)} rocks, ${locs.length - count(TREES) - count(ORES)} other objects, ${npcs.length} npcs`
 );
