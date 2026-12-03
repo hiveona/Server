@@ -50,7 +50,13 @@ world map and area names the phone HUD shows.
 - Scenery: grass tufts, flowers, ferns, bushes, mushrooms, stumps, boulders and lily pads, by area
 - Trees grow in clumped forests and line the rivers; ores, trees and monsters suit their surroundings and get
   better the further you go from the town in the middle; fishing spots on the coast, rivers and lakes
-- Town: bank booths with bankers, ten shops, a furnace, anvils, a range and a well
+- Brackenford, the starter town in the middle: a cobbled square with a well, streets out in four
+  directions and real buildings stamped from the cache's generic building kit (stone, whitewashed
+  and timber walls; slate, tile, thatch and plank roofs). The bank, the Bracken Arms inn (range), the
+  general store, a smithy (furnace and anvils), an outfitter, a bowyer, a rune shop, a tackle shop, a
+  chapel with an altar and eight cottages. The shopkeepers are the island's own characters
+  (`data/src/scripts/worldgen/configs/brackenford.npc`). The layout is in the `building(...)` calls in
+  `Generate.ts`, so moving or adding a building is a one-line change
 - Everyone who logs in outside the island (new characters, old saves) is moved to the town; new
   characters skip the tutorial and get a starter kit. Dying respawns you in the town
   (`data/src/scripts/worldgen/scripts/worldgen.rs2`, `login.rs2`, `death.rs2`)
