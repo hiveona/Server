@@ -1,4 +1,13 @@
-/* Mobile HUD (see hud.js). Only applies when <html> has the hud-on class. */
+/* Mobile HUD (see hud.js). Only applies when <html> has the hud-on class.
+   Look: "stonework" pixel art. Carved-stone panels with a one-pixel bevel, gold pixel lettering, no blur
+   and no rounded corners, drawn on a 2px grid so it stays crisp on any phone. */
+
+@font-face {
+    font-family: 'Pixelify Sans';
+    src: url('fonts/pixelify-sans.woff2') format('woff2');
+    font-weight: 400 700;
+    font-display: swap;
+}
 html.hud-on,
 html.hud-on body {
     margin: 0;
@@ -19,9 +28,22 @@ html.hud-on #hide-message {
 }
 
 #hud {
-    --accent: #ffd25a;
-    --ink: #ffffff;
-    --muted: rgba(255, 255, 255, 0.62);
+    --accent: #ffd54a;
+    --ink: #f4e6c4;
+    --muted: #b8a682;
+    --stone: #3d3428;
+    --stone-raised: #4b4033;
+    --stone-hi: #6d5d47;
+    --stone-lo: #211b13;
+    --slot: #2a2219;
+    --edge: #0c0a07;
+    --on: #7a5518;
+    --on-hi: #c08a2e;
+    --px: 2px; /* one "pixel" of the HUD */
+    /* a stone panel: notched dark outline (no corner pixel), light top-left bevel, dark bottom-right bevel */
+    --panel-edge: 0 calc(-1 * var(--px)) 0 0 var(--edge), 0 var(--px) 0 0 var(--edge), calc(-1 * var(--px)) 0 0 0 var(--edge), var(--px) 0 0 0 var(--edge);
+    --bevel: inset var(--px) var(--px) 0 0 var(--stone-hi), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 var(--stone-lo);
+    --sunk: inset var(--px) var(--px) 0 0 var(--stone-lo), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 0 var(--stone-hi);
     --l: max(12px, env(safe-area-inset-left));
     --r: max(12px, env(safe-area-inset-right));
     --b: max(10px, env(safe-area-inset-bottom));
@@ -30,8 +52,9 @@ html.hud-on #hide-message {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    font: 13px/1.4 Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font: 14px/1.35 'Pixelify Sans', 'Courier New', monospace;
     color: var(--ink);
+    text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.75);
     -webkit-user-select: none;
     user-select: none;
     -webkit-touch-callout: none;
@@ -64,11 +87,9 @@ html.hud-on #hide-message {
 }
 
 .hud-glass {
-    background: rgba(16, 18, 22, 0.5);
-    -webkit-backdrop-filter: blur(14px) saturate(140%);
-    backdrop-filter: blur(14px) saturate(140%);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    background: var(--stone);
+    border: none;
+    box-shadow: var(--panel-edge), var(--bevel);
 }
 
 .hud-muted {
@@ -147,6 +168,14 @@ html.hud-on #hide-message {
 
 .hud-stat.run {
     color: var(--accent);
+    /* a taller tap target: tapping the run bar switches run on and off */
+    margin: -6px -10px -7px;
+    padding: 6px 10px 7px;
+    cursor: pointer;
+}
+
+.hud-stat.run.off {
+    opacity: 0.45;
 }
 
 .hud-stat b {
@@ -364,7 +393,8 @@ html.hud-on #hide-message {
 
 .hud-worldmap p {
     margin: 8px 0 0;
-    font-size: 12px;
+    font-family: inherit; /* the page sets Arial on every p */
+    font-size: 13px;
 }
 
 /* tab bar: a rail on the right edge in landscape, flush along the bottom in portrait */
@@ -947,8 +977,7 @@ html.hud-on #hide-message {
     transform: none;
     flex-direction: row;
     padding: 6px max(10px, env(safe-area-inset-right)) var(--b) max(10px, env(safe-area-inset-left));
-    border-radius: 20px 20px 0 0;
-    border-right: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 0;
     border-bottom: none;
 }
 
@@ -1024,7 +1053,7 @@ html.hud-on #hide-message {
     max-width: none;
     width: auto;
     padding: 12px 12px calc(var(--b) + 12px);
-    border-radius: 24px 24px 0 0;
+    border-radius: 0;
     gap: 6px;
 }
 
@@ -1047,4 +1076,274 @@ html.hud-on #hide-message {
 #hud.portrait.window-open .hud-panel {
     top: calc(var(--view-bottom) + 8px);
     bottom: auto;
+}
+
+
+/* ---------- stonework pixel skin: square corners, bevels and pixel details ---------- */
+#hud .hud-status,
+#hud .hud-panel,
+#hud .hud-dock,
+#hud .hud-tab,
+#hud .hud-slot,
+#hud .hud-seg,
+#hud .hud-seg button,
+#hud .hud-more,
+#hud .hud-more-row,
+#hud .hud-more-links button,
+#hud .hud-menu,
+#hud .hud-menu button,
+#hud .hud-chat,
+#hud .hud-recent,
+#hud .hud-worldmap,
+#hud .hud-wm-close,
+#hud .hud-wm-frame,
+#hud .hud-level,
+#hud .hud-area,
+#hud .hud-close,
+#hud .hud-chat-input input,
+#hud .hud-chat-input button,
+#hud .hud-map-btn,
+#hud .hud-north,
+#hud .hud-skill,
+#hud .hud-panel > .hud-mirror,
+#hud .hud-dialogue > .hud-mirror {
+    border-radius: 0;
+}
+
+/* pixel icons stay on whole pixels: 24px in buttons, 12px in small places */
+#hud svg.hud-px {
+    width: 24px;
+    height: 24px;
+}
+
+#hud .hud-stat svg.hud-px,
+#hud .hud-map-btn svg.hud-px,
+#hud .hud-close svg.hud-px,
+#hud .hud-wm-close svg.hud-px {
+    width: 12px;
+    height: 12px;
+}
+
+/* headings and numbers */
+#hud .hud-panel-head h2,
+#hud .hud-level b {
+    color: var(--accent);
+    font-weight: 700;
+    font-size: 16px;
+}
+
+#hud .hud-muted {
+    color: var(--muted);
+}
+
+/* status bars: chunky and split into segments */
+#hud .hud-status {
+    width: 132px;
+    padding: 8px 10px;
+    gap: 5px;
+}
+
+#hud .hud-stat {
+    grid-template-columns: 12px 1fr 28px;
+    font-size: 13px;
+}
+
+#hud .hud-stat b {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+#hud .hud-stat-bar {
+    height: 8px;
+    border-radius: 0;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+#hud .hud-stat-bar i {
+    border-radius: 0;
+    background-image: repeating-linear-gradient(90deg, transparent 0 8px, rgba(0, 0, 0, 0.4) 8px 10px);
+    box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+}
+
+/* minimap: stone ring, square pixel badges */
+#hud .hud-map {
+    padding: 4px;
+}
+
+#hud .hud-map-shade {
+    inset: 4px;
+}
+
+#hud .hud-north {
+    border: none;
+    background: var(--stone);
+    box-shadow: var(--panel-edge), var(--bevel);
+    color: #ff5a4f;
+    font-weight: 700;
+    font-size: 13px;
+}
+
+/* buttons: raised stone; selected ones gold-edged */
+#hud .hud-tab {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+#hud .hud-tab.on,
+#hud .hud-seg button.on,
+#hud .hud-more-row.on,
+#hud .hud-menu button.first,
+#hud .hud-map-btn.on {
+    background: var(--on);
+    border: none;
+    box-shadow: inset 0 0 0 var(--px) var(--on-hi);
+    color: var(--accent);
+}
+
+#hud .hud-more-row,
+#hud .hud-menu button,
+#hud .hud-wm-close,
+#hud .hud-chat-input button {
+    background: var(--stone-raised);
+    border: none;
+    box-shadow: var(--bevel);
+    color: var(--ink);
+}
+
+#hud .hud-more-row {
+    font-size: 14px;
+}
+
+#hud .hud-more-links button {
+    font-size: 15px;
+}
+
+#hud .hud-more-links button + button {
+    border-top: var(--px) solid var(--stone-lo);
+}
+
+#hud .hud-seg {
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    padding: 4px;
+}
+
+#hud .hud-seg button {
+    font-size: 14px;
+}
+
+/* inventory slots: sunk into the stone */
+#hud .hud-slot,
+#hud .hud-slot.empty {
+    background: var(--slot);
+    border: none;
+    box-shadow: var(--sunk);
+}
+
+#hud .hud-slot.empty {
+    background: #251e16;
+}
+
+#hud .hud-panel.tiles {
+    padding: 12px;
+}
+
+/* classic panels and chat dialogue: a sunken frame around the copy */
+#hud .hud-panel > .hud-mirror {
+    box-shadow: var(--sunk);
+}
+
+/* text fields */
+#hud .hud-chat-input input {
+    border: none;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    text-shadow: none;
+}
+
+/* small labels and toasts */
+#hud .hud-area {
+    background: var(--stone);
+    box-shadow: var(--panel-edge);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+}
+
+#hud .hud-recent {
+    font-size: 14px;
+}
+
+#hud .hud-line b {
+    color: var(--accent);
+}
+
+#hud .hud-level {
+    box-shadow: var(--panel-edge), var(--bevel), inset 0 0 0 4px var(--on-hi);
+}
+
+#hud .hud-drop {
+    font-size: 15px;
+    text-shadow: 1px 1px 0 #000, 2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+
+#hud .hud-menu-layer {
+    background: rgba(0, 0, 0, 0.35);
+}
+
+#hud .hud-menu {
+    background: var(--stone);
+    box-shadow: var(--panel-edge), var(--bevel);
+}
+
+#hud .hud-menu button {
+    font-size: 16px;
+}
+
+/* ---------- fixes from playing it on small phones ---------- */
+/* a big game window (character designer, bank, shop) or the world map has the minimap's corner */
+#hud.window-open .hud-mapwrap,
+#hud.world-open:not(.portrait) .hud-mapwrap {
+    display: none;
+}
+
+/* landscape world map: stay left of the tab rail, map beside its legend so nothing is cut off */
+#hud:not(.portrait) .hud-worldmap {
+    left: calc((100% - var(--rail)) / 2);
+    width: min(620px, calc(100% - var(--rail) - 24px));
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr;
+    gap: 4px 14px;
+}
+
+#hud:not(.portrait) .hud-worldmap .hud-panel-head {
+    grid-column: 1 / -1;
+}
+
+#hud:not(.portrait) .hud-wm-frame {
+    grid-row: 2 / 4;
+    width: min(300px, calc(100vh - 110px));
+}
+
+#hud:not(.portrait) .hud-wm-legend {
+    grid-template-columns: 1fr;
+    margin-top: 0;
+    align-content: start;
+}
+
+#hud .hud-wm-close {
+    width: 44px;
+    height: 44px;
+}
+
+/* portrait: with a panel open, recent game messages move above it instead of covering the bag */
+#hud.portrait.panel-open .hud-chatbar {
+    bottom: auto;
+    top: calc(12px + var(--map) + 16px);
+    left: var(--l);
+    right: var(--r);
 }

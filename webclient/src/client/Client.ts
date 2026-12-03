@@ -182,6 +182,9 @@ export class Client extends GameShell {
     private crossY: number = 0;
     private crossCycle: number = 0;
     private crossMode: number = 0;
+    pendingRunMode: number = -1; // custom: the phone HUD's run button sets this (0 walk, 1 run)
+    private orbitCameraFineX: number = 0; // custom: smooth camera follow
+    private orbitCameraFineZ: number = 0;
 
     private objDragArea: number = 0;
     private objGrabX: number = 0;
@@ -1580,7 +1583,20 @@ export class Client extends GameShell {
             }
 
             this.sceneDelta++;
+            if (this.pendingRunMode !== -1) {
+                await this.applyRunMode(this.pendingRunMode);
+                this.pendingRunMode = -1;
+            }
+
             if (this.crossMode !== 0) {
+                if (this.crossCycle === 0 && this.isMobile) {
+                    // custom: a short buzz when a tap starts a walk or an action
+                    try {
+                        navigator.vibrate?.(this.crossMode === 2 ? 18 : 8);
+                    } catch (_e) {
+                        // vibration not allowed
+                    }
+                }
                 this.crossCycle += 20;
                 if (this.crossCycle >= 400) {
                     this.crossMode = 0;
@@ -2868,16 +2884,30 @@ export class Client extends GameShell {
         }
         const orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX;
         const orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ;
-        if (this.orbitCameraX - orbitX < -500 || this.orbitCameraX - orbitX > 500 || this.orbitCameraZ - orbitZ < -500 || this.orbitCameraZ - orbitZ > 500) {
-            this.orbitCameraX = orbitX;
-            this.orbitCameraZ = orbitZ;
+        // custom: smooth follow. Ease a float position and publish it rounded, instead of
+        // integer steps that made the camera twitch. Resync if something else moved the camera.
+        let camX: number = this.orbitCameraFineX;
+        let camZ: number = this.orbitCameraFineZ;
+        if (Math.abs(Math.round(camX) - this.orbitCameraX) > 1 || Math.abs(Math.round(camZ) - this.orbitCameraZ) > 1) {
+            camX = this.orbitCameraX;
+            camZ = this.orbitCameraZ;
         }
-        if (this.orbitCameraX !== orbitX) {
-            this.orbitCameraX += ((orbitX - this.orbitCameraX) / 16) | 0;
+        if (camX - orbitX < -500 || camX - orbitX > 500 || camZ - orbitZ < -500 || camZ - orbitZ > 500) {
+            camX = orbitX;
+            camZ = orbitZ;
         }
-        if (this.orbitCameraZ !== orbitZ) {
-            this.orbitCameraZ += ((orbitZ - this.orbitCameraZ) / 16) | 0;
+        camX += (orbitX - camX) / 16;
+        camZ += (orbitZ - camZ) / 16;
+        if (Math.abs(orbitX - camX) < 0.5) {
+            camX = orbitX;
         }
+        if (Math.abs(orbitZ - camZ) < 0.5) {
+            camZ = orbitZ;
+        }
+        this.orbitCameraFineX = camX;
+        this.orbitCameraFineZ = camZ;
+        this.orbitCameraX = Math.round(camX);
+        this.orbitCameraZ = Math.round(camZ);
         if (this.actionKey[1] === 1) {
             this.orbitCameraYawVelocity += ((-this.orbitCameraYawVelocity - 24) / 2) | 0;
         } else if (this.actionKey[2] === 1) {
@@ -3529,31 +3559,33 @@ export class Client extends GameShell {
             }
 
             entity.secondarySeqId = seqId;
-            let moveSpeed: number = 4;
+            // custom: steady walking. One tile (128) per 600 ms tick = 128/30 units a cycle, kept as a
+            // fraction, instead of 4 a cycle that fell behind and then jumped to 6 or 8 to catch up.
+            let speed: number = 128 / 30;
             if (entity.yaw !== entity.dstYaw && entity.targetId === -1) {
-                moveSpeed = 2;
+                speed *= 0.75;
             }
 
             if (entity.routeLength > 2) {
-                moveSpeed = 6;
-            }
-
-            if (entity.routeLength > 3) {
-                moveSpeed = 8;
+                speed *= Math.min(2, 1 + (entity.routeLength - 2) * 0.25);
             }
 
             if (entity.seqTrigger > 0 && entity.routeLength > 1) {
-                moveSpeed = 8;
+                speed = 256 / 30;
                 entity.seqTrigger--;
             }
 
             if (entity.routeRun[entity.routeLength - 1]) {
-                moveSpeed <<= 0x1;
+                speed *= 2;
             }
 
-            if (moveSpeed >= 8 && entity.secondarySeqId === entity.seqWalkId && entity.seqRunId !== -1) {
+            if (speed >= 8 && entity.secondarySeqId === entity.seqWalkId && entity.seqRunId !== -1) {
                 entity.secondarySeqId = entity.seqRunId;
             }
+
+            entity.stepFraction += speed;
+            const moveSpeed: number = entity.stepFraction | 0;
+            entity.stepFraction -= moveSpeed;
 
             if (x < dstX) {
                 entity.x += moveSpeed;
@@ -4363,6 +4395,9 @@ export class Client extends GameShell {
         this.scene?.clearTemporaryLocs();
         this.draw2DEntityElements();
         this.drawTileHint();
+        this.drawGroundItemLabels();
+        this.drawDestinationMarker();
+        this.drawTapRing();
         this.updateTextures(jitter);
         this.draw3DEntityElements();
         this.areaViewport?.draw(8, 11);
@@ -4841,29 +4876,46 @@ export class Client extends GameShell {
                 }
             }
 
-            if (entity.combatCycle > this.loopCycle + 100) {
+            // custom: the NPC you are fighting or talking to shows its name, level and last known health
+            let isTarget: boolean = false;
+            if (index >= this.playerCount && this.localPlayer && this.localPlayer.targetId !== -1 && this.localPlayer.targetId < 32768) {
+                isTarget = this.npcIds[index - this.playerCount] === this.localPlayer.targetId;
+            }
+
+            const inCombat: boolean = entity.combatCycle > this.loopCycle + 100;
+            if (inCombat || (isTarget && entity.totalHealth > 0)) {
                 this.projectFromEntity(entity, entity.maxY + 15);
 
                 if (this.projectX > -1) {
-                    let w: number = ((entity.health * 30) / entity.totalHealth) | 0;
-                    if (w > 30) {
-                        w = 30;
+                    // custom: a wider bar with an outline, easier to read on a phone
+                    const width: number = 40;
+                    let w: number = entity.totalHealth > 0 ? Math.ceil((entity.health * width) / entity.totalHealth) : width;
+                    if (w > width) {
+                        w = width;
                     }
-                    Pix2D.fillRect2d(this.projectX - 15, this.projectY - 3, w, 5, Colors.GREEN);
-                    Pix2D.fillRect2d(this.projectX - 15 + w, this.projectY - 3, 30 - w, 5, Colors.RED);
+                    const left: number = this.projectX - (width >> 1);
+                    Pix2D.fillRect2d(left - 1, this.projectY - 4, width + 2, 7, Colors.BLACK);
+                    Pix2D.fillRect2d(left, this.projectY - 3, w, 5, 0x30d040);
+                    Pix2D.fillRect2d(left + w, this.projectY - 3, width - w, 5, 0xb02020);
                 }
             }
 
-            if (entity.combatCycle > this.loopCycle + 330) {
-                this.projectFromEntity(entity, (entity.maxY / 2) | 0);
-
-                if (this.projectX > -1) {
-                    this.imageHitmarks[entity.damageType]?.draw(this.projectX - 12, this.projectY - 12);
-                    this.fontPlain11?.drawStringCenter(this.projectX, this.projectY + 4, entity.damage.toString(), Colors.BLACK);
-                    this.fontPlain11?.drawStringCenter(this.projectX - 1, this.projectY + 3, entity.damage.toString(), Colors.WHITE);
+            if (isTarget) {
+                const npc: NpcEntity = entity as NpcEntity;
+                if (npc.npcType && npc.npcType.name) {
+                    this.projectFromEntity(entity, entity.maxY + 15);
+                    if (this.projectX > -1) {
+                        let label: string = npc.npcType.name;
+                        if (npc.npcType.vislevel > 0) {
+                            label += ' (level ' + npc.npcType.vislevel + ')';
+                        }
+                        this.fontPlain11?.drawStringTaggableCenter(this.projectX, this.projectY - 8, label, Colors.YELLOW, true);
+                    }
                 }
             }
         }
+
+        this.drawFloaters();
 
         for (let i: number = 0; i < this.chatCount; i++) {
             const x: number = this.chatX[i];
@@ -4960,6 +5012,226 @@ export class Client extends GameShell {
         if (this.projectX > -1 && this.loopCycle % 20 < 10) {
             this.imageHeadicons[2].draw(this.projectX - 12, this.projectY - 28);
         }
+    }
+
+    // custom: press the Walk or Run button of the controls tab without opening it. Those are the
+    // select buttons whose script reads varp option_run (173) and compares it with 0 or 1
+    private async applyRunMode(on: number): Promise<void> {
+        const varp: number = 173;
+        if (!this.ingame || this.varps[varp] === on) {
+            return;
+        }
+        for (let id: number = 0; id < Component.instances.length; id++) {
+            const com: Component | undefined = Component.instances[id];
+            if (!com || com.buttonType !== ButtonType.BUTTON_SELECT || !com.script || !com.script[0] || com.script[0][0] !== 5 || com.script[0][1] !== varp) {
+                continue;
+            }
+            if (!com.scriptOperand || com.scriptOperand[0] !== on) {
+                continue;
+            }
+            this.out.p1isaac(ClientProt.IF_BUTTON);
+            this.out.p2(id);
+            this.varps[varp] = on;
+            await this.updateVarp(varp);
+            this.redrawSidebar = true;
+            return;
+        }
+    }
+
+    // custom: floating combat numbers and XP drops that rise and fade over an entity
+    private floaters: { entity: PathingEntity; text: string; color: number; start: number; life: number; xp: boolean }[] = [];
+
+    private static readonly SKILL_NAMES: string[] = ['Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', 'Prayer', 'Magic', 'Cooking', 'Woodcutting', 'Fletching', 'Fishing', 'Firemaking', 'Crafting', 'Smithing', 'Mining', 'Herblore', 'Agility', 'Thieving', 'Stat 18', 'Stat 19', 'Runecraft'];
+
+    private addDamageFloater(entity: PathingEntity): void {
+        // damage type 0 = blocked (blue), 1 = hit (red), 2 = poison (green)
+        const colors: number[] = [0x60b0ff, 0xff4040, 0x40e040];
+        this.pushFloater({ entity, text: String(entity.damage), color: colors[entity.damageType] ?? 0xff4040, start: this.loopCycle, life: 60, xp: false });
+    }
+
+    private addXpFloater(stat: number, amount: number): void {
+        if (!this.localPlayer) {
+            return;
+        }
+        const name: string = Client.SKILL_NAMES[stat] ?? 'XP';
+        this.pushFloater({ entity: this.localPlayer, text: '+' + amount + ' ' + name, color: 0xffe070, start: this.loopCycle, life: 90, xp: true });
+    }
+
+    private pushFloater(floater: { entity: PathingEntity; text: string; color: number; start: number; life: number; xp: boolean }): void {
+        this.floaters.push(floater);
+        if (this.floaters.length > 24) {
+            this.floaters.shift();
+        }
+    }
+
+    private drawFloaters(): void {
+        if (this.floaters.length === 0) {
+            return;
+        }
+
+        this.floaters = this.floaters.filter(f => this.loopCycle - f.start < f.life);
+        // floaters on the same entity that started close together are stacked so they don't overlap
+        const stack: Map<PathingEntity, number> = new Map();
+        for (const f of this.floaters) {
+            if (!f.entity.isVisibleNow()) {
+                continue;
+            }
+            const age: number = this.loopCycle - f.start;
+            const t: number = age / f.life;
+            const slot: number = stack.get(f.entity) ?? 0;
+            stack.set(f.entity, slot + 1);
+
+            const base: number = f.xp ? f.entity.maxY + 10 : (f.entity.maxY / 2) | 0;
+            this.projectFromEntity(f.entity, base);
+            if (this.projectX < 0) {
+                continue;
+            }
+            // ease out: fast at first, then slow down
+            const rise: number = (1 - (1 - t) * (1 - t)) * (f.xp ? 24 : 22);
+            const x: number = this.projectX + (f.xp ? 0 : (slot % 2 === 0 ? 1 : -1) * Math.min(slot, 3) * 8);
+            const y: number = (this.projectY - rise - slot * 12) | 0;
+            const font: PixFont | null = f.xp ? this.fontPlain12 : this.fontBold12;
+            if (!font) {
+                continue;
+            }
+            // fade the last third by darkening towards black
+            let color: number = f.color;
+            if (t > 0.66) {
+                const k: number = 1 - (t - 0.66) / 0.34;
+                color = ((((f.color >> 16) & 0xff) * k) << 16) | ((((f.color >> 8) & 0xff) * k) << 8) | ((f.color & 0xff) * k);
+            }
+            font.drawStringTaggableCenter(x, y, f.text, color, true);
+        }
+    }
+
+    // custom: outline the tile you are walking to, until you reach it
+    private drawDestinationMarker(): void {
+        if (this.flagSceneTileX === 0 || !this.localPlayer) {
+            return;
+        }
+
+        const x0: number = this.flagSceneTileX << 7;
+        const z0: number = this.flagSceneTileZ << 7;
+        const corners: number[][] = [
+            [x0 + 4, z0 + 4],
+            [x0 + 124, z0 + 4],
+            [x0 + 124, z0 + 124],
+            [x0 + 4, z0 + 124]
+        ];
+        const points: number[][] = [];
+        for (const [x, z] of corners) {
+            this.projectFromGround(x, 0, z);
+            if (this.projectX < 0) {
+                return;
+            }
+            points.push([this.projectX, this.projectY]);
+        }
+
+        const pulse: number = (Math.sin(this.loopCycle / 6) + 1) / 2;
+        const color: number = (0xff << 16) | ((0xd0 + ((pulse * 0x2f) | 0)) << 8) | ((pulse * 0x60) | 0);
+        for (let i: number = 0; i < 4; i++) {
+            const [ax, ay] = points[i];
+            const [bx, by] = points[(i + 1) % 4];
+            Pix2D.drawLine(ax, ay, bx, by, 0x000000);
+            Pix2D.drawLine(ax, ay - 1, bx, by - 1, color);
+            Pix2D.drawLine(ax + 1, ay - 1, bx + 1, by - 1, color);
+        }
+    }
+
+    // custom: an expanding ring where you tapped. Yellow for walking, red for an action on something
+    private drawTapRing(): void {
+        if (this.crossMode === 0) {
+            return;
+        }
+
+        const t: number = this.crossCycle / 400;
+        const cx: number = this.crossX - 8;
+        const cy: number = this.crossY - 11;
+        const radius: number = 4 + t * 14;
+        const color: number = this.crossMode === 2 ? 0xff3030 : 0xffe040;
+        const steps: number = 40;
+        for (let i: number = 0; i < steps; i++) {
+            if (t > 0.6 && i % 2 === 1) {
+                continue; // fade out by thinning the ring
+            }
+            const a: number = (i / steps) * Math.PI * 2;
+            const px: number = (cx + Math.cos(a) * radius) | 0;
+            const py: number = (cy + Math.sin(a) * radius * 0.6) | 0;
+            Pix2D.fillRect2d(px, py, 2, 2, color);
+        }
+    }
+
+    // custom: names over items on the ground, colour by value. Nearest first, a few at a time
+    private drawGroundItemLabels(): void {
+        if (!this.localPlayer || !this.fontPlain11) {
+            return;
+        }
+
+        const px: number = this.localPlayer.x >> 7;
+        const pz: number = this.localPlayer.z >> 7;
+        const range: number = 10;
+        const labels: { d: number; x: number; z: number; text: string; color: number }[] = [];
+        for (let x: number = Math.max(1, px - range); x <= Math.min(CollisionConstants.SIZE - 2, px + range); x++) {
+            for (let z: number = Math.max(1, pz - range); z <= Math.min(CollisionConstants.SIZE - 2, pz + range); z++) {
+                const objs: LinkList | null = this.objStacks[this.currentLevel][x][z];
+                if (!objs) {
+                    continue;
+                }
+
+                let top: ObjStackEntity | null = null;
+                let more: number = 0;
+                let value: number = 0;
+                for (let obj: ObjStackEntity | null = objs.tail() as ObjStackEntity | null; obj; obj = objs.prev() as ObjStackEntity | null) {
+                    const type: ObjType = ObjType.get(obj.index);
+                    value = Math.max(value, type.cost * obj.count);
+                    if (!top) {
+                        top = obj;
+                    } else {
+                        more++;
+                    }
+                }
+                if (!top) {
+                    continue;
+                }
+
+                const type: ObjType = ObjType.get(top.index);
+                let text: string = type.name ?? 'Item';
+                if (top.count > 1) {
+                    text += ' (' + Client.formatAmount(top.count) + ')';
+                }
+                if (more > 0) {
+                    text += ' +' + more;
+                }
+                let color: number = 0xffffff;
+                if (value >= 100000) {
+                    color = 0xff70ff;
+                } else if (value >= 10000) {
+                    color = 0xffa040;
+                } else if (value >= 1000) {
+                    color = 0x80ff80;
+                }
+                labels.push({ d: Math.max(Math.abs(x - px), Math.abs(z - pz)), x, z, text, color });
+            }
+        }
+
+        labels.sort((a, b) => a.d - b.d);
+        for (const label of labels.slice(0, 16)) {
+            this.projectFromGround((label.x << 7) + 64, 40, (label.z << 7) + 64);
+            if (this.projectX < 0) {
+                continue;
+            }
+            this.fontPlain11.drawStringTaggableCenter(this.projectX, this.projectY, label.text, label.color, true);
+        }
+    }
+
+    private static formatAmount(n: number): string {
+        if (n >= 10000000) {
+            return ((n / 1000000) | 0) + 'M';
+        }
+        if (n >= 100000) {
+            return ((n / 1000) | 0) + 'K';
+        }
+        return String(n);
     }
 
     private projectFromEntity(entity: PathingEntity, height: number): void {
@@ -6877,6 +7149,10 @@ export class Client extends GameShell {
                 const stat: number = this.in.g1();
                 const xp: number = this.in.g4();
                 const level: number = this.in.g1();
+                const lastXp: number | undefined = this.skillExperience[stat];
+                if (lastXp !== undefined && xp > lastXp && this.localPlayer) {
+                    this.addXpFloater(stat, xp - lastXp);
+                }
                 this.skillExperience[stat] = xp;
                 this.skillLevel[stat] = level;
                 this.skillBaseLevel[stat] = 1;
@@ -7616,6 +7892,7 @@ export class Client extends GameShell {
             player.combatCycle = this.loopCycle + 400;
             player.health = buf.g1();
             player.totalHealth = buf.g1();
+            this.addDamageFloater(player);
         }
         if ((mask & PlayerUpdate.FACE_COORD) !== 0) {
             player.targetTileX = buf.g2();
@@ -7877,6 +8154,7 @@ export class Client extends GameShell {
                 npc.combatCycle = this.loopCycle + 400;
                 npc.health = buf.g1();
                 npc.totalHealth = buf.g1();
+                this.addDamageFloater(npc);
             }
             if ((mask & NpcUpdate.CHANGE_TYPE) !== 0) {
                 npc.npcType = NpcType.get(buf.g2());
