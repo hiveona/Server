@@ -23,7 +23,7 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   the client's cache URLs to static files
 - `fx.js` draws the game through a cheap WebGL shader (one texture read per pixel): color grading, vignette,
   day/night. It only redraws when the game has drawn a new frame
-- Renderer: GPU (beta), in More (phones) or the controls row (desktop). The 3D world is then drawn by WebGL2 at the
+- Renderer: GPU (beta), in Menu > Options (phones) or the controls row (desktop). The 3D world is then drawn by WebGL2 at the
   screen's real resolution (`webclient/src/graphics/GpuWorld.ts`). The client still walks the scene each frame to decide
   what's visible and what's under your finger, but stops painting pixels; it records each tile and model instead,
   and fills its 3D view with magenta. `fx.js` draws the recorded world with a depth buffer, textures and distance fog,
@@ -39,7 +39,9 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   the energy bar to run), a button-free round minimap (tap it for the world map, which holds zoom, minimap zoom and
   face-north) and the tab bar stay on top of the 3D view, which always fills the screen. Tabs: Bag (7x4 tile inventory
   lifted off the classic panel), Gear (Equipment/Combat), Skills (Stats/Prayer/Magic), Tasks (the town job and the bot
-  scripts) and Menu (Options, Music, chat log, renderer, fullscreen). Every panel is the same stone sheet: it rises out of
+  scripts) and Menu (Options, Music, chat log). Options and Music are
+  HUD sheets too: brightness, music and effect volume, renderer and fullscreen; now playing, area music or my pick, and the
+  track list. They press the classic tabs' buttons through the client (Client.hudAction, Client.hudComs). Every panel is the same stone sheet: it rises out of
   the tab bar in portrait and sits against the right-hand rail in landscape. An active town job shows as a strip with its
   progress under the status box (the job varps are transmitted for this). Game messages are a few lines of text that fade.
   XP drops and level-ups use the game's own skill icons, cut out of the Stats tab once after login and kept in

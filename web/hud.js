@@ -915,7 +915,6 @@
             const d = document.documentElement;
             if (document.fullscreenElement) document.exitFullscreen?.();
             else (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d);
-            toggleMore(false);
         };
         // the lighting picker (if this build has one) sits in the hidden controls row; cycle it from here
         const lightingSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /lighting/i.test(o.text)));
@@ -929,27 +928,15 @@
         }
         // the renderer picker (GPU beta), also in the hidden controls row
         const rendererSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^Renderer/.test(o.text)));
-        const rendererButton = el('button', { hidden: '' });
-        const showRenderer = () => (rendererButton.textContent = rendererSelect.options[rendererSelect.selectedIndex].text);
-        if (rendererSelect) {
-            rendererButton.hidden = false;
-            showRenderer();
-            rendererButton.addEventListener('click', () => {
-                rendererSelect.selectedIndex = (rendererSelect.selectedIndex + 1) % rendererSelect.options.length;
-                rendererSelect.dispatchEvent(new Event('change'));
-                showRenderer();
-            });
-        }
         const more = el(
             'div',
             { class: 'hud-more hud-glass', hidden: '' },
             el(
                 'div',
                 { class: 'hud-more-tabs' },
-                ...MORE.map(id => el('button', { class: 'hud-more-row', 'data-tab': id, onclick: () => openTab(id) }, icon(tab(id).icon), el('span', {}, tab(id).name))),
+                ...MORE.map(id => el('button', { class: 'hud-more-row', 'data-tab': id, onclick: () => setTasks(true, id === 11 ? 'options' : 'music') }, icon(tab(id).icon), el('span', {}, tab(id).name))),
                 el('button', { class: 'hud-more-row', onclick: () => (toggleMore(false), setChat(true)) }, icon('chat'), el('span', {}, 'Chat log'))
-            ),
-            el('div', { class: 'hud-more-links' }, rendererButton, el('button', { onclick: fullscreen }, 'Fullscreen'))
+            )
         );
         hud.append(more);
 
@@ -1010,7 +997,7 @@
             jobStrip.hidden = !job;
             const st = hud.querySelector('.hud-status');
             if (st) hud.style.setProperty('--strip-top', st.offsetTop + st.offsetHeight + 6 + 'px');
-            if (tasksOpen) renderTasks();
+            if (tasksOpen && sheetMode === 'tasks') renderTasks();
             if (!job) return;
             jobStrip.children[0].replaceChildren((job.skill !== undefined && skillIcon(job.skill)) || icon(job.icon));
             jobStrip.children[1].textContent = job.short;
@@ -1022,6 +1009,139 @@
         const tasks = el('section', { class: 'hud-tasks hud-glass', 'aria-label': 'Tasks', hidden: '' });
         hud.append(tasks);
         let tasksOpen = false;
+        let sheetMode = 'tasks'; // 'tasks', 'options' or 'music': one sheet, three pages
+        let sheetKey = '';
+        const sheetHead = title => el('div', { class: 'hud-panel-head' }, el('h2', {}, title), el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => setTasks(false) }, icon('close')));
+        // a row of choices; value() is read live so a tap shows at once
+        const segRow = (label, choices, current, pick) =>
+            el(
+                'div',
+                { class: 'hud-opt' },
+                el('span', { class: 'hud-opt-label' }, label),
+                el(
+                    'div',
+                    { class: 'hud-opt-seg', role: 'radiogroup', 'aria-label': label },
+                    ...choices.map(([text, value]) => el('button', { role: 'radio', 'aria-checked': String(value === current), class: value === current ? 'on' : '', onclick: () => pick(value) }, text))
+                )
+            );
+        // Game options: the classic tab's buttons (options.if), pressed through the client so the server sees them
+        const VOL = ['Off', '1', '2', '3', 'Max']; // varp value 4 is off, 0 is loudest
+        const renderOptions = () => {
+            const v = client?.varps || [];
+            const press = id => (client?.hudAction(960, 0, 0, id), setTimeout(renderSheet, 60));
+            const rows = [
+                el('h3', {}, 'Screen'),
+                segRow(
+                    'Brightness',
+                    ['Dark', 'Normal', 'Bright', 'Max'].map((t, i) => [t, i + 1]),
+                    v[166],
+                    b => press(905 + 2 * (b - 1))
+                ),
+                el('h3', {}, 'Sound'),
+                segRow(
+                    'Music',
+                    VOL.map((t, i) => [t, 4 - i]),
+                    v[168],
+                    m => press(930 + (4 - m))
+                ),
+                segRow(
+                    'Effects',
+                    VOL.map((t, i) => [t, 4 - i]),
+                    v[169],
+                    m => press(941 + (4 - m))
+                )
+            ];
+            if (rendererSelect) {
+                const pickRenderer = i => {
+                    rendererSelect.selectedIndex = i;
+                    rendererSelect.dispatchEvent(new Event('change'));
+                    renderSheet();
+                };
+                rows.push(
+                    el('h3', {}, 'Graphics'),
+                    segRow(
+                        'Renderer',
+                        [...rendererSelect.options].map((o, i) => [o.text.replace(/^Renderer:?\s*/, ''), i]),
+                        rendererSelect.selectedIndex,
+                        pickRenderer
+                    )
+                );
+            }
+            rows.push(el('button', { class: 'hud-opt-wide', onclick: () => (fullscreen(), setTimeout(renderSheet, 300)) }, document.fullscreenElement ? 'Leave fullscreen' : 'Go fullscreen'));
+            tasks.replaceChildren(sheetHead('Options'), ...rows);
+        };
+        // Music: the track list from the classic tab (music.if); unlocked tracks play when tapped
+        const MUSIC = { playing: 4439, auto: 6269, manual: 6270, mode: 18 };
+        const musicState = () => {
+            const root = client?.tabInterfaceId?.[13];
+            if (!client?.hudComs || root === undefined || root < 0) return null;
+            const coms = client.hudComs(root);
+            const text = coms.find(c => c.id === MUSIC.playing)?.text || '';
+            const playing = /^auto$/i.test(text) ? '' : text; // AUTO is the interface's placeholder before a tune starts
+            const tracks = coms.filter(c => c.button === 1 && c.text).map(c => ({ id: c.id, name: c.text, open: c.active }));
+            return { playing, auto: client.varps[MUSIC.mode] === 1, tracks };
+        };
+        let musicFilter = '';
+        const renderMusic = (state = musicState()) => {
+            if (!state) return tasks.replaceChildren(sheetHead('Music'), el('p', { class: 'hud-muted hud-task-empty' }, 'Music is not ready yet.'));
+            const open = state.tracks.filter(t => t.open).length;
+            const now = state.playing.toLowerCase();
+            const list = el('div', { class: 'hud-tracks' });
+            const fill = () =>
+                list.replaceChildren(
+                    ...state.tracks
+                        .filter(t => !musicFilter || t.name.toLowerCase().includes(musicFilter))
+                        .sort((a, b) => b.open - a.open)
+                        .map(t =>
+                            el(
+                                'button',
+                                { class: 'hud-track' + (t.name.toLowerCase() === now ? ' on' : ''), ...(t.open ? {} : { disabled: '' }), onclick: () => (client.hudAction(951, 0, 0, t.id), setTimeout(renderSheet, 200)) },
+                                t.name.toLowerCase() === now ? icon('music') : '',
+                                t.name
+                            )
+                        )
+                );
+            fill();
+            const search = el('input', { class: 'hud-track-search', type: 'search', placeholder: 'Find a track', value: musicFilter, 'aria-label': 'Find a track' });
+            search.addEventListener('input', () => ((musicFilter = search.value.trim().toLowerCase()), fill()));
+            tasks.replaceChildren(
+                sheetHead('Music'),
+                el('div', { class: 'hud-now' }, icon('music'), el('span', {}, el('small', {}, 'Now playing'), el('b', {}, state.playing || 'Nothing'))),
+                segRow(
+                    'Play',
+                    [
+                        ['Area music', true],
+                        ['My pick', false]
+                    ],
+                    state.auto,
+                    auto => (client.hudAction(960, 0, 0, auto ? MUSIC.auto : MUSIC.manual), setTimeout(renderSheet, 60))
+                ),
+                el('h3', {}, `Tracks · ${open} of ${state.tracks.length} unlocked`),
+                open ? search : el('p', { class: 'hud-muted hud-task-empty' }, 'No tracks unlocked yet. Exploring new areas unlocks their tunes.'),
+                list
+            );
+        };
+        // keep an open Options or Music sheet in step with the game (a new area tune, a volume set elsewhere)
+        const updateSheet = () => {
+            if (!tasksOpen || sheetMode === 'tasks' || document.activeElement?.classList.contains('hud-track-search')) return;
+            const v = client?.varps || [];
+            const st = sheetMode === 'music' ? musicState() : null;
+            const key = sheetMode === 'music' ? st && JSON.stringify([st.playing, st.auto, st.tracks.filter(t => t.open).length]) : [v[166], v[168], v[169], rendererSelect?.selectedIndex, !!document.fullscreenElement].join();
+            if (key !== sheetKey) renderSheet();
+        };
+        const renderSheet = () => {
+            const v = client?.varps || [];
+            if (sheetMode === 'options') {
+                sheetKey = [v[166], v[168], v[169], rendererSelect?.selectedIndex, !!document.fullscreenElement].join();
+                return renderOptions();
+            }
+            if (sheetMode === 'music') {
+                const st = musicState();
+                sheetKey = st && JSON.stringify([st.playing, st.auto, st.tracks.filter(t => t.open).length]);
+                return renderMusic(st);
+            }
+            renderTasks();
+        };
         const renderTasks = () => {
             const job = townJob();
             const bot = window.hudBot;
@@ -1038,7 +1158,7 @@
             };
             const scriptRows = bot ? bot.scripts.map(scriptRow) : [el('p', { class: 'hud-muted hud-task-empty' }, 'Scripts are still loading.')];
             tasks.replaceChildren(
-                el('div', { class: 'hud-panel-head' }, el('h2', {}, 'Tasks'), el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => setTasks(false) }, icon('close'))),
+                sheetHead('Tasks'),
                 el('h3', {}, 'Town job'),
                 job
                     ? row(job.icon, job.long, job.need ? `${job.done} of ${job.need} done` : 'Talk to them again when it is done', el('span', { class: 'hud-task-count' }, job.need ? `${job.done}/${job.need}` : ''), undefined, job.skill)
@@ -1048,18 +1168,21 @@
                 el('p', { class: 'hud-muted hud-task-empty' }, 'Stand near what you want to work on, then pick a script. Tapping to walk stops it.')
             );
         };
-        const setTasks = open => {
+        const setTasks = (open, mode = 'tasks') => {
             tasksOpen = open;
+            if (open) sheetMode = mode;
             tasks.hidden = !open;
+            tasks.setAttribute('aria-label', sheetMode === 'tasks' ? 'Tasks' : sheetMode === 'options' ? 'Options' : 'Music');
             hud.classList.toggle('tasks-open', open);
-            dockButtons.tasks?.classList.toggle('on', open);
+            dockButtons.tasks?.classList.toggle('on', open && sheetMode === 'tasks');
             if (open) {
                 toggleMore(false);
                 showPanel(null);
-                renderTasks();
+                musicFilter = '';
+                renderSheet();
             }
         };
-        window.addEventListener('sp-bot', () => tasksOpen && renderTasks());
+        window.addEventListener('sp-bot', () => tasksOpen && sheetMode === 'tasks' && renderTasks());
 
         // ---------- bank: a phone bank drawn by the HUD over the classic window ----------
         // Reads the bank and bag through the client (Client.hudInv) and acts like taps on the classic window would
@@ -1385,7 +1508,7 @@
         function openGroup(key) {
             const g = GROUPS.find(x => x.key === key);
             if (!client || !g) return;
-            if (key === 'tasks') return setTasks(!tasksOpen);
+            if (key === 'tasks') return setTasks(!(tasksOpen && sheetMode === 'tasks'));
             setTasks(false);
             if (typeof panelTab === 'number' && g.tabs.includes(panelTab) && client.selectedTab === panelTab) return showPanel(null);
             const open = g.tabs.filter(t => client.tabInterfaceId[t] !== -1);
@@ -1726,7 +1849,7 @@
             for (const b of hud.querySelectorAll('.hud-tab[data-group]')) {
                 const g = GROUPS.find(x => x.key === b.dataset.group);
                 if (!g.tabs.length) {
-                    b.classList.toggle('on', tasksOpen);
+                    b.classList.toggle('on', tasksOpen && sheetMode === 'tasks');
                     continue;
                 }
                 b.disabled = g.tabs.every(t => client.tabInterfaceId[t] === -1);
@@ -1734,7 +1857,9 @@
                 b.classList.toggle('flash', g.tabs.includes(client.flashingTab));
             }
             moreButton.classList.toggle('flash', MORE.includes(client.flashingTab));
+            moreButton.classList.toggle('on', moreOpen || (tasksOpen && sheetMode !== 'tasks'));
             updateJob();
+            updateSheet();
             grabSkillIcons();
 
             // side interfaces the game opens itself (shop, bank inventory...) show the panel

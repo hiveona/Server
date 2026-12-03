@@ -8307,6 +8307,25 @@ export class Client extends GameShell {
         return out;
     }
 
+    // every text and button in an interface, with whether its script says it is active (unlocked tune, chosen option)
+    hudComs(rootId: number): { id: number; text: string | null; button: number; active: boolean }[] {
+        const out: { id: number; text: string | null; button: number; active: boolean }[] = [];
+        const walk = (id: number): void => {
+            const com: Component | undefined = Component.instances[id];
+            if (!com) {
+                return;
+            }
+            out.push({ id, text: com.text, button: com.buttonType, active: this.executeInterfaceScript(com) });
+            if (com.childId) {
+                for (const child of com.childId) {
+                    walk(child);
+                }
+            }
+        };
+        walk(rootId);
+        return out;
+    }
+
     hudIcon(id: number, count: number): { width: number; height: number; pixels: Int32Array } {
         const icon: Pix24 = ObjType.getIcon(id, count);
         return { width: icon.width2d, height: icon.height2d, pixels: icon.pixels };
