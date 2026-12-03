@@ -1,4 +1,4 @@
-/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent */
+/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent, HTMLInputElement */
 // Mobile HUD for the single-player web build.
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
@@ -248,6 +248,18 @@
 
         // ---------- build the HUD ----------
         const hud = el('div', { id: 'hud' });
+
+        // The client has its own phone keyboard: a hidden text box it focuses for amount prompts
+        // (and marks "autofocus"). The HUD has its own amount box instead, and while that hidden
+        // box holds focus, Android brings up the keyboard on every tap. So it never gets focus here.
+        const keepClientKeyboardShut = t => {
+            if (t instanceof HTMLInputElement && !hud.contains(t)) {
+                t.removeAttribute('autofocus');
+                t.blur();
+            }
+        };
+        document.addEventListener('focusin', e => keepClientKeyboardShut(e.target), true);
+        keepClientKeyboardShut(document.activeElement);
 
         // orbs: rings with an icon and a number
         const ring = (cls, label, iconName, onclick) => {
