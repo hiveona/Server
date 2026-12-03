@@ -1,7 +1,7 @@
 /* global window, document, requestAnimationFrame, HTMLCanvasElement, Option */
 // Lighting effects: the game still draws in software, but into a hidden canvas.
 // The visible canvas shows that picture through a GPU shader that adds color
-// grading, bloom, a vignette and an optional day/night cycle to the 3D view.
+// grading, a vignette and an optional day/night cycle to the 3D view.
 // The game only draws a small picture (the 3D view is 512x334), so a second pass scales it up
 // to the screen's real resolution with a smooth (bicubic) filter instead of leaving the
 // browser to stretch it into big blocks, after smoothing the jagged edges of the 3D view (FXAA).
@@ -31,6 +31,7 @@ void main() {
     gl_Position = vec4(a_pos, 0.0, 1.0);
 }`;
 
+    // Kept cheap on purpose: one texture read per pixel, no bloom.
     const FRAG = `
 precision mediump float;
 uniform sampler2D u_tex;
@@ -58,32 +59,16 @@ void main() {
                   px.x < u_view.x + u_view.z && px.y < u_view.y + u_view.w;
     if (!inView) { gl_FragColor = vec4(grade(c, 0.4), 1.0); return; }
 
-    // bloom: gather the bright parts around this pixel (fires, spells, sky)
-    vec2 lo = (u_view.xy + 0.5) / u_size;
-    vec2 hi = (u_view.xy + u_view.zw - 0.5) / u_size;
-    float thr = mix(0.74, 0.62, u_night);
-    vec3 bloom = vec3(0.0);
-    for (int i = 0; i < 12; i++) {
-        float a = float(i) * 0.5236;
-        vec2 d = vec2(cos(a), sin(a)) / u_size;
-        vec3 s1 = texture2D(u_tex, clamp(v_uv + d * 3.0, lo, hi)).rgb;
-        vec3 s2 = texture2D(u_tex, clamp(v_uv + d * 7.0, lo, hi)).rgb;
-        bloom += s1 * max(dot(s1, vec3(0.299, 0.587, 0.114)) - thr, 0.0);
-        bloom += s2 * max(dot(s2, vec3(0.299, 0.587, 0.114)) - thr, 0.0) * 0.6;
-    }
-    bloom *= 4.0 / 19.2;
-
     c = grade(c, 1.0);
 
     // night: cool and dark, but bright things (fires, lamps) keep their light
     float lum = dot(c, vec3(0.299, 0.587, 0.114));
-    vec3 nightC = c * vec3(0.5, 0.6, 0.9) * 0.75 + c * smoothstep(0.7, 0.95, lum) * 0.45;
+    float glow = smoothstep(0.65, 0.95, lum);
+    vec3 nightC = c * vec3(0.5, 0.6, 0.9) * 0.75 + c * glow * 0.6;
     c = mix(c, nightC, u_night);
 
     // sunrise / sunset warmth
     c *= 1.0 + u_dusk * vec3(0.12, 0.02, -0.1);
-
-    c += bloom * mix(1.3, 2.4, u_night) * vec3(1.0, 0.88, 0.7);
 
     // vignette over the 3D view only
     vec2 q = (px - u_view.xy) / u_view.zw - 0.5;
@@ -215,7 +200,7 @@ void main() {
         if (this.__fx2d) return this.__fx2d;
 
         const visible = this; // eslint-disable-line @typescript-eslint/no-this-alias
-        const gl = origGetContext.call(visible, 'webgl', { preserveDrawingBuffer: true, antialias: false, alpha: false });
+        const gl = origGetContext.call(visible, 'webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
         if (!gl) return origGetContext.call(this, type, opts); // no WebGL: plain game
 
         // The client reads canvas.width/height as its own game size (for mouse positions and its
@@ -245,6 +230,18 @@ void main() {
         src.height = gameH;
         const ctx = origGetContext.call(src, '2d', opts);
         visible.__fx2d = ctx;
+
+        // only redraw when the game has drawn something new (it draws up to 50 times a second,
+        // the screen may refresh 60-120 times a second)
+        let dirty = true;
+        for (const name of ['putImageData', 'drawImage', 'fillRect', 'clearRect', 'fill', 'fillText', 'stroke', 'strokeRect']) {
+            const orig = ctx[name];
+            if (typeof orig !== 'function') continue;
+            ctx[name] = function (...args) {
+                dirty = true;
+                return orig.apply(this, args);
+            };
+        }
 
         const compile = (kind, code) => {
             const s = gl.createShader(kind);
@@ -342,11 +339,15 @@ void main() {
             return [Math.round(gameW * k), Math.round(gameH * k)];
         };
 
+        let texW = 0, texH = 0;
+        let lastMode = null, lastWorld = null, lastLight = 0, lastPixelated = null;
         const frame = t => {
+            requestAnimationFrame(frame);
             watchSpeed(t);
             if (src.width !== gameW || src.height !== gameH) {
                 src.width = gameW;
                 src.height = gameH;
+                dirty = true;
             }
             if (fxW !== gameW || fxH !== gameH) {
                 fxW = gameW;
@@ -357,25 +358,50 @@ void main() {
                     gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
                     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.tex, 0);
                 }
+                dirty = true;
             }
+            // resizing the drawing buffer clears it, so it always needs a redraw
             const [outW, outH] = outputSize();
-            if (W.get.call(visible) !== outW) W.set.call(visible, outW);
-            if (H.get.call(visible) !== outH) H.set.call(visible, outH);
+            if (W.get.call(visible) !== outW || H.get.call(visible) !== outH) {
+                W.set.call(visible, outW);
+                H.set.call(visible, outH);
+                dirty = true;
+            }
 
             const on = mode !== 'off';
+            const gc = window.gameClient;
+            const worldVisible = !!(gc?.ingame && (gc.viewportInterfaceId ?? -1) === -1);
+            // "Pixel Scaling" in the page's options keeps the blocky look on purpose
+            const pixelated = visible.style.imageRendering === 'pixelated';
+            const now = performance.now();
+            // the day/night light changes slowly: refresh it a few times a second at most
+            const timed = mode === 'daynight' || mode === 'fast';
+            const lightDue = timed && now - lastLight > (mode === 'fast' ? 100 : 1000);
+            if (!dirty && mode === lastMode && worldVisible === lastWorld && pixelated === lastPixelated && !lightDue) return;
+            dirty = false;
+            lastMode = mode;
+            lastWorld = worldVisible;
+            lastPixelated = pixelated;
+
             let night = 0, dusk = 0;
             if (mode === 'night') night = 0.85;
-            else if (mode === 'daynight' || mode === 'fast') ({ night, dusk } = sky(hourOfDay()));
-            const gc = window.gameClient;
-            const worldVisible = gc?.ingame && (gc.viewportInterfaceId ?? -1) === -1;
+            else if (timed) {
+                ({ night, dusk } = sky(hourOfDay()));
+                lastLight = now;
+            }
 
             // pass 1: lighting, at the game's own size
-            const pixelated = visible.style.imageRendering === 'pixelated';
             gl.bindFramebuffer(gl.FRAMEBUFFER, lit.fbo);
             gl.viewport(0, 0, fxW, fxH);
             gl.useProgram(fx.prog);
             gl.bindTexture(gl.TEXTURE_2D, gameTex);
-            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+            if (texW !== src.width || texH !== src.height) {
+                texW = src.width;
+                texH = src.height;
+                gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+            } else {
+                gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+            }
             gl.uniform2f(fx.u.u_size, fxW, fxH);
             gl.uniform4f(fx.u.u_view, VIEW[0], VIEW[1], VIEW[2], VIEW[3]);
             gl.uniform1f(fx.u.u_on, on ? 1 : 0);
@@ -402,11 +428,9 @@ void main() {
             gl.uniform2f(up.u.u_size, fxW, fxH);
             gl.uniform4f(up.u.u_view, VIEW[0], VIEW[1], VIEW[2], VIEW[3]);
             gl.uniform1f(up.u.u_scale, gl.drawingBufferWidth / fxW);
-            // "Pixel Scaling" in the page's options keeps the blocky look on purpose
             gl.uniform1f(up.u.u_smooth, pixelated ? 0 : 1);
             gl.uniform1f(up.u.u_ingame, worldVisible ? 1 : 0);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-            requestAnimationFrame(frame);
         };
         requestAnimationFrame(frame);
         installed = true;

@@ -21,7 +21,8 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   mounts `game.pack.gz` and saves `data/players/*` to IndexedDB
 - `bootstrap.js` starts the worker, swaps `window.WebSocket` for a local one and maps
   the client's cache URLs to static files
-- `fx.js` draws the game through a WebGL shader: color grading, bloom, vignette, day/night
+- `fx.js` draws the game through a cheap WebGL shader (one texture read per pixel): color grading, vignette,
+  day/night. It only redraws when the game has drawn a new frame
 - `hud.js` / `hud.css` are the mobile HUD: the 3D view fills the screen (or fits it, from More) with a
   modern glass HUD on top: ring orbs, a round minimap with a compass arrow, an icon dock, a 7x4 tile
   inventory (item pictures lifted off the classic panel) and a chat list. Other panels and dialogues are live
@@ -51,7 +52,9 @@ world map and area names the phone HUD shows.
 - Everyone who logs in outside the island (new characters, old saves) is moved to the town; new
   characters skip the tutorial and get a starter kit. Dying respawns you in the town
   (`data/src/scripts/worldgen/scripts/worldgen.rs2`, `login.rs2`, `death.rs2`)
-- Not changed: quests, spells and teleports still point at places in the old world
+- The web build only packs the island's map squares (`WEB_ISLAND_ONLY=false npm run build:web` keeps the
+  whole 2004 world). That is ~300 NPCs instead of ~6,000 for the world thread to run, and a smaller download
+- Not changed: quests, spells and teleports still point at places in the old world, which the web build no longer loads
 
 ## Modding
 

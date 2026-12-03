@@ -130,7 +130,22 @@ function walk(dir: string): string[] {
     return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]));
 }
 
-const packFiles = [...walk('data/pack'), 'data/src/maps/multiway.csv', 'data/src/maps/free2play.csv'];
+// Only the generated island's map squares go in (see tools/worldgen: ORIGIN_MX/MZ and SQUARES).
+// The 2004 world is about 450 squares and 6,000 NPCs; the island is 36 squares and ~300 NPCs, so
+// the world thread has ~20x less to simulate and the download is smaller.
+// WEB_ISLAND_ONLY=false keeps the whole 2004 world.
+const ISLAND = { x: 20, z: 30, size: 6 };
+const ISLAND_ONLY = process.env.WEB_ISLAND_ONLY !== 'false';
+const keepFile = (file: string) => {
+    if (!ISLAND_ONLY) return true;
+    const p = file.split(path.sep).join('/');
+    if (!/^data\/pack\/(server|client)\/maps\//.test(p)) return true;
+    const m = /\/[a-z](\d+)_(\d+)$/.exec(p);
+    if (!m) return true;
+    const x = +m[1], z = +m[2];
+    return x >= ISLAND.x && x < ISLAND.x + ISLAND.size && z >= ISLAND.z && z < ISLAND.z + ISLAND.size;
+};
+const packFiles = [...walk('data/pack').filter(keepFile), 'data/src/maps/multiway.csv', 'data/src/maps/free2play.csv'];
 const chunks: Buffer[] = [];
 for (const file of packFiles) {
     const name = Buffer.from(file.split(path.sep).join('/'));
