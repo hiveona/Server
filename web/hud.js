@@ -2,10 +2,11 @@
 // Mobile HUD for the single-player web build.
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
-// script scales the canvas so only the 3D view fills the screen, then shows the rest of the
-// classic layout (minimap, side panel, chatbox, tab icons) in touch-sized overlays. Each overlay
-// is a live copy of part of the canvas, and taps on it are passed back to the client at the
-// matching spot, so every game feature keeps working without changing the client.
+// script scales the canvas so only the 3D view fills the screen, and shows the rest of the
+// classic layout as a modern touch HUD: ring orbs, a round minimap, an icon dock, a tile
+// inventory and a chat list. Anything that must stay exactly as the game draws it (other side
+// panels, dialogues) is shown as a live copy of that part of the canvas. Taps are passed back
+// to the client at the matching spot, so every game feature keeps working without changing it.
 (() => {
     const GW = 789;
     const GH = 532;
@@ -15,44 +16,72 @@
     const COMPASS = { x: 557, y: 5, w: 36, h: 36 };
     const CHAT = { x: 8, y: 352, w: 505, h: 120 };
     const LAYOUT_KEY = 'hud.layout';
+    const VIEW_KEY = 'hud.view';
 
-    // the 14 classic tabs: id, name, click point and icon area on the canvas
+    // icon paths (24x24, stroked)
+    const ICON = {
+        combat: 'M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4',
+        stats: 'M4 20V11M10 20V5M16 20v-6M21 20H3',
+        quests: 'M6 3h9l4 4v14H6zM9 9h6M9 13h6M9 17h4',
+        inventory: 'M7 8V6a5 5 0 0 1 10 0v2M5 8h14l-1 13H6zM9 13h6',
+        equipment: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
+        prayer: 'M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z',
+        magic: 'M3 21l11-11M15 4V2M15 12v-2M19 7h2M9 7h2M18 4l1.5-1.5M18 10l1.5 1.5',
+        friends: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+        ignore: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8',
+        logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+        options: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12h2M3 12h2M12 3v2M12 19v2M17 7l1.5-1.5M5.5 18.5L7 17M17 17l1.5 1.5M5.5 5.5L7 7',
+        run: 'M13 2L4 14h7l-1 8 9-12h-7z',
+        music: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
+        more: 'M5 12h.01M12 12h.01M19 12h.01',
+        chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
+        close: 'M6 6l12 12M18 6L6 18',
+        heart: 'M12 21l-8.6-8.6a5.5 5.5 0 0 1 7.8-7.8L12 5.4l.8-.8a5.5 5.5 0 0 1 7.8 7.8z',
+        star: 'M12 2l2.4 7.2H22l-6.1 4.5 2.3 7.3L12 16.5 5.8 21l2.3-7.3L2 9.2h7.6z'
+    };
+
+    // the classic tabs: id, name, icon and the spot to click on the canvas
     const TABS = [
-        { id: 0, name: 'Combat', x: 566, y: 213, icon: [549, 195, 34, 36] },
-        { id: 1, name: 'Stats', x: 594, y: 212, icon: [579, 194, 30, 37] },
-        { id: 2, name: 'Quests', x: 622, y: 212, icon: [607, 194, 30, 37] },
-        { id: 3, name: 'Inventory', x: 657, y: 211, icon: [635, 194, 44, 35] },
-        { id: 4, name: 'Equipment', x: 691, y: 212, icon: [676, 194, 30, 37] },
-        { id: 5, name: 'Prayer', x: 719, y: 212, icon: [704, 194, 30, 37] },
-        { id: 6, name: 'Magic', x: 749, y: 213, icon: [732, 195, 34, 36] },
-        { id: 8, name: 'Friends', x: 597, y: 510, icon: [582, 492, 30, 37] },
-        { id: 9, name: 'Ignore', x: 624, y: 510, icon: [609, 492, 30, 37] },
-        { id: 10, name: 'Logout', x: 659, y: 510, icon: [637, 493, 44, 35] },
-        { id: 11, name: 'Options', x: 694, y: 510, icon: [679, 492, 30, 37] },
-        { id: 12, name: 'Run', x: 721, y: 510, icon: [706, 492, 30, 37] },
-        { id: 13, name: 'Music', x: 751, y: 510, icon: [734, 492, 34, 36] }
+        { id: 0, name: 'Combat', icon: 'combat', x: 566, y: 213 },
+        { id: 1, name: 'Stats', icon: 'stats', x: 594, y: 212 },
+        { id: 2, name: 'Quests', icon: 'quests', x: 622, y: 212 },
+        { id: 3, name: 'Inventory', icon: 'inventory', x: 657, y: 211 },
+        { id: 4, name: 'Equipment', icon: 'equipment', x: 691, y: 212 },
+        { id: 5, name: 'Prayer', icon: 'prayer', x: 719, y: 212 },
+        { id: 6, name: 'Magic', icon: 'magic', x: 749, y: 213 },
+        { id: 8, name: 'Friends', icon: 'friends', x: 597, y: 510 },
+        { id: 9, name: 'Ignore', icon: 'ignore', x: 624, y: 510 },
+        { id: 10, name: 'Logout', icon: 'logout', x: 659, y: 510 },
+        { id: 11, name: 'Options', icon: 'options', x: 694, y: 510 },
+        { id: 12, name: 'Run', icon: 'run', x: 721, y: 510 },
+        { id: 13, name: 'Music', icon: 'music', x: 751, y: 510 }
     ];
     const tab = id => TABS.find(t => t.id === id);
-    const BAR = [3, 4, 0, 5, 6]; // always visible; the rest live under "More"
+    const DOCK = [3, 4, 0, 5, 6]; // always visible; the rest live under "More"
     const MORE = [1, 2, 12, 11, 8, 9, 13, 10];
 
-    const COLORS = { red: '#ff0000', gre: '#00ff00', blu: '#6a8cff', yel: '#ffff00', cya: '#00ffff', mag: '#ff00ff', whi: '#ffffff', bla: '#bbbbbb', lre: '#ff9040', dre: '#d04040', dbl: '#6a8cff', or1: '#ffb000', or2: '#ff7000', or3: '#ff3000', gr1: '#c0ff00', gr2: '#80ff00', gr3: '#40ff00' };
+    const COLORS = { red: '#ff6b6b', gre: '#7ee07e', blu: '#8fb3ff', yel: '#ffe066', cya: '#66e3ff', mag: '#ff7cff', whi: '#ffffff', bla: '#cfcfcf', lre: '#ffa060', dre: '#ff7070', dbl: '#8fb3ff', or1: '#ffc040', or2: '#ff9040', or3: '#ff6030', gr1: '#d0ff40', gr2: '#a0ff40', gr3: '#70ff40' };
 
     const isTouch = () => /Android|webOS|iPhone|iPad|iPod|BlackBerry|Windows Phone|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 0;
-    let layout = null;
-    try {
-        layout = localStorage.getItem(LAYOUT_KEY);
-    } catch {
-        /* storage unavailable */
-    }
-    if (layout !== 'mobile' && layout !== 'classic') layout = isTouch() ? 'mobile' : 'classic';
-
-    const setLayout = value => {
+    const load = (key, fallback) => {
         try {
-            localStorage.setItem(LAYOUT_KEY, value);
+            return localStorage.getItem(key) ?? fallback;
+        } catch {
+            return fallback;
+        }
+    };
+    const store = (key, value) => {
+        try {
+            localStorage.setItem(key, value);
         } catch {
             /* storage unavailable */
         }
+    };
+
+    let layout = load(LAYOUT_KEY, null);
+    if (layout !== 'mobile' && layout !== 'classic') layout = isTouch() ? 'mobile' : 'classic';
+    const setLayout = value => {
+        store(LAYOUT_KEY, value);
         location.reload();
     };
 
@@ -74,22 +103,19 @@
         return e;
     };
 
-    const svg = path => {
+    const icon = (name, fill = false) => {
         const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         s.setAttribute('viewBox', '0 0 24 24');
         s.setAttribute('aria-hidden', 'true');
-        s.innerHTML = `<path d="${path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+        s.innerHTML = fill ? `<path d="${ICON[name]}" fill="currentColor"/>` : `<path d="${ICON[name]}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
         return s;
     };
 
     window.addEventListener('DOMContentLoaded', () => {
-        const controls = document.getElementById('controls');
         if (layout === 'classic') {
             // desktop: offer the mobile layout from the controls row
-            if (controls) {
-                const link = el('a', { href: '#', class: 'green', onclick: e => (e.preventDefault(), setLayout('mobile')) }, 'Mobile layout');
-                controls.append(' | ', link);
-            }
+            const controls = document.getElementById('controls');
+            if (controls) controls.append(' | ', el('a', { href: '#', class: 'green', onclick: e => (e.preventDefault(), setLayout('mobile')) }, 'Mobile layout'));
             return;
         }
         start();
@@ -100,6 +126,7 @@
         const box = document.getElementById('game');
         const mirrors = [];
         let client = null;
+        let viewMode = load(VIEW_KEY, 'fill') === 'fit' ? 'fit' : 'fill';
 
         // ---------- sending input to the client ----------
         const toClient = (gx, gy) => {
@@ -130,7 +157,7 @@
         };
 
         const press = key => {
-            const code = key === 'Enter' ? 'Enter' : key === 'Backspace' ? 'Backspace' : key === ' ' ? 'Space' : 'Key' + key.toUpperCase();
+            const code = key === 'Enter' ? 'Enter' : key === ' ' ? 'Space' : 'Key' + key.toUpperCase();
             game.dispatchEvent(new KeyboardEvent('keydown', { key, code }));
             game.dispatchEvent(new KeyboardEvent('keyup', { key, code }));
         };
@@ -139,19 +166,21 @@
             press('Enter');
         };
 
+        // the 2D canvas the game really draws into (lighting effects may put a WebGL canvas in front)
+        const source = () => game.__fx2d?.canvas || game;
+
         // ---------- live copies of parts of the canvas ----------
         const mirror = (region, { interactive = true } = {}) => {
             const cv = el('canvas', { class: 'hud-mirror' });
             cv.width = region.w;
             cv.height = region.h;
-            const m = { cv, region, ctx: cv.getContext('2d') };
-            mirrors.push(m);
+            mirrors.push({ cv, region, ctx: cv.getContext('2d') });
             if (interactive) touchable(cv, region);
             return cv;
         };
 
         // tap = left click, hold = right click (options menu)
-        const touchable = (node, region, onTap) => {
+        const touchable = (node, region) => {
             let timer = null;
             let start = null;
             let held = false;
@@ -163,7 +192,7 @@
                 e.preventDefault();
                 node.setPointerCapture?.(e.pointerId);
                 start = { x: e.clientX, y: e.clientY, p: point(e), t: performance.now() };
-                if (!onTap) hover(start.p.x, start.p.y);
+                hover(start.p.x, start.p.y);
                 held = false;
                 clearTimeout(timer);
                 timer = setTimeout(() => {
@@ -179,10 +208,7 @@
                 clearTimeout(timer);
                 if (!start) return;
                 const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12;
-                if (!held && !moved) {
-                    if (onTap) onTap();
-                    else click(start.p.x, start.p.y, false, start.t);
-                }
+                if (!held && !moved) click(start.p.x, start.p.y, false, start.t);
                 start = null;
             });
             node.addEventListener('pointercancel', () => (clearTimeout(timer), (start = null)));
@@ -192,37 +218,78 @@
         // ---------- build the HUD ----------
         const hud = el('div', { id: 'hud' });
 
-        const orb = (cls, label) => el('button', { class: 'hud-orb ' + cls, 'aria-label': label }, el('span'));
-        const hp = orb('hp', 'Hitpoints');
-        const pray = orb('pray', 'Prayer');
-        const run = orb('run', 'Run energy');
-        hud.append(el('div', { class: 'hud-orbs' }, hp, pray, run));
+        // orbs: rings with an icon and a number
+        const ring = (cls, label, iconName, onclick) => {
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            svg.setAttribute('viewBox', '0 0 44 44');
+            svg.setAttribute('aria-hidden', 'true');
+            svg.classList.add('hud-ring');
+            svg.innerHTML = '<circle cx="22" cy="22" r="19" class="track"/><circle cx="22" cy="22" r="19" class="bar" pathLength="100" stroke-dasharray="100 100"/>';
+            const value = el('b', {}, '');
+            const b = el('button', { class: 'hud-orb ' + cls, 'aria-label': label, onclick }, svg, el('span', {}, icon(iconName, true), value));
+            b.bar = svg.querySelector('.bar');
+            b.num = value;
+            return b;
+        };
+        const hp = ring('hp', 'Hitpoints', 'heart', () => openTab(1));
+        const pray = ring('pray', 'Prayer', 'star', () => openTab(5));
+        const run = ring('run', 'Run energy', 'run', () => openTab(12));
+        hud.append(el('div', { class: 'hud-orbs hud-glass' }, hp, pray, run));
 
-        const mapBox = el('div', { class: 'hud-map' }, mirror(MAP));
-        const compass = el('button', { class: 'hud-compass', 'aria-label': 'Compass: face north' }, mirror(COMPASS, { interactive: false }));
-        touchable(compass, COMPASS);
-        mapBox.append(compass);
+        // minimap + compass arrow
+        const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        arrow.setAttribute('viewBox', '0 0 24 24');
+        arrow.setAttribute('aria-hidden', 'true');
+        arrow.innerHTML = '<path d="M12 2l5 10H7z" fill="#ff5a5a"/><path d="M12 22l-5-10h10z" fill="#e8e8e8"/>';
+        const compass = el('button', { class: 'hud-compass hud-glass', 'aria-label': 'Compass: face north' }, arrow);
+        touchable(compass, { x: COMPASS.x + 18, y: COMPASS.y + 18, w: 1, h: 1 });
+        const mapBox = el('div', { class: 'hud-map hud-glass' }, mirror(MAP), compass);
         hud.append(mapBox);
 
-        const panel = el('section', { class: 'hud-panel', 'aria-label': 'Side panel', hidden: '' }, mirror(SIDE));
+        // side panel: a copy of the classic panel, or the tile inventory
+        const panelMirror = mirror(SIDE);
+        const grid = el('div', { class: 'hud-inv-grid' });
+        const slots = [];
+        for (let i = 0; i < 28; i++) {
+            const col = i % 4;
+            const row = (i / 4) | 0;
+            const region = { x: SIDE.x + 16 + 42 * col, y: SIDE.y + 4 + 36 * row, w: 32, h: 32 };
+            const cv = el('canvas', { class: 'hud-slot-icon' });
+            cv.width = 36;
+            cv.height = 36;
+            const tile = el('button', { class: 'hud-slot empty', 'aria-label': 'Inventory slot ' + (i + 1) }, cv);
+            touchable(tile, region);
+            slots.push({ tile, cv, ctx: cv.getContext('2d'), col, row });
+            grid.append(tile);
+        }
+        const invCount = el('span', { class: 'hud-muted' }, '');
+        const invView = el('div', { class: 'hud-inv' }, el('div', { class: 'hud-panel-head' }, el('h2', {}, 'Inventory ', invCount), el('span', { class: 'hud-muted' }, 'Hold an item for options')), grid);
+        const panel = el('section', { class: 'hud-panel hud-glass', 'aria-label': 'Side panel', hidden: '' }, panelMirror, invView);
         hud.append(panel);
 
         const tabButton = id => {
             const t = tab(id);
-            const icon = mirror({ x: t.icon[0], y: t.icon[1], w: t.icon[2], h: t.icon[3] }, { interactive: false });
-            const b = el('button', { class: 'hud-tab', 'aria-label': t.name, 'data-tab': id, onclick: () => openTab(id) }, icon);
-            return b;
+            return el('button', { class: 'hud-tab', 'aria-label': t.name, 'data-tab': id, onclick: () => openTab(id) }, icon(t.icon));
         };
-        const moreButton = el('button', { class: 'hud-tab hud-more-btn', 'aria-label': 'More', onclick: () => toggleMore() }, svg('M5 12h.01M12 12h.01M19 12h.01'));
-        const bar = el('nav', { class: 'hud-tabs', 'aria-label': 'Tabs' }, ...BAR.map(tabButton), moreButton);
-        hud.append(bar);
+        const moreButton = el('button', { class: 'hud-tab hud-more-btn', 'aria-label': 'More', onclick: () => toggleMore() }, icon('more'));
+        hud.append(el('nav', { class: 'hud-dock hud-glass', 'aria-label': 'Tabs' }, ...DOCK.map(tabButton), moreButton));
 
+        // "More" sheet
         const fullscreen = () => {
             const d = document.documentElement;
             if (document.fullscreenElement) document.exitFullscreen?.();
             else (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d);
             toggleMore(false);
         };
+        const viewButton = el('button', {}, '');
+        const showViewMode = () => (viewButton.textContent = viewMode === 'fill' ? 'View: fill screen' : 'View: whole picture');
+        viewButton.addEventListener('click', () => {
+            viewMode = viewMode === 'fill' ? 'fit' : 'fill';
+            store(VIEW_KEY, viewMode);
+            showViewMode();
+            fit();
+        });
+        showViewMode();
         // the lighting picker (if this build has one) sits in the hidden controls row; cycle it from here
         const lightingSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /lighting/i.test(o.text)));
         const lightingButton = el('button', { hidden: '' });
@@ -238,23 +305,18 @@
         }
         const more = el(
             'div',
-            { class: 'hud-more', hidden: '' },
+            { class: 'hud-more hud-glass', hidden: '' },
             el('div', { class: 'hud-more-grid' }, ...MORE.map(id => el('div', { class: 'hud-more-item' }, tabButton(id), el('span', {}, tab(id).name)))),
-            el(
-                'div',
-                { class: 'hud-more-links' },
-                el('button', { onclick: fullscreen }, 'Fullscreen'),
-                el('button', { onclick: () => setLayout('classic') }, 'Classic layout'),
-                lightingButton
-            )
+            el('div', { class: 'hud-more-links' }, viewButton, lightingButton, el('button', { onclick: fullscreen }, 'Fullscreen'), el('button', { onclick: () => setLayout('classic') }, 'Classic layout'))
         );
         hud.append(more);
 
-        const toast = el('div', { class: 'hud-toast', 'aria-live': 'polite' });
-        const chatBtn = el('button', { class: 'hud-chat-btn', 'aria-label': 'Open chat', onclick: () => setChat(!chatOpen) }, svg('M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'));
-        hud.append(el('div', { class: 'hud-chatbar' }, chatBtn, toast));
+        // chat: button + recent lines, and a panel with the full list (or the dialogue) and a text box
+        const recent = el('div', { class: 'hud-recent hud-glass', 'aria-live': 'polite' });
+        const chatBtn = el('button', { class: 'hud-chat-btn hud-glass', 'aria-label': 'Open chat', onclick: () => setChat(!chatOpen) }, icon('chat'));
+        hud.append(el('div', { class: 'hud-chatbar' }, chatBtn, recent));
 
-        const input = el('input', { type: 'text', placeholder: 'Type a message or ::command', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send', 'aria-label': 'Message' });
+        const input = el('input', { type: 'text', placeholder: 'Message or ::command', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send', 'aria-label': 'Message' });
         const form = el('form', { class: 'hud-chat-input' }, input, el('button', { type: 'submit' }, 'Send'));
         form.addEventListener('submit', e => {
             e.preventDefault();
@@ -263,15 +325,18 @@
             input.value = '';
             input.blur();
         });
-        const chat = el('section', { class: 'hud-chat', 'aria-label': 'Chat', hidden: '' }, el('button', { class: 'hud-close', 'aria-label': 'Close chat', onclick: () => setChat(false, true) }, svg('M6 6l12 12M18 6L6 18')), mirror(CHAT), form);
+        const log = el('div', { class: 'hud-log' });
+        const dialogue = el('div', { class: 'hud-dialogue' }, mirror(CHAT));
+        const chat = el('section', { class: 'hud-chat hud-glass', 'aria-label': 'Chat', hidden: '' }, el('button', { class: 'hud-close hud-glass', 'aria-label': 'Close chat', onclick: () => setChat(false, true) }, icon('close')), log, dialogue, form);
         hud.append(chat);
 
-        const menu = el('div', { class: 'hud-menu', role: 'menu' });
+        // options menu
+        const menu = el('div', { class: 'hud-menu hud-glass', role: 'menu' });
         const menuLayer = el('div', { class: 'hud-menu-layer', hidden: '' }, menu);
         menuLayer.addEventListener('pointerdown', e => e.target === menuLayer && closeMenu());
         hud.append(menuLayer);
 
-        hud.append(el('div', { class: 'hud-rotate' }, 'Turn your phone sideways for the best view'));
+        hud.append(el('div', { class: 'hud-rotate hud-glass' }, 'Turn your phone sideways for the best view'));
         document.body.append(hud);
 
         // ---------- behaviour ----------
@@ -292,6 +357,7 @@
             panelSince = performance.now();
             panel.hidden = which === null;
             hud.classList.toggle('panel-open', which !== null);
+            lastInvSum = -1;
         };
 
         function openTab(id) {
@@ -309,7 +375,55 @@
             chat.hidden = !open;
             hud.classList.toggle('chat-open', open);
             chatBtn.classList.toggle('on', open);
+            if (open) renderLog();
         }
+
+        const colored = text => {
+            const out = el('span');
+            let color = null;
+            for (const part of String(text).split(/(@[a-z0-9]{3}@)/)) {
+                const m = /^@([a-z0-9]{3})@$/.exec(part);
+                if (m) {
+                    color = COLORS[m[1]] || color;
+                } else if (part) {
+                    const s = el('span', {}, part);
+                    if (color) s.style.color = color;
+                    out.append(s);
+                }
+            }
+            return out;
+        };
+
+        // chat lines from the client's message history (index 0 is the newest)
+        const line = i => {
+            const text = client.messageText[i];
+            if (!text) return null;
+            const sender = client.messageTextSender[i];
+            const row = el('div', { class: 'hud-line' });
+            if (sender) row.append(el('b', {}, sender + ': '));
+            row.append(colored(text));
+            return row;
+        };
+        const renderLog = () => {
+            if (!client) return;
+            log.textContent = '';
+            for (let i = 29; i >= 0; i--) {
+                const row = line(i);
+                if (row) log.append(row);
+            }
+            log.scrollTop = log.scrollHeight;
+        };
+        let recentTimer = null;
+        const renderRecent = () => {
+            recent.textContent = '';
+            for (let i = 1; i >= 0; i--) {
+                const row = line(i);
+                if (row) recent.append(row);
+            }
+            recent.classList.add('show');
+            clearTimeout(recentTimer);
+            recentTimer = setTimeout(() => recent.classList.remove('show'), 6000);
+        };
 
         // options menu: show the client's menu as big buttons
         let menuShown = false;
@@ -323,92 +437,132 @@
             menuLayer.hidden = true;
             menuShown = false;
         };
-        const colored = text => {
-            const out = el('span');
-            let color = '#ffffff';
-            for (const part of String(text).split(/(@[a-z0-9]{3}@)/)) {
-                const m = /^@([a-z0-9]{3})@$/.exec(part);
-                if (m) {
-                    color = COLORS[m[1]] || color;
-                } else if (part) {
-                    const s = el('span', {}, part);
-                    s.style.color = color;
-                    out.append(s);
-                }
-            }
-            return out;
-        };
         const showMenu = () => {
             menu.textContent = '';
             const n = client.menuSize;
             for (let i = n - 1; i >= 0; i--) {
-                const option = client.menuOption[i];
-                const b = el('button', { role: 'menuitem', class: i === n - 1 ? 'first' : '' }, colored(option));
+                const b = el('button', { role: 'menuitem', class: i === n - 1 ? 'first' : '' }, colored(client.menuOption[i]));
                 b.addEventListener('click', () => {
                     client.useMenuOption(i);
                     closeMenu();
                 });
                 menu.append(b);
             }
-            // place it next to where the menu was opened
+            // place it next to where it was opened
             const area = client.menuArea;
-            const ox = area === 1 ? SIDE.x : area === 2 ? CHAT.x : 0;
-            const oy = area === 1 ? SIDE.y : area === 2 ? CHAT.y : 0;
-            let p = toClient(client.menuX + ox, client.menuY + oy);
-            if (area === 1) p = { clientX: panel.getBoundingClientRect().left - 8, clientY: panel.getBoundingClientRect().top };
-            if (area === 2) p = { clientX: chat.getBoundingClientRect().right + 8, clientY: chat.getBoundingClientRect().top };
+            let p = toClient(client.menuX, client.menuY);
+            if (area === 1) {
+                const r = panel.getBoundingClientRect();
+                p = { clientX: r.left - 8, clientY: r.top };
+            }
+            if (area === 2) {
+                const r = chat.getBoundingClientRect();
+                p = { clientX: r.right + 8, clientY: r.top };
+            }
             menuLayer.hidden = false;
             const w = menu.offsetWidth;
             const h = menu.offsetHeight;
-            let x = area === 1 ? p.clientX - w : p.clientX;
-            let y = p.clientY;
-            x = Math.max(8, Math.min(window.innerWidth - w - 8, x));
-            y = Math.max(8, Math.min(window.innerHeight - h - 8, y));
+            const x = Math.max(8, Math.min(window.innerWidth - w - 8, area === 1 ? p.clientX - w : p.clientX));
+            const y = Math.max(8, Math.min(window.innerHeight - h - 8, p.clientY));
             menu.style.left = x + 'px';
             menu.style.top = y + 'px';
             menuShown = true;
         };
 
         // ---------- layout ----------
-        const fit = () => {
+        function fit() {
             const W = window.innerWidth;
             const H = window.innerHeight;
-            const s = Math.min(H / VIEW.h, W / VIEW.w);
+            const portrait = H > W;
+            const fill = viewMode === 'fill' && !portrait;
+            const s = fill ? Math.max(W / VIEW.w, H / VIEW.h) : Math.min(W / VIEW.w, H / VIEW.h);
             const vw = VIEW.w * s;
             const vh = VIEW.h * s;
-            const portrait = H > W;
-            const top = portrait ? 0 : (H - vh) / 2;
             // #game becomes a window onto just the 3D view
-            Object.assign(box.style, { left: (W - vw) / 2 + 'px', top: top + 'px', width: vw + 'px', height: vh + 'px' });
+            const bx = fill ? 0 : (W - vw) / 2;
+            const by = fill ? 0 : portrait ? 0 : (H - vh) / 2;
+            const bw = fill ? W : vw;
+            const bh = fill ? H : vh;
+            Object.assign(box.style, { left: bx + 'px', top: by + 'px', width: bw + 'px', height: bh + 'px' });
             Object.assign(game.style, {
                 position: 'absolute',
                 width: GW * s + 'px',
                 height: GH * s + 'px',
                 maxWidth: 'none',
-                left: -VIEW.x * s + 'px',
-                top: -VIEW.y * s + 'px'
+                left: (bw - vw) / 2 - VIEW.x * s + 'px',
+                top: (bh - vh) / 2 - VIEW.y * s + 'px'
             });
-            hud.style.setProperty('--gutter', (W - vw) / 2 + 'px');
-            hud.style.setProperty('--view-bottom', top + vh + 'px');
-            // side panel: as big as fits between the orbs and the tab rail (rail = 2 tabs + gaps)
-            const ps = Math.min((H - 32) / SIDE.h, (W - 2 * 46 - 20 - 30 - 64) / SIDE.w, 1.5);
-            hud.style.setProperty('--pw', SIDE.w * ps + 12 + 'px');
-            hud.style.setProperty('--ph', SIDE.h * ps + 12 + 'px');
+            hud.style.setProperty('--view-bottom', by + bh + 'px');
+            // side panel: as big as fits beside the dock
+            const ps = Math.min((H - 96) / SIDE.h, (W - 140) / SIDE.w, 1.45);
+            hud.style.setProperty('--pw', Math.round(SIDE.w * ps + 16) + 'px');
+            hud.style.setProperty('--ph', Math.round(SIDE.h * ps + 16) + 'px');
             hud.classList.toggle('portrait', portrait);
-        };
+        }
         window.addEventListener('resize', fit);
         window.visualViewport?.addEventListener('resize', fit);
         fit();
 
+        // ---------- tile inventory: item pictures lifted off the classic panel ----------
+        let lastInvSum = -1;
+        const isBackground = (r, g, b) => Math.max(r, g, b) - Math.min(r, g, b) < 34 && Math.max(r, g, b) > 35 && Math.max(r, g, b) < 125 && r >= b;
+        const updateInventory = () => {
+            const sctx = source().getContext('2d');
+            if (!sctx) return;
+            const px = sctx.getImageData(SIDE.x, SIDE.y, SIDE.w, SIDE.h).data;
+            let sum = 0;
+            for (let i = 0; i < px.length; i += 28) sum = (sum * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) % 1000000007;
+            if (sum === lastInvSum) return;
+            lastInvSum = sum;
+            let used = 0;
+            for (const s of slots) {
+                const sx = 16 + 42 * s.col - 2;
+                const sy = 4 + 36 * s.row - 2;
+                const img = s.ctx.createImageData(36, 36);
+                const out = img.data;
+                for (let y = 0; y < 36; y++) {
+                    for (let x = 0; x < 36; x++) {
+                        const si = ((sy + y) * SIDE.w + sx + x) * 4;
+                        const di = (y * 36 + x) * 4;
+                        out[di] = px[si];
+                        out[di + 1] = px[si + 1];
+                        out[di + 2] = px[si + 2];
+                        out[di + 3] = 255;
+                    }
+                }
+                // clear the panel background, flooding in from the edges
+                const stack = [];
+                for (let k = 0; k < 36; k++) stack.push(k, 0, k, 35, 0, k, 35, k);
+                let solid = 36 * 36;
+                while (stack.length) {
+                    const y = stack.pop();
+                    const x = stack.pop();
+                    if (x < 0 || y < 0 || x > 35 || y > 35) continue;
+                    const di = (y * 36 + x) * 4;
+                    if (out[di + 3] === 0 || !isBackground(out[di], out[di + 1], out[di + 2])) continue;
+                    out[di + 3] = 0;
+                    solid--;
+                    stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+                }
+                // the outer edge belongs to the neighbouring slots
+                for (let k = 0; k < 36; k++) for (const [x, y] of [[k, 0], [k, 35], [0, k], [35, k], [k, 34], [34, k]]) out[(y * 36 + x) * 4 + 3] = 0;
+                const filled = solid > 40;
+                if (filled) used++;
+                s.ctx.putImageData(img, 0, 0);
+                s.tile.classList.toggle('empty', !filled);
+            }
+            invCount.textContent = used + ' / 28';
+        };
+
         // ---------- per-frame updates ----------
         let lastMessage = null;
-        let toastTimer = null;
         let lastSide = -1;
         let lastChatInterface = false;
-        const orbFill = (b, value, max, text) => {
+        let frameNo = 0;
+        const setRing = (b, value, max) => {
             const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
-            b.style.setProperty('--fill', pct + '%');
-            b.firstChild.textContent = text;
+            b.bar.setAttribute('stroke-dasharray', `${pct} 100`);
+            b.num.textContent = String(value);
         };
 
         const frame = () => {
@@ -427,24 +581,35 @@
                 if (menuShown) closeMenu();
                 return;
             }
+            frameNo++;
 
-            // copy the visible regions (from the 2D canvas the game really draws into, when lighting
-            // effects have put a WebGL canvas in front of it: reading WebGL back every frame is slow)
-            const source = game.__fx2d?.canvas || game;
+            // which side panel view
+            const side = client.sidebarInterfaceId ?? -1;
+            const tiles = panelTab === 3 && side === -1 && client.selectedTab === 3;
+            panel.classList.toggle('tiles', tiles);
+
+            // copy the visible regions
+            const src = source();
             for (const m of mirrors) {
                 if (m.cv.offsetParent === null) continue;
-                m.ctx.drawImage(source, m.region.x, m.region.y, m.region.w, m.region.h, 0, 0, m.region.w, m.region.h);
+                m.ctx.drawImage(src, m.region.x, m.region.y, m.region.w, m.region.h, 0, 0, m.region.w, m.region.h);
             }
+            // (not while a menu is open: the game draws its own small menu over the panel)
+            if (tiles && !client.menuVisible && frameNo % 3 === 0) updateInventory();
 
-            // tab buttons: enabled state and the selected one
+            // compass arrow follows the camera
+            arrow.style.transform = `rotate(${((client.orbitCameraYaw || 0) * 360) / 2048}deg)`;
+
+            // tab buttons: enabled, selected, flashing (tutorial)
             for (const b of hud.querySelectorAll('.hud-tab[data-tab]')) {
                 const id = +b.dataset.tab;
                 b.disabled = client.tabInterfaceId[id] === -1;
                 b.classList.toggle('on', panelTab === id && client.selectedTab === id);
+                b.classList.toggle('flash', client.flashingTab === id);
             }
+            moreButton.classList.toggle('flash', MORE.includes(client.flashingTab));
 
             // side interfaces the game opens itself (shop, bank inventory...) show the panel
-            const side = client.sidebarInterfaceId ?? -1;
             if (side !== lastSide) {
                 if (side !== -1) showPanel('side');
                 else if (panelTab === 'side') showPanel(null);
@@ -459,19 +624,15 @@
             if (chatInterface && !lastChatInterface && !chatOpen) setChat(true);
             if (!chatInterface && lastChatInterface && chatOpen && !chatDismissed) setChat(false);
             lastChatInterface = chatInterface;
+            chat.classList.toggle('dialogue', chatInterface || client.stickyChatInterfaceId !== -1);
             form.hidden = client.chatInterfaceId !== -1 && !client.chatbackInputOpen;
 
-            // newest chat line as a short-lived toast
+            // new chat lines
             const msg = client.messageText[0];
-            if (msg && msg !== lastMessage) {
-                if (lastMessage !== null && !chatOpen) {
-                    toast.textContent = '';
-                    const sender = client.messageTextSender[0];
-                    if (sender) toast.append(el('b', {}, sender + ': '));
-                    toast.append(colored(msg));
-                    toast.classList.add('show');
-                    clearTimeout(toastTimer);
-                    toastTimer = setTimeout(() => toast.classList.remove('show'), 5000);
+            if (msg !== lastMessage) {
+                if (lastMessage !== null) {
+                    if (chatOpen) renderLog();
+                    else renderRecent();
                 }
                 lastMessage = msg;
             }
@@ -480,19 +641,15 @@
             const lvl = client.skillLevel;
             const base = client.skillBaseLevel;
             if (lvl && base) {
-                orbFill(hp, lvl[3], base[3], String(lvl[3]));
-                orbFill(pray, lvl[5], base[5], String(lvl[5]));
+                setRing(hp, lvl[3], base[3]);
+                setRing(pray, lvl[5], base[5]);
             }
-            orbFill(run, client.energy ?? 0, 100, String(client.energy ?? 0));
+            setRing(run, client.energy ?? 0, 100);
 
             // options menu
             if (client.menuVisible && !menuShown) showMenu();
             else if (!client.menuVisible && menuShown) closeMenu();
         };
-
-        hp.addEventListener('click', () => openTab(1));
-        pray.addEventListener('click', () => openTab(5));
-        run.addEventListener('click', () => openTab(12));
         requestAnimationFrame(frame);
     }
 })();
