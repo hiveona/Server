@@ -100,6 +100,8 @@ import { createWorker } from '#/util/WorkerFactory.js';
 import InputTrackingBlob from './entity/tracking/InputEvent.js';
 import { ObjDelayedRequest } from './entity/ObjDelayedRequest.js';
 import DbTableIndex from '#/cache/config/DbTableIndex.js';
+// last on purpose: AutoPlay uses the entity classes, so they must be loaded first
+import AutoPlay from '#/engine/AutoPlay.js';
 
 const priv = forge.pki.privateKeyFromPem(Environment.STANDALONE_BUNDLE ? await (await fetch('data/config/private.pem')).text() : fs.readFileSync('data/config/private.pem', 'ascii'));
 
@@ -383,6 +385,9 @@ class World {
             // - client input tracking
             this.processClientsIn();
 
+            // bot scripts act like client input, right after it
+            AutoPlay.tick();
+
             // Spawn triggers, despawn triggers
             this.processNpcEventQueue();
 
@@ -644,6 +649,9 @@ class World {
                 if (isClientConnected(player) && player.decodeIn()) {
                     const followingPlayer = player.targetOp === ServerTriggerType.APPLAYER3 || player.targetOp === ServerTriggerType.OPPLAYER3;
                     if (player.userPath.length > 0 || player.opcalled) {
+                        // a tap to walk or act stops any running bot script
+                        AutoPlay.takeOver(player);
+
                         if (player.delayed) {
                             player.unsetMapFlag();
                             continue;
@@ -790,6 +798,11 @@ class World {
             } else if (this.currentTick - player.lastConnected >= World.TIMEOUT_NO_CONNECTION) {
                 // connection lost for 30s: request idle logout
                 player.requestIdleLogout = true;
+            }
+
+            if (player.requestIdleLogout && AutoPlay.isRunning(player)) {
+                // a running bot script counts as activity
+                player.requestIdleLogout = false;
             }
 
             if (player.requestLogout || player.requestIdleLogout) {
