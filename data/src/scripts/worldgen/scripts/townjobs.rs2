@@ -206,14 +206,43 @@ if ($giver = 1) {
     %tj_need = calc(5 + random(6));
 } else {
     %tj_type = ^tj_deliver;
-    // anyone in town but the giver
-    def_int $to = calc(random(9) + 1);
-    if ($to >= $giver) {
-        $to = calc($to + 1);
-    }
-    %tj_target = $to;
+    %tj_target = ~townjob_pick_recipient($giver);
     %tj_need = 1;
 }
+
+// someone in the giver's village other than the giver (anyone else if they live alone)
+[proc,townjob_pick_recipient](int $giver)(int)
+def_int $count = enum_getoutputcount(tj_npcs);
+def_int $village = enum(int, int, tj_npc_villages, $giver);
+def_int $neighbours = 0;
+def_int $i = 1;
+while ($i <= $count) {
+    if ($i ! $giver & enum(int, int, tj_npc_villages, $i) = $village) {
+        $neighbours = calc($neighbours + 1);
+    }
+    $i = calc($i + 1);
+}
+def_int $pick = 0;
+if ($neighbours = 0) {
+    // nobody else in the village: send it anywhere
+    $pick = calc(random(calc($count - 1)) + 1);
+    if ($pick >= $giver) {
+        $pick = calc($pick + 1);
+    }
+    return($pick);
+}
+$pick = random($neighbours);
+$i = 1;
+while ($i <= $count) {
+    if ($i ! $giver & enum(int, int, tj_npc_villages, $i) = $village) {
+        if ($pick = 0) {
+            return($i);
+        }
+        $pick = calc($pick - 1);
+    }
+    $i = calc($i + 1);
+}
+return(1);
 
 // the best item you can gather in $first..$last, or one of the two below it
 [proc,townjob_roll_gather](int $first, int $last, int $level)

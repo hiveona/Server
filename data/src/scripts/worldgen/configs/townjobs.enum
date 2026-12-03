@@ -41,6 +41,23 @@ val=8,Isolde at the staff shop
 val=9,Mervyn at the Rune Nook
 val=10,the shopkeeper at the general store
 
+// which village each of them lives in; deliveries stay inside the giver's village.
+// Everyone is in Brackenford (1) for now: when shops move to other villages, change these
+// and the tj_npc_places text.
+[tj_npc_villages]
+inputtype=int
+outputtype=int
+val=1,1
+val=2,1
+val=3,1
+val=4,1
+val=5,1
+val=6,1
+val=7,1
+val=8,1
+val=9,1
+val=10,1
+
 // gather jobs: Corwin 1-4, Dorran 11-15, Old Tam 21-27, ordered by level
 [tj_gather_items]
 inputtype=int
