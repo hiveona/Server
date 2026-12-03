@@ -3,7 +3,7 @@
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
 // script scales the canvas so only the 3D view fills the screen, and shows the rest of the
-// classic layout as a modern touch HUD: ring orbs, a round minimap, an icon dock, a tile
+// classic layout as a modern touch HUD: a status box, a round minimap, a labelled tab bar, a tile
 // inventory and a chat list. Anything that must stay exactly as the game draws it (other side
 // panels, dialogues) is shown as a live copy of that part of the canvas. Taps are passed back
 // to the client at the matching spot, so every game feature keeps working without changing it.
@@ -34,6 +34,7 @@
         run: 'M13 2L4 14h7l-1 8 9-12h-7z',
         music: 'M9 18V5l12-2v13M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM21 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0z',
         more: 'M5 12h.01M12 12h.01M19 12h.01',
+        menu: 'M4 6h16M4 12h16M4 18h16',
         chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
         close: 'M6 6l12 12M18 6L6 18',
         map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
@@ -58,9 +59,15 @@
         { id: 13, name: 'Music', icon: 'music', x: 751, y: 510 }
     ];
     const tab = id => TABS.find(t => t.id === id);
-    const DOCK = [3, 4, 0, 5, 6]; // always visible; the rest live under "More"
+    // the tab bar: three groups of classic tabs (a switch at the top of the panel picks within a group) and Menu.
     // single-player: no Quests (they point at the old world), Friends, Ignore or Logout (saves are automatic)
-    const MORE = [1, 12, 11, 13];
+    const GROUPS = [
+        { key: 'bag', name: 'Bag', icon: 'inventory', tabs: [3] },
+        { key: 'gear', name: 'Gear', icon: 'equipment', tabs: [4, 0], labels: ['Equipment', 'Combat'] },
+        { key: 'skills', name: 'Skills', icon: 'stats', tabs: [1, 5, 6], labels: ['Stats', 'Prayer', 'Magic'] }
+    ];
+    const groupOf = id => GROUPS.find(g => g.tabs.includes(id));
+    const MORE = [12, 11, 13]; // under Menu
 
     // skills in the game's order: name, short label for the badge, colour
     const SKILLS = [
@@ -248,23 +255,19 @@
         // ---------- build the HUD ----------
         const hud = el('div', { id: 'hud' });
 
-        // orbs: rings with an icon and a number
-        const ring = (cls, label, iconName, onclick) => {
-            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-            svg.setAttribute('viewBox', '0 0 44 44');
-            svg.setAttribute('aria-hidden', 'true');
-            svg.classList.add('hud-ring');
-            svg.innerHTML = '<circle cx="22" cy="22" r="19" class="track"/><circle cx="22" cy="22" r="19" class="bar" pathLength="100" stroke-dasharray="100 100"/>';
+        // status: hitpoints, prayer and run energy as three short bars in one box; tap for skills
+        const stat = (cls, iconName) => {
             const value = el('b', {}, '');
-            const b = el('button', { class: 'hud-orb ' + cls, 'aria-label': label, onclick }, svg, el('span', {}, icon(iconName, true), value));
-            b.bar = svg.querySelector('.bar');
-            b.num = value;
-            return b;
+            const fill = el('i', {});
+            const row = el('span', { class: 'hud-stat ' + cls }, icon(iconName, true), el('span', { class: 'hud-stat-bar' }, fill), value);
+            row.fill = fill;
+            row.num = value;
+            return row;
         };
-        const hp = ring('hp', 'Hitpoints', 'heart', () => openTab(1));
-        const pray = ring('pray', 'Prayer', 'star', () => openTab(5));
-        const run = ring('run', 'Run energy', 'run', () => openTab(12));
-        hud.append(el('div', { class: 'hud-orbs hud-glass' }, hp, pray, run));
+        const hp = stat('hp', 'heart');
+        const pray = stat('pray', 'star');
+        const run = stat('run', 'run');
+        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Hitpoints, prayer and run energy: open skills', onclick: () => openGroup('skills') }, hp, pray, run));
 
         // minimap: a clean circle with your arrow, a compass "N" on the rim, the area name and a world map button
         const northBadge = el('button', { class: 'hud-north', 'aria-label': 'Compass: tap to face north' }, 'N');
@@ -405,12 +408,24 @@
         const panel = el('section', { class: 'hud-panel hud-glass', 'aria-label': 'Side panel', hidden: '' }, panelMirror, invView);
         hud.append(panel);
 
-        const tabButton = id => {
-            const t = tab(id);
-            return el('button', { class: 'hud-tab', 'aria-label': t.name, 'data-tab': id, onclick: () => openTab(id) }, icon(t.icon));
+        // switch between the tabs of a group (Equipment / Combat, Stats / Prayer / Magic), at the top of the panel
+        const seg = el('div', { class: 'hud-seg', role: 'tablist', hidden: '' });
+        panel.prepend(seg);
+        let segGroup = null;
+        const showSeg = id => {
+            const g = typeof id === 'number' ? groupOf(id) : null;
+            const multi = g && g.tabs.length > 1;
+            panel.classList.toggle('has-seg', !!multi);
+            seg.hidden = !multi;
+            if (!multi || segGroup === g) return;
+            segGroup = g;
+            seg.textContent = '';
+            g.tabs.forEach((t, i) => seg.append(el('button', { role: 'tab', 'data-tab': t, onclick: () => openTab(t, true) }, g.labels[i])));
         };
-        const moreButton = el('button', { class: 'hud-tab hud-more-btn', 'aria-label': 'More', onclick: () => toggleMore() }, icon('more'));
-        hud.append(el('nav', { class: 'hud-dock hud-glass', 'aria-label': 'Tabs' }, ...DOCK.map(tabButton), moreButton));
+
+        const groupButton = g => el('button', { class: 'hud-tab', 'aria-label': g.name, 'data-group': g.key, onclick: () => openGroup(g.key) }, icon(g.icon), el('span', {}, g.name));
+        const moreButton = el('button', { class: 'hud-tab hud-more-btn', 'aria-label': 'Menu', onclick: () => toggleMore() }, icon('menu'), el('span', {}, 'Menu'));
+        hud.append(el('nav', { class: 'hud-dock hud-glass', 'aria-label': 'Tabs' }, ...GROUPS.map(groupButton), moreButton));
 
         // "More" sheet
         const fullscreen = () => {
@@ -452,7 +467,7 @@
         const more = el(
             'div',
             { class: 'hud-more hud-glass', hidden: '' },
-            el('div', { class: 'hud-more-grid' }, ...MORE.map(id => el('div', { class: 'hud-more-item' }, tabButton(id), el('span', {}, tab(id).name)))),
+            el('div', { class: 'hud-more-tabs' }, ...MORE.map(id => el('button', { class: 'hud-more-row', 'data-tab': id, onclick: () => openTab(id) }, icon(tab(id).icon), el('span', {}, tab(id).name)))),
             el('div', { class: 'hud-more-links' }, viewButton, xpButton, lightingButton, el('button', { onclick: fullscreen }, 'Fullscreen'), el('button', { onclick: () => setLayout('classic') }, 'Classic layout'))
         );
         hud.append(more);
@@ -503,17 +518,31 @@
             panelSince = performance.now();
             panel.hidden = which === null;
             hud.classList.toggle('panel-open', which !== null);
+            showSeg(which);
             lastInvSum = -1;
             lastPanelSum = -1;
         };
 
-        function openTab(id) {
+        function openTab(id, keepOpen = false) {
             toggleMore(false);
             if (!client || client.tabInterfaceId[id] === -1) return;
-            if (panelTab === id && client.selectedTab === id) return showPanel(null);
+            if (panelTab === id && client.selectedTab === id) return keepOpen ? undefined : showPanel(null);
             const t = tab(id);
             click(t.x, t.y);
             showPanel(id);
+            const g = groupOf(id);
+            if (g) lastInGroup[g.key] = id;
+        }
+
+        // a tab bar button: open the group's last used tab, or close the panel if it's showing that group
+        const lastInGroup = {};
+        function openGroup(key) {
+            const g = GROUPS.find(x => x.key === key);
+            if (!client || !g) return;
+            if (typeof panelTab === 'number' && g.tabs.includes(panelTab) && client.selectedTab === panelTab) return showPanel(null);
+            const open = g.tabs.filter(t => client.tabInterfaceId[t] !== -1);
+            if (!open.length) return;
+            openTab(open.includes(lastInGroup[key]) ? lastInGroup[key] : open[0]);
         }
 
         function setChat(open, dismissed = false) {
@@ -743,6 +772,8 @@
 
         // ---------- per-frame updates ----------
         let lastMessage = null;
+        let lastArea = null;
+        let areaTimer = null;
         let lastSide = -1;
         let lastChatInterface = false;
         let frameNo = 0;
@@ -750,10 +781,11 @@
         let lastLv = null;
         let ingameSince = 0;
         let wasIn = false;
-        const setRing = (b, value, max) => {
+        const setRing = (row, value, max) => {
             const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
-            b.bar.setAttribute('stroke-dasharray', `${pct} 100`);
-            b.num.textContent = String(value);
+            row.fill.style.width = pct + '%';
+            const text = String(value);
+            if (row.num.textContent !== text) row.num.textContent = text;
         };
 
         const frame = () => {
@@ -806,8 +838,16 @@
             if (frameNo % 15 === 0) {
                 const t = playerTile();
                 const name = areaName(t);
-                areaLabel.hidden = !name;
-                if (name && areaLabel.textContent !== name) areaLabel.textContent = name;
+                // the area name shows for a few seconds when it changes
+                if (name !== lastArea) {
+                    lastArea = name;
+                    clearTimeout(areaTimer);
+                    areaLabel.hidden = !name;
+                    if (name) {
+                        areaLabel.textContent = name;
+                        areaTimer = setTimeout(() => (areaLabel.hidden = true), 4000);
+                    }
+                }
                 if (worldOpen && island && t) {
                     youMarker.style.left = ((t.x - island.originX) / island.size) * 100 + '%';
                     youMarker.style.top = (1 - (t.z - island.originZ) / island.size) * 100 + '%';
@@ -815,11 +855,17 @@
             }
 
             // tab buttons: enabled, selected, flashing (tutorial)
-            for (const b of hud.querySelectorAll('.hud-tab[data-tab]')) {
+            for (const b of hud.querySelectorAll('.hud-seg [data-tab], .hud-more-row[data-tab]')) {
                 const id = +b.dataset.tab;
                 b.disabled = client.tabInterfaceId[id] === -1;
                 b.classList.toggle('on', panelTab === id && client.selectedTab === id);
                 b.classList.toggle('flash', client.flashingTab === id);
+            }
+            for (const b of hud.querySelectorAll('.hud-tab[data-group]')) {
+                const g = GROUPS.find(x => x.key === b.dataset.group);
+                b.disabled = g.tabs.every(t => client.tabInterfaceId[t] === -1);
+                b.classList.toggle('on', g.tabs.includes(panelTab) && client.selectedTab === panelTab);
+                b.classList.toggle('flash', g.tabs.includes(client.flashingTab));
             }
             moreButton.classList.toggle('flash', MORE.includes(client.flashingTab));
 
@@ -873,7 +919,7 @@
                 }
             }
 
-            // orbs
+            // status bars
             const lvl = client.skillLevel;
             const base = client.skillBaseLevel;
             if (lvl && base) {
