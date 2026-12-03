@@ -685,6 +685,9 @@ const prop = (dx: number, dz: number, id: number, angle = 0, w = 1, l = 1) => {
     locs.push({ x, z, id, shape: 10, angle });
     for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) used[x + i][z + j] = true;
 };
+// points of interest for the HUD's map icons (tile coordinates on the island; kinds match MAP_ICONS in web/hud.js)
+const pois: { kind: string; x: number; z: number; name: string }[] = [];
+const poi = (kind: string, dx: number, dz: number, name: string) => pois.push({ kind, x: C + dx, z: C + dz, name });
 const townNpc = (dx: number, dz: number, id: number) => {
     npcs.push({ x: C + dx, z: C + dz, id });
     used[C + dx][C + dz] = true;
@@ -734,6 +737,7 @@ const vb = (v: P, dx0: number, dz0: number, dx1: number, dz1: number, style: Sty
     building(v[0] + dx0, v[1] + dz0, v[0] + dx1, v[1] + dz1, style, doors, opts);
 const vp = (v: P, dx: number, dz: number, id: number, angle = 0, w = 1, l = 1) => prop(v[0] + dx, v[1] + dz, id, angle, w, l);
 const vn = (v: P, dx: number, dz: number, id: number) => townNpc(v[0] + dx, v[1] + dz, id);
+const vpoi = (v: P, kind: string, dx: number, dz: number, name: string) => poi(kind, v[0] + dx, v[1] + dz, name);
 const cottage = (v: P, dx0: number, dz0: number, w: number, d: number, style: Style, door: [Side, number]) => {
     vb(v, dx0, dz0, dx0 + w - 1, dz0 + d - 1, style, [door]);
     vp(v, dx0 + 1, dz0 + 1, BLD.bed, rand() < 0.5 ? 0 : 2);
@@ -767,6 +771,7 @@ const folk = (v: P, n: number) => {
         vp(v, 9, dz, LOC.bankbooth, 1); // angle 1: the counter faces west, bankers behind it to the east
         if (dz % 2 === 0) vn(v, 10, dz, NPC.banker);
     }
+    vpoi(v, 'bank', 8, 1, 'Brackenford bank');
     vp(v, 3, 0, BLD.torch);
     // the Bracken Arms, west of the street, turned end-on
     vb(v, -15, -14, -6, -8, STYLE.plaster, [['e', 3]]);
@@ -777,10 +782,13 @@ const folk = (v: P, n: number) => {
     vp(v, -9, -13, BLD.barrel);
     vp(v, -10, -10, BLD.counter, 0, 2, 1);
     vn(v, -9, -9, NPC.marta);
+    vpoi(v, 'inn', -11, -11, 'The Bracken Arms');
+    vpoi(v, 'range', -14, -9, 'Cooking range');
     // the general store, a little back from the street
     vb(v, 5, -13, 11, -8, STYLE.timber, [['w', 2]]);
     vp(v, 8, -11, BLD.counter, 1, 1, 2);
     vn(v, 9, -11, NPC.shopkeeper);
+    vpoi(v, 'store', 8, -10, 'General store');
     vp(v, 10, -12, BLD.crate);
     vp(v, 6, -9, BLD.barrel);
     // the smithy faces the green across the side lane; the job board can hang on its south wall
@@ -790,9 +798,13 @@ const folk = (v: P, n: number) => {
     vp(v, -15, 2, LOC.anvil);
     vn(v, -13, 0, NPC.dorran);
     vn(v, -14, -1, NPC.greta);
+    vpoi(v, 'smithy', -14, 1, 'Smithy');
+    vpoi(v, 'furnace', -16, 0, 'Furnace');
+    vpoi(v, 'anvil', -14, 2, 'Anvils');
     // the chapel at the end of the side lane
     vb(v, -17, 9, -11, 17, STYLE.stone, [['e', 2]], { ridge: 'z', chimney: false });
     vp(v, -15, 15, BLD.altar, 0, 2, 1);
+    vpoi(v, 'altar', -14, 14, 'Chapel altar');
     vp(v, -16, 16, BLD.candles);
     vp(v, -12, 16, BLD.candles);
     vp(v, -15, 11, BLD.chair, 1);
@@ -826,11 +838,13 @@ const folk = (v: P, n: number) => {
     // Old Tam's tackle shop by the water
     vb(v, -15, -7, -9, -2, STYLE.workshop, [['s', 3]], { floor: FLOOR.wood });
     vn(v, -12, -4, NPC.tam);
+    vpoi(v, 'tackle', -12, -5, "Tam's tackle");
     vp(v, -14, -3, BLD.barrel);
     vp(v, -10, -3, BLD.crate);
     // Nell's fish and provisions
     vb(v, -9, 4, -3, 9, STYLE.timber, [['e', 2]]);
     vn(v, -6, 7, NPC.nell);
+    vpoi(v, 'store', -6, 6, "Ned's Provisions");
     vp(v, -5, 5, BLD.counter, 1, 1, 2);
     vp(v, -8, 8, BLD.barrel);
     // a pair of bank booths in the harbour office
@@ -838,6 +852,7 @@ const folk = (v: P, n: number) => {
     vp(v, 6, -6, LOC.bankbooth, 2);
     vp(v, 9, -6, LOC.bankbooth, 2);
     vn(v, 6, -5, NPC.banker);
+    vpoi(v, 'bank', 7, -6, 'Harbour bank');
     // fishermen's cottages
     cottage(v, 11, -4, 5, 4, STYLE.plaster, ['w', 1]);
     cottage(v, -22, -7, 5, 4, STYLE.timber, ['n', 2]);
@@ -878,18 +893,22 @@ const folk = (v: P, n: number) => {
     // Elwyn the bowyer and Rosalind the outfitter, north of the lane
     vb(v, -13, 6, -7, 11, STYLE.timber, [['s', 3]]);
     vn(v, -10, 9, NPC.elwyn);
+    vpoi(v, 'bows', -10, 8, 'Bowyer');
     vp(v, -12, 10, BLD.barrel);
     vb(v, -3, 5, 3, 9, STYLE.plaster, [['s', 2]]);
     vn(v, 0, 7, NPC.rosalind);
+    vpoi(v, 'clothes', 0, 7, 'Outfitter');
     vp(v, 2, 8, BLD.crate);
     // Corwin's axes, with logs stacked outside
     vb(v, 8, 3, 14, 8, STYLE.timber, [['s', 2]], { ridge: 'z' });
     vn(v, 11, 6, NPC.corwin);
+    vpoi(v, 'store', 11, 5, "Corwin's axes");
     vp(v, 16, 5, LM.logpile, 1);
     // the rune shop: Mervyn's runes and Isolde's staves, in the old stone house by the green
     vb(v, -18, -13, -10, -6, STYLE.stone, [['n', 4]]);
     vn(v, -15, -10, NPC.mervyn);
     vn(v, -12, -9, NPC.isolde);
+    vpoi(v, 'runes', -14, -9, 'Rune shop');
     // cottages
     cottage(v, 6, -11, 5, 4, STYLE.timber, ['n', 2]);
     cottage(v, 14, -10, 5, 5, STYLE.plaster, ['n', 2]);
@@ -1393,6 +1412,8 @@ const BIOME_COLOUR: Record<Biome, [number, number, number]> = {
     mountain: [138, 136, 128],
     town: [104, 156, 74] // villages read by their roofs and lanes, not as a disc
 };
+// buildings show as roofs with a dark outline, so the villages read when the map is zoomed in
+const roofEdge = (x: number, z: number) => !roofed[x - 1]?.[z] || !roofed[x + 1]?.[z] || !roofed[x]?.[z - 1] || !roofed[x]?.[z + 1];
 const pixels = new Uint8Array(N * N * 3);
 for (let x = 0; x < N; x++) {
     for (let z = 0; z < N; z++) {
@@ -1401,6 +1422,7 @@ for (let x = 0; x < N; x++) {
         if (isBridge[x][z]) [r, g, bl] = [132, 92, 52];
         else if (fresh[x][z]) [r, g, bl] = [58, 118, 178];
         else if (b === 'sea' && elev[x][z] > -0.06) [r, g, bl] = [44, 92, 150];
+        else if (roofed[x][z]) [r, g, bl] = roofEdge(x, z) ? [70, 44, 34] : [142, 74, 52];
         else if (overlay[x][z]) [r, g, bl] = [150, 132, 104];
         else if (treeTiles.has(x * N + z)) [r, g, bl] = [38, 84, 34];
         else if (oreTiles.has(x * N + z)) [r, g, bl] = [226, 146, 48];
@@ -1434,7 +1456,63 @@ for (let cz = 0; cz < N / CELL; cz++) {
         cells += land.length && land.reduce((n, [, v]) => n + v, 0) > 12 ? land.sort((a, b) => b[1] - a[1])[0][0] : 's';
     }
 }
-fs.writeFileSync(path.join(WEB_DIR, 'island.json'), JSON.stringify({ seed: SEED, originX: ORIGIN_MX * 64, originZ: ORIGIN_MZ * 64, size: N, cell: CELL, town: [ORIGIN_MX * 64 + C + BRACKENFORD[0], ORIGIN_MZ * 64 + C + BRACKENFORD[1]], townRadius: TOWN_R, villages: VILLAGES.map(([vx, vz]) => [ORIGIN_MX * 64 + C + vx, ORIGIN_MZ * 64 + C + vz]), places: PLACES.map(p => ({ name: p.name, x: ORIGIN_MX * 64 + C + p.at[0], z: ORIGIN_MZ * 64 + C + p.at[1] })), areas: cells }) + '\n');
+
+// fishing spots and ore rocks: one icon per cluster, at the member nearest its middle
+function clusters<T extends { x: number; z: number }>(items: T[], radius: number) {
+    const groups: T[][] = [];
+    for (const it of items) {
+        const g = groups.find(g => g.some(o => Math.hypot(o.x - it.x, o.z - it.z) <= radius));
+        if (g) g.push(it);
+        else groups.push([it]);
+    }
+    return groups.map(g => {
+        const mx = g.reduce((n, o) => n + o.x, 0) / g.length;
+        const mz = g.reduce((n, o) => n + o.z, 0) / g.length;
+        const mid = g.reduce((a, b) => (Math.hypot(a.x - mx, a.z - mz) <= Math.hypot(b.x - mx, b.z - mz) ? a : b));
+        return { x: mid.x, z: mid.z, members: g };
+    });
+}
+for (const c of clusters(npcs.filter(n => FISH.includes(n.id)), 6)) {
+    const sea = c.members.some(n => n.id !== NPC.freshfish);
+    pois.push({ kind: 'fishing', x: c.x, z: c.z, name: sea ? 'Sea fishing' : 'River fishing' });
+}
+const ORE_NAME: Record<number, string> = {
+    [LOC.copper]: 'copper',
+    [LOC.tin]: 'tin',
+    [LOC.clay]: 'clay',
+    [LOC.iron]: 'iron',
+    [LOC.silver]: 'silver',
+    [LOC.coal]: 'coal',
+    [LOC.gold]: 'gold',
+    [LOC.mithril]: 'mithril',
+    [LOC.adamant]: 'adamant',
+    [LOC.rune]: 'rune'
+};
+for (const c of clusters(locs.filter(l => ORES.includes(l.id)), 5)) {
+    if (c.members.length < 3) continue; // a lone rock or two is not a mine
+    const ores = ORES.filter(id => c.members.some(l => l.id === id)).map(id => ORE_NAME[id]);
+    pois.push({ kind: 'mine', x: c.x, z: c.z, name: 'Rocks: ' + ores.join(', ') });
+}
+// village names sit just north of each village on the world map
+const VILLAGE_NAMES = ['Brackenford', 'Gullhaven', 'Thornby'];
+const labels = VILLAGES.map(([vx, vz], i) => ({ x: ORIGIN_MX * 64 + C + vx, z: ORIGIN_MZ * 64 + C + vz + 20, name: VILLAGE_NAMES[i] }));
+fs.writeFileSync(
+    path.join(WEB_DIR, 'island.json'),
+    JSON.stringify({
+        seed: SEED,
+        originX: ORIGIN_MX * 64,
+        originZ: ORIGIN_MZ * 64,
+        size: N,
+        cell: CELL,
+        town: [ORIGIN_MX * 64 + C + BRACKENFORD[0], ORIGIN_MZ * 64 + C + BRACKENFORD[1]],
+        townRadius: TOWN_R,
+        villages: VILLAGES.map(([vx, vz]) => [ORIGIN_MX * 64 + C + vx, ORIGIN_MZ * 64 + C + vz]),
+        places: PLACES.map(p => ({ name: p.name, x: ORIGIN_MX * 64 + C + p.at[0], z: ORIGIN_MZ * 64 + C + p.at[1] })),
+        areas: cells,
+        labels,
+        pois: pois.map(p => ({ kind: p.kind, x: ORIGIN_MX * 64 + p.x, z: ORIGIN_MZ * 64 + p.z, name: p.name }))
+    }) + '\n'
+);
 
 const count = (ids: number[]) => locs.filter(l => ids.includes(l.id)).length;
 const freshTiles = fresh.flat().filter(Boolean).length;

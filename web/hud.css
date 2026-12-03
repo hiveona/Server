@@ -52,7 +52,10 @@ html.hud-on #hide-message {
     position: fixed;
     inset: 0;
     pointer-events: none;
-    font: 14px/1.35 'Pixelify Sans', 'Courier New', monospace;
+    font:
+        14px/1.35 'Pixelify Sans',
+        'Courier New',
+        monospace;
     color: var(--ink);
     text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.75);
     -webkit-user-select: none;
@@ -307,49 +310,142 @@ html.hud-on #hide-message {
     display: none;
 }
 
-/* world map */
+/* world map: nearly full screen, pinch or buttons to zoom, drag to look around */
 .hud-worldmap {
     position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: min(440px, calc(100% - 24px));
-    max-height: calc(100% - 24px);
-    overflow: auto;
-    padding: 14px;
+    inset: max(10px, env(safe-area-inset-top)) var(--r) var(--b) var(--l);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 10px;
     box-sizing: border-box;
-    border-radius: 22px;
-    background: rgba(16, 18, 22, 0.8);
+    background: var(--stone);
+    box-shadow: var(--panel-edge), var(--bevel);
     z-index: 5;
 }
 
-.hud-wm-close {
-    width: 36px;
-    height: 36px;
+.hud-worldmap[hidden] {
+    display: none;
+}
+
+.hud-worldmap .hud-panel-head {
+    margin: 0;
+}
+
+.hud-wm-tools {
+    display: flex;
+    gap: 6px;
+}
+
+.hud-wm-close,
+.hud-wm-btn {
+    width: 40px;
+    height: 40px;
     padding: 0;
-    border-radius: 50%;
     border: 1px solid rgba(255, 255, 255, 0.14);
     background: rgba(255, 255, 255, 0.06);
+    color: var(--ink);
+    font: inherit;
+    font-size: 22px;
+    line-height: 1;
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
-.hud-wm-frame {
+.hud-wm-view {
     position: relative;
-    width: 100%;
-    max-width: min(400px, calc(100vh - 150px));
-    margin: 0 auto;
-    aspect-ratio: 1;
-    border-radius: 14px;
+    flex: 1;
+    min-height: 0;
     overflow: hidden;
+    touch-action: none;
+    background: #1e3e70;
+    cursor: grab;
 }
 
-.hud-wm-frame img {
-    display: block;
-    width: 100%;
-    height: 100%;
+.hud-wm-img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: none;
+    transform-origin: 0 0;
     image-rendering: pixelated;
+    pointer-events: none;
+    user-select: none;
+}
+
+.hud-wm-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+/* symbols: a 12px pixel icon on a small stone badge, with a thumb-sized touch area */
+#hud .hud-wm-poi {
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    margin: -9px 0 0 -9px;
+    padding: 2px;
+    border: none;
+    background: rgba(33, 27, 19, 0.82);
+    box-shadow: 0 0 0 1px #0c0a07;
+    pointer-events: auto;
+    display: flex;
+}
+
+#hud .hud-wm-poi::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+}
+
+#hud .hud-wm-poi[hidden],
+#hud .hud-wm-label[hidden],
+#hud .hud-wm-you[hidden] {
+    display: none;
+}
+
+.hud-mapicon {
+    display: block;
+    width: 12px;
+    height: 12px;
+    flex: none;
+}
+
+.hud-wm-label {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    white-space: nowrap;
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 700;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.hud-wm-tip {
+    position: absolute;
+    transform: translate(-50%, calc(-100% - 14px));
+    white-space: nowrap;
+    padding: 4px 8px;
+    background: var(--stone, #3d3428);
+    box-shadow: 0 0 0 2px #0c0a07;
+    color: var(--ink);
+    font-size: 13px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+.hud-wm-tip[hidden] {
+    display: none;
 }
 
 .hud-wm-you {
@@ -359,7 +455,10 @@ html.hud-on #hide-message {
     margin: -6px 0 0 -6px;
     border-radius: 50%;
     background: #fff;
-    box-shadow: 0 0 0 3px rgba(255, 210, 90, 0.9), 0 0 12px rgba(255, 210, 90, 0.8);
+    box-shadow:
+        0 0 0 3px rgba(255, 210, 90, 0.9),
+        0 0 12px rgba(255, 210, 90, 0.8);
+    pointer-events: none;
 }
 
 .hud-wm-you span {
@@ -368,27 +467,97 @@ html.hud-on #hide-message {
     bottom: 16px;
     transform: translateX(-50%);
     padding: 1px 7px;
-    border-radius: 999px;
     font-size: 11px;
     font-weight: 600;
     background: rgba(16, 18, 22, 0.85);
 }
 
+/* the legend is also a filter: tap a symbol to hide or show it */
 .hud-wm-legend {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px 10px;
-    margin-top: 10px;
-    font-size: 12px;
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: none;
+}
+
+#hud .hud-wm-chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    min-height: 34px;
+    padding: 0 10px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+#hud .hud-wm-chip[aria-pressed='false'] {
+    background: var(--slot);
+    box-shadow: var(--sunk);
     color: var(--muted);
 }
 
-.hud-wm-legend i {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-    margin-right: 6px;
+#hud .hud-wm-chip[aria-pressed='false'] .hud-mapicon {
+    opacity: 0.35;
+}
+
+/* minimap symbols and zoom buttons */
+.hud-mm-icons {
+    position: absolute;
+    inset: 4px;
+    border-radius: 50%;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.hud-mm-icons .hud-mapicon {
+    position: absolute;
+    margin: -6px 0 0 -6px;
+    filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8));
+}
+
+#hud .hud-mm-zoom {
+    position: absolute;
+    z-index: 2;
+    right: -6px;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--panel-edge), var(--bevel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 18px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#hud .hud-mm-zoom.in {
+    top: calc(var(--map) - 58px);
+}
+
+#hud .hud-mm-zoom.out {
+    top: calc(var(--map) - 28px);
+}
+
+#hud .hud-mm-zoom:disabled {
+    color: var(--muted);
+    opacity: 0.6;
+}
+
+#hud .hud-mm-zoom::before {
+    content: '';
+    position: absolute;
+    inset: -6px -8px;
 }
 
 .hud-worldmap p {
@@ -849,7 +1018,6 @@ html.hud-on #hide-message {
     background: rgba(255, 210, 90, 0.18);
 }
 
-
 /* while a big game window is open (bank, shop, character design) keep its edges clear */
 #hud.window-open .hud-dock,
 #hud.window-open .hud-status,
@@ -929,7 +1097,9 @@ html.hud-on #hide-message {
     border-radius: 16px;
     transform: translate(-50%, -140%);
     opacity: 0;
-    transition: transform 0.35s ease, opacity 0.35s ease;
+    transition:
+        transform 0.35s ease,
+        opacity 0.35s ease;
     pointer-events: none !important;
     border-color: rgba(255, 210, 90, 0.6);
 }
@@ -1078,7 +1248,6 @@ html.hud-on #hide-message {
     bottom: auto;
 }
 
-
 /* ---------- stonework pixel skin: square corners, bevels and pixel details ---------- */
 #hud .hud-status,
 #hud .hud-panel,
@@ -1096,7 +1265,9 @@ html.hud-on #hide-message {
 #hud .hud-recent,
 #hud .hud-worldmap,
 #hud .hud-wm-close,
-#hud .hud-wm-frame,
+#hud .hud-wm-btn,
+#hud .hud-wm-poi,
+#hud .hud-wm-view,
 #hud .hud-level,
 #hud .hud-area,
 #hud .hud-close,
@@ -1203,6 +1374,7 @@ html.hud-on #hide-message {
 #hud .hud-more-row,
 #hud .hud-menu button,
 #hud .hud-wm-close,
+#hud .hud-wm-btn,
 #hud .hud-chat-input button {
     background: var(--stone-raised);
     border: none;
@@ -1282,12 +1454,17 @@ html.hud-on #hide-message {
 }
 
 #hud .hud-level {
-    box-shadow: var(--panel-edge), var(--bevel), inset 0 0 0 4px var(--on-hi);
+    box-shadow:
+        var(--panel-edge),
+        var(--bevel),
+        inset 0 0 0 4px var(--on-hi);
 }
 
 #hud .hud-drop {
     font-size: 15px;
-    text-shadow: 1px 1px 0 #000, 2px 2px 0 rgba(0, 0, 0, 0.5);
+    text-shadow:
+        1px 1px 0 #000,
+        2px 2px 0 rgba(0, 0, 0, 0.5);
 }
 
 #hud .hud-menu-layer {
