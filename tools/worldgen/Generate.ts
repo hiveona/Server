@@ -10,7 +10,8 @@
 // forests, swamps, hills and mountains with patchy, rolling ground; grass tufts, flowers, ferns,
 // bushes, mushrooms, boulders and lily pads; trees, ores and monsters that suit their surroundings
 // and get better the further you go from the town in the middle; fishing spots on the coast, rivers
-// and lakes; and a town with a bank, shops, a furnace, anvils and a range.
+// and lakes; and Brackenford, a hand-laid starter town in the middle with real buildings (walls,
+// doors, windows, floors and roofs): a bank, an inn, shops, a smithy, a chapel and cottages.
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -29,7 +30,7 @@ const argSeed = process.argv.indexOf('--seed');
 const SEED = argSeed > -1 ? Number(process.argv[argSeed + 1]) : Math.floor(Math.random() * 1e9);
 
 // floors (map files store floor id + 1)
-const FLOOR = { water: 6, road: 10, pebbles: 12, bridge: 35 };
+const FLOOR = { water: 6, road: 10, pebbles: 12, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27 };
 const UNDER = { grass: 48, muddygrass: 49, vmuddygrass: 50, lightgrass: 51, sandygrass: 52, swamp: 53, swamp2: 54, lightrock: 55, darkrock: 56, sand: 68, mud: 63, mud2: 64, seabed: 65 };
 
 // locs
@@ -101,16 +102,17 @@ const NPC = {
     babydragon: 51,
     greenDragon: 941,
     banker: 494,
-    generalStore: 520,
-    bob: 519,
-    nurmof: 594,
-    gerrant: 558,
-    brian: 559,
-    lowe: 550,
-    zaff: 546,
-    aubury: 553,
-    wydin: 557,
-    thessalia: 548,
+    // Brackenford shopkeepers (data/src/scripts/worldgen/configs/brackenford.npc)
+    shopkeeper: 1017,
+    corwin: 1018,
+    dorran: 1019,
+    greta: 1020,
+    tam: 1021,
+    elwyn: 1022,
+    isolde: 1023,
+    mervyn: 1024,
+    marta: 1025,
+    rosalind: 1026,
     saltfish: 316,
     freshfish: 309,
     rarefish: 312
@@ -182,7 +184,7 @@ const bumpNoise = fbm(SEED + 43, 2, 6);
 const flowerNoise = fbm(SEED + 47, 2, 9);
 
 // ---------------------------------------------------------------- terrain
-const TOWN_R = 18;
+const TOWN_R = 32;
 const elev: number[][] = [];
 const moist: number[][] = [];
 const dist = (x: number, z: number) => Math.hypot(x - C, z - C) / (C - 8); // 0 centre .. 1 edge
@@ -340,7 +342,7 @@ const biome = (x: number, z: number): Biome => {
 };
 
 // ---------------------------------------------------------------- placement
-type Loc = { x: number; z: number; id: number; shape: number; angle: number };
+type Loc = { x: number; z: number; id: number; shape: number; angle: number; level?: number };
 const locs: Loc[] = [];
 const npcs: { x: number; z: number; id: number }[] = [];
 const objs: { x: number; z: number; id: number; count: number }[] = [];
@@ -379,51 +381,270 @@ const putNpc = (x: number, z: number, id: number) => {
     return true;
 };
 
-// ---- town: a cross of roads, a plaza, the bank, shops and workshops
+// ---- Brackenford: the starter town in the middle of the island
+//
+// Real buildings (walls, doors, windows, floors and roofs) on a cobbled square, laid out by hand
+// rather than generated, so the town looks designed. Buildings are stamped from the 2004 cache's
+// generic building kit: plain walls, roof slopes and roof edges in a few materials.
+const BLD = {
+    door: 1530,
+    torch: 724,
+    table: 602,
+    chair: 1088,
+    barrel: 362,
+    crate: 366,
+    bed: 417,
+    counter: 612,
+    altar: 409,
+    fence: 980,
+    candles: 202
+};
+type Style = { wall: number; roof: number; edge: number; chimney: number; window: number; floor: number };
+const STYLE: Record<string, Style> = {
+    // grey stone with slate
+    stone: { wall: 1902, roof: 1925, edge: 1791, chimney: 1928, window: 1821, floor: FLOOR.wood },
+    // whitewashed brick with red tiles
+    plaster: { wall: 1904, roof: 1924, edge: 1790, chimney: 1927, window: 1822, floor: FLOOR.wood },
+    // timber frame with thatch
+    timber: { wall: 1602, roof: 1926, edge: 1792, chimney: 1929, window: 1838, floor: FLOOR.wood },
+    // stone workshop with a plank roof
+    workshop: { wall: 1902, roof: 1933, edge: 1793, chimney: 1928, window: 1821, floor: FLOOR.oldbrick }
+};
+type Side = 'n' | 'e' | 's' | 'w';
+const WALL_ANGLE: Record<Side, number> = { w: 0, n: 1, e: 2, s: 3 };
+const OUTSIDE: Record<Side, [number, number]> = { w: [-1, 0], n: [0, 1], e: [1, 0], s: [0, -1] };
+const roofed: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false)); // level 0 tiles under a roof
+const roofSpace: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false)); // level 1 tiles holding roof
+const doorways: { x: number; z: number; side: Side }[] = [];
+
+// a building on tiles x0..x1, z0..z1 (relative to the town centre). Doors are [side, offset along the side]
+function building(dx0: number, dz0: number, dx1: number, dz1: number, style: Style, doors: [Side, number][], opts: { floor?: number; ridge?: 'x' | 'z'; chimney?: boolean } = {}) {
+    const x0 = C + dx0;
+    const z0 = C + dz0;
+    const x1 = C + dx1;
+    const z1 = C + dz1;
+    const floor = opts.floor ?? style.floor;
+    for (let x = x0; x <= x1; x++) {
+        for (let z = z0; z <= z1; z++) {
+            overlay[x][z] = `o${floor}`;
+            roofed[x][z] = true;
+            used[x][z] = true;
+        }
+    }
+    const doorAt = new Set(doors.map(([side, o]) => `${side}${o}`));
+    // walls: L-pieces on the corners, straight pieces along the sides
+    const side = (x: number, z: number): Side | null => (x === x0 ? 'w' : x === x1 ? 'e' : z === z0 ? 's' : z === z1 ? 'n' : null);
+    for (let x = x0; x <= x1; x++) {
+        for (let z = z0; z <= z1; z++) {
+            const s = side(x, z);
+            if (!s) continue;
+            const cornerAngle = x === x0 && z === z1 ? 0 : x === x1 && z === z1 ? 1 : x === x1 && z === z0 ? 2 : x === x0 && z === z0 ? 3 : -1;
+            if (cornerAngle >= 0) {
+                locs.push({ x, z, id: style.wall, shape: 2, angle: cornerAngle });
+                continue;
+            }
+            const offset = s === 'n' || s === 's' ? x - x0 : z - z0;
+            if (doorAt.has(`${s}${offset}`)) {
+                locs.push({ x, z, id: BLD.door, shape: 0, angle: WALL_ANGLE[s] });
+                doorways.push({ x, z, side: s });
+                continue;
+            }
+            locs.push({ x, z, id: style.wall, shape: 0, angle: WALL_ANGLE[s] });
+            // windows every few tiles, never next to a door
+            const len = s === 'n' || s === 's' ? x1 - x0 : z1 - z0;
+            const nearDoor = doorAt.has(`${s}${offset - 1}`) || doorAt.has(`${s}${offset + 1}`);
+            if (offset % 3 === 2 && offset < len - 1 && !nearDoor) {
+                const [ox, oz] = OUTSIDE[s];
+                locs.push({ x, z, id: style.window, shape: 5, angle: WALL_ANGLE[s] });
+                locs.push({ x: x + ox, z: z + oz, id: style.window, shape: 4, angle: (WALL_ANGLE[s] + 2) % 4 });
+            }
+        }
+    }
+    // the roof sits on level 1: edge, slope, flat top, slope, edge, across the shorter side
+    const ridge = opts.ridge ?? (x1 - x0 >= z1 - z0 ? 'x' : 'z');
+    const roofLoc = (x: number, z: number, id: number, shape: number, angle: number) => {
+        locs.push({ x, z, id, shape, angle, level: 1 });
+        roofSpace[x][z] = true;
+    };
+    if (ridge === 'x') {
+        for (let x = x0; x <= x1; x++) {
+            roofLoc(x, z0 - 1, style.edge, 18, 1);
+            roofLoc(x, z1 + 1, style.edge, 18, 3);
+            for (let z = z0; z <= z1; z++) {
+                if (z === z0) roofLoc(x, z, style.roof, 12, 1);
+                else if (z === z1) roofLoc(x, z, opts.chimney !== false && x === x1 - 1 ? style.chimney : style.roof, 12, 3);
+                else roofLoc(x, z, style.roof, 17, 3);
+            }
+        }
+    } else {
+        for (let z = z0; z <= z1; z++) {
+            roofLoc(x0 - 1, z, style.edge, 18, 2);
+            roofLoc(x1 + 1, z, style.edge, 18, 0);
+            for (let x = x0; x <= x1; x++) {
+                if (x === x0) roofLoc(x, z, style.roof, 12, 2);
+                else if (x === x1) roofLoc(x, z, opts.chimney !== false && z === z1 - 1 ? style.chimney : style.roof, 12, 0);
+                else roofLoc(x, z, style.roof, 17, 0);
+            }
+        }
+    }
+}
+// furniture and props (relative to the town centre); they may stand on floors and paving
+const prop = (dx: number, dz: number, id: number, angle = 0, w = 1, l = 1) => {
+    const x = C + dx;
+    const z = C + dz;
+    locs.push({ x, z, id, shape: 10, angle });
+    for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) used[x + i][z + j] = true;
+};
+const townNpc = (dx: number, dz: number, id: number) => {
+    npcs.push({ x: C + dx, z: C + dz, id });
+    used[C + dx][C + dz] = true;
+};
+
+// streets and the square
+const SQUARE = 7;
 for (let x = 0; x < N; x++) {
     for (let z = 0; z < N; z++) {
         const dx = x - C;
         const dz = z - C;
-        const r = Math.hypot(dx, dz);
-        if (r < 7) overlay[x][z] = `o${FLOOR.pebbles}`; // plaza
-        else if (r < TOWN_R + 6 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && !isWater(x, z)) overlay[x][z] = `o${FLOOR.road}`; // main roads
+        if (Math.abs(dx) <= SQUARE && Math.abs(dz) <= SQUARE) overlay[x][z] = `o${FLOOR.pebbles}`; // the square
+        else if (Math.hypot(dx, dz) < TOWN_R + 8 && (Math.abs(dx) <= 1 || Math.abs(dz) <= 1) && !isWater(x, z)) overlay[x][z] = `o${FLOOR.road}`; // main streets
     }
 }
-// the well in the middle of the plaza
-overlay[C - 1][C - 1] = overlay[C][C - 1] = overlay[C - 1][C] = overlay[C][C] = null;
-putLoc(C - 1, C - 1, LOC.well);
 
-// bank: a row of booths north of the plaza with bankers behind them
-for (let i = -3; i <= 3; i += 2) {
-    const bx = C + i;
-    const bz = C + 10;
-    overlay[bx][bz] = null;
-    putLoc(bx, bz, LOC.bankbooth, 1);
-    npcs.push({ x: bx, z: bz + 1, id: NPC.banker });
-    take(bx, bz + 1);
+// north side of the square: the bank and the inn
+building(-16, 11, -3, 18, STYLE.stone, [['s', 6], ['s', 7]], { floor: FLOOR.marble });
+for (let dx = -15; dx <= -4; dx++) {
+    prop(dx, 15, LOC.bankbooth, 1);
+    if (dx % 2 === 0) townNpc(dx, 16, NPC.banker);
 }
-// workshops east: furnace, anvils, range
-putLoc(C + 10, C + 4, LOC.furnace, 0, 1);
-putLoc(C + 10, C - 3, LOC.anvil, 0);
-putLoc(C + 12, C - 3, LOC.anvil, 0);
-putLoc(C + 10, C - 7, LOC.range, 0);
-// shopkeepers around the plaza (west and south)
-const shops = [NPC.generalStore, NPC.bob, NPC.nurmof, NPC.gerrant, NPC.brian, NPC.lowe, NPC.zaff, NPC.aubury, NPC.wydin, NPC.thessalia];
-shops.forEach((id, i) => {
-    const angle = Math.PI * (0.55 + i * 0.1);
-    const x = Math.round(C + Math.cos(angle) * 11);
-    const z = Math.round(C - Math.sin(angle) * 11);
-    npcs.push({ x, z, id });
-    take(x, z);
-});
-// townsfolk
-for (let i = 0; i < 6; i++) putNpc(C - 6 + Math.floor(rand() * 12), C - 6 + Math.floor(rand() * 12), i % 2 ? NPC.man : NPC.woman);
-// flower beds round the plaza
-for (let a = 0; a < Math.PI * 2; a += 0.35) {
-    const x = Math.round(C + Math.cos(a) * 8.5);
-    const z = Math.round(C + Math.sin(a) * 8.5);
-    if (!overlay[x][z]) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
+prop(-11, 10, BLD.torch);
+prop(-8, 10, BLD.torch);
+
+building(3, 11, 16, 18, STYLE.plaster, [['s', 6]]);
+prop(15, 17, LOC.range, 3);
+prop(5, 13, BLD.table);
+prop(5, 14, BLD.chair, 1);
+prop(5, 12, BLD.chair, 3);
+prop(12, 13, BLD.table);
+prop(12, 14, BLD.chair, 1);
+prop(12, 12, BLD.chair, 3);
+prop(4, 17, BLD.barrel);
+prop(5, 17, BLD.barrel);
+prop(9, 16, BLD.counter, 0, 2, 1);
+townNpc(10, 17, NPC.marta);
+prop(8, 10, BLD.torch);
+
+// south side: the general store and the smithy
+building(-14, -17, -4, -11, STYLE.timber, [['n', 5]]);
+prop(-11, -14, BLD.counter, 0, 2, 1);
+townNpc(-10, -15, NPC.shopkeeper);
+prop(-13, -16, BLD.crate);
+prop(-13, -15, BLD.crate);
+prop(-5, -16, BLD.barrel);
+prop(-6, -16, BLD.barrel);
+
+building(3, -18, 14, -11, STYLE.workshop, [['n', 5]]);
+prop(10, -17, LOC.furnace, 0, 3, 3);
+prop(5, -16, LOC.anvil);
+prop(7, -16, LOC.anvil);
+prop(4, -12, BLD.barrel);
+townNpc(5, -13, NPC.dorran);
+townNpc(12, -13, NPC.corwin);
+townNpc(8, -14, NPC.greta);
+
+// west side: the outfitter and the bowyer
+building(-19, 3, -12, 8, STYLE.plaster, [['e', 2]]);
+townNpc(-16, 6, NPC.rosalind);
+prop(-18, 4, BLD.crate);
+building(-19, -8, -12, -3, STYLE.timber, [['e', 3]]);
+townNpc(-16, -6, NPC.elwyn);
+prop(-18, -7, BLD.barrel);
+
+// east side: the rune shop (runes and staves) and the tackle shop
+building(12, 3, 19, 8, STYLE.stone, [['w', 2]]);
+townNpc(16, 7, NPC.mervyn);
+townNpc(16, 4, NPC.isolde);
+building(12, -8, 19, -3, STYLE.workshop, [['w', 3]], { floor: FLOOR.wood });
+townNpc(16, -5, NPC.tam);
+prop(18, -7, BLD.barrel);
+
+// the chapel up the north road, with an altar to pray at
+building(-11, 22, -4, 32, STYLE.stone, [['e', 4]], { ridge: 'z', chimney: false });
+prop(-8, 30, BLD.altar, 0, 2, 1);
+prop(-10, 30, BLD.candles);
+prop(-5, 30, BLD.candles);
+for (const dz of [24, 26, 28]) {
+    prop(-9, dz, BLD.chair, 1);
+    prop(-6, dz, BLD.chair, 1);
 }
+
+// cottages along the streets
+const cottage = (dx0: number, dz0: number, style: Style, door: [Side, number]) => {
+    building(dx0, dz0, dx0 + 5, dz0 + 4, style, [door]);
+    prop(dx0 + 1, dz0 + 2, BLD.bed);
+    prop(dx0 + 4, dz0 + 3, BLD.table);
+    prop(dx0 + 3, dz0 + 3, BLD.chair, 2);
+};
+cottage(4, 22, STYLE.timber, ['w', 2]);
+cottage(4, 29, STYLE.plaster, ['w', 2]);
+cottage(-28, 3, STYLE.plaster, ['s', 2]);
+cottage(-28, -8, STYLE.timber, ['n', 3]);
+cottage(22, 3, STYLE.timber, ['s', 3]);
+cottage(22, -8, STYLE.plaster, ['n', 2]);
+cottage(-9, -29, STYLE.timber, ['e', 2]);
+cottage(4, -29, STYLE.plaster, ['w', 2]);
+
+// paths from every door out to the nearest street or the square
+for (const d of doorways) {
+    const [ox, oz] = OUTSIDE[d.side];
+    for (let i = 1; i < 16; i++) {
+        const x = d.x + ox * i;
+        const z = d.z + oz * i;
+        if (!inBounds(x, z) || isWater(x, z) || overlay[x][z]) break;
+        overlay[x][z] = `o${FLOOR.pebbles}`;
+    }
+}
+
+// the well in the middle of the square, torches and flower beds on its corners
+for (let x = C - 3; x <= C + 2; x++) for (let z = C - 3; z <= C + 2; z++) overlay[x][z] = null;
+putLoc(C - 1, C - 1, LOC.well);
+for (let x = C - 3; x <= C + 2; x++) {
+    for (let z = C - 3; z <= C + 2; z++) {
+        const edge = x === C - 3 || x === C + 2 || z === C - 3 || z === C + 2;
+        if (edge && (x + z) % 2 === 0) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
+    }
+}
+// market corner: crates and barrels by the general store path
+prop(-6, -6, BLD.crate);
+prop(-5, -6, BLD.barrel);
+prop(-6, -5, BLD.crate, 1);
+prop(5, 6, BLD.barrel);
+prop(6, 6, BLD.crate);
+for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+    prop(sx * SQUARE, sz * SQUARE, BLD.torch);
+    for (const [ax, az] of [[1, 1], [2, 1], [1, 2]]) {
+        const x = C + sx * (SQUARE + ax);
+        const z = C + sz * (SQUARE + az);
+        if (!overlay[x][z] && !used[x][z]) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
+    }
+}
+// townsfolk wander the square
+for (let i = 0; i < 6; i++) putNpc(C - 7 + Math.floor(rand() * 14), C - 7 + Math.floor(rand() * 14), i % 2 ? NPC.man : NPC.woman);
+// some greenery between the buildings: a few trees, bushes and grass
+for (let x = C - TOWN_R; x <= C + TOWN_R; x++) {
+    for (let z = C - TOWN_R; z <= C + TOWN_R; z++) {
+        if (townDist(x, z) >= TOWN_R - 1 || overlay[x][z] || used[x][z] || isWater(x, z)) continue;
+        // keep clear of walls, doors and roof eaves
+        let crowded = false;
+        for (let ox = -2; ox <= 2 && !crowded; ox++) for (let oz = -2; oz <= 2 && !crowded; oz++) if (roofSpace[x + ox]?.[z + oz] || overlay[x + ox]?.[z + oz]?.startsWith(`o${FLOOR.road}`)) crowded = true;
+        const r = rand();
+        if (!crowded && r < 0.012) putLoc(x, z, pick([LOC.tree, LOC.tree2, LOC.oak]), Math.floor(rand() * 4), 1);
+        else if (!crowded && r < 0.02) putLoc(x, z, pick(DECOR.bushes), Math.floor(rand() * 4));
+        else if (r < 0.03) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
+        else if (r < 0.12) putGround(x, z, pick(DECOR.grass));
+    }
+}
+
 
 // ---- trees: clumped forests of a few species, better trees further out
 const tierTree = (d: number, s: number) => {
@@ -570,12 +791,14 @@ for (let i = 0; i < 950; i++) {
 }
 
 // a few starter items on the ground near the well
-objs.push({ x: C + 2, z: C - 3, id: 1351, count: 1 }); // bronze axe
-objs.push({ x: C - 3, z: C + 2, id: 1265, count: 1 }); // bronze pickaxe
+objs.push({ x: C + 4, z: C - 2, id: 1351, count: 1 }); // bronze axe
+objs.push({ x: C - 4, z: C + 3, id: 1265, count: 1 }); // bronze pickaxe
 
 // ---------------------------------------------------------------- tiles
+const TOWN_H = Math.round(8 + 0.22 * 70);
 const landHeight = (x: number, z: number) => {
-    const bumps = (bumpNoise(x, z) - 0.5) * (biome(x, z) === 'town' ? 1 : 7);
+    if (biome(x, z) === 'town') return TOWN_H; // dead flat, so buildings sit level
+    const bumps = (bumpNoise(x, z) - 0.5) * 7;
     return Math.max(4, Math.round(8 + elev[x][z] * 70 + bumps));
 };
 // fresh water sits a little below its own banks (not at sea level), so rivers don't cut canyons
@@ -664,13 +887,15 @@ for (let sx = 0; sx < SQUARES; sx++) {
                     parts[0] = `h${Math.min(height(x, z), 5)}`;
                     parts.push(rot ? `o${FLOOR.water};1;${rot}` : `o${FLOOR.water};1`, 'f1');
                 } else if (overlay[x][z]) parts.push(overlay[x][z]!);
+                if (roofed[x][z]) parts.push('f4'); // indoors: the roof hides while you stand here
                 parts.push(`u${isWater(x, z) ? under(x, z) : corner ? UNDER.sand : under(x, z)}`);
                 lines.push(`0 ${lx} ${lz}: ${parts.join(' ')}`);
             }
         }
+        for (let lx = 0; lx < 64; lx++) for (let lz = 0; lz < 64; lz++) if (roofSpace[sx * 64 + lx][sz * 64 + lz]) lines.push(`1 ${lx} ${lz}: f16`);
         const inSquare = (p: { x: number; z: number }) => p.x >= sx * 64 && p.x < sx * 64 + 64 && p.z >= sz * 64 && p.z < sz * 64 + 64;
         lines.push('==== LOC ====');
-        for (const l of locs.filter(inSquare)) lines.push(`0 ${l.x - sx * 64} ${l.z - sz * 64}: ${l.id} ${l.shape} ${l.angle}`);
+        for (const l of locs.filter(inSquare)) lines.push(`${l.level ?? 0} ${l.x - sx * 64} ${l.z - sz * 64}: ${l.id} ${l.shape} ${l.angle}`);
         lines.push('==== NPC ====');
         for (const n of npcs.filter(inSquare)) lines.push(`0 ${n.x - sx * 64} ${n.z - sz * 64}: ${n.id}`);
         lines.push('==== OBJ ====');
