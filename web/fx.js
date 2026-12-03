@@ -21,6 +21,20 @@
         /* storage unavailable */
     }
 
+    // Renderer (beta): 'gpu' draws the 3D world with WebGL2 at the screen's real resolution
+    // (webclient/src/graphics/GpuWorld.ts); 'classic' keeps the 2004 software picture.
+    const RENDERERS = [
+        ['classic', 'Renderer: classic'],
+        ['gpu', 'Renderer: GPU (beta)']
+    ];
+    const RKEY = 'singleplayer.renderer';
+    let renderer = 'classic';
+    try {
+        renderer = localStorage.getItem(RKEY) || renderer;
+    } catch {
+        /* storage unavailable */
+    }
+
     const VIEW = [8, 11, 512, 334]; // where the client draws the 3D world
 
     const VERT = `
@@ -41,6 +55,7 @@ uniform float u_on;
 uniform float u_ingame;
 uniform float u_night;
 uniform float u_dusk;
+uniform float u_key;
 varying vec2 v_uv;
 
 vec3 grade(vec3 c, float k) {
@@ -58,6 +73,13 @@ void main() {
     bool inView = u_ingame > 0.5 && px.x >= u_view.x && px.y >= u_view.y &&
                   px.x < u_view.x + u_view.z && px.y < u_view.y + u_view.w;
     if (!inView) { gl_FragColor = vec4(grade(c, 0.4), 1.0); return; }
+    // GPU renderer: the client left the key colour (magenta) wherever the 3D world goes.
+    // Those pixels become see-through and the GPU picture shows under them
+    if (u_key > 0.5) {
+        if (c.r > 0.98 && c.g < 0.02 && c.b > 0.98) { gl_FragColor = vec4(0.0); return; }
+        gl_FragColor = vec4(grade(c, 1.0), 1.0);
+        return;
+    }
 
     c = grade(c, 1.0);
 
@@ -144,6 +166,7 @@ void main() {
     const UP = COMMON + `
 uniform float u_scale;
 uniform float u_smooth;
+uniform float u_gpu;
 
 vec3 sharp(vec2 p) {
     vec2 c = floor(p) + 0.5;
@@ -168,9 +191,17 @@ vec3 bicubic(vec2 p) {
     return clamp(c, 0.0, 1.0);
 }
 
+vec4 sharpA(vec2 p) {
+    vec2 c = floor(p) + 0.5;
+    vec2 d = clamp((p - c) * u_scale, -0.5, 0.5);
+    vec2 q = clamp((c + d) / u_size, lo, hi);
+    return texture2D(u_tex, vec2(q.x, 1.0 - q.y));
+}
+
 void main() {
     vec2 p = v_uv * u_size;
     bool inView = setBounds(p);
+    if (inView && u_gpu > 0.5) { gl_FragColor = sharpA(p); return; } // premultiplied, over the GPU world
     vec3 c = inView && u_smooth > 0.5 ? bicubic(p) : sharp(p);
     gl_FragColor = vec4(c, 1.0);
 }`;
@@ -194,14 +225,19 @@ void main() {
 
     const origGetContext = HTMLCanvasElement.prototype.getContext;
     let installed = false;
+    let gpuAvailable = false;
+    const gpuWorld = () => (gpuAvailable && renderer === 'gpu' ? window.GpuWorld || null : null);
 
     HTMLCanvasElement.prototype.getContext = function (type, opts) {
         if (this.id !== 'canvas' || type !== '2d') return origGetContext.call(this, type, opts);
         if (this.__fx2d) return this.__fx2d;
 
         const visible = this; // eslint-disable-line @typescript-eslint/no-this-alias
-        const gl = origGetContext.call(visible, 'webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
+        // WebGL2 (with a depth buffer) lets the GPU renderer share this canvas; plain WebGL still runs the effects
+        const gl2 = origGetContext.call(visible, 'webgl2', { antialias: false, alpha: false, depth: true, stencil: false });
+        const gl = gl2 || origGetContext.call(visible, 'webgl', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'low-power' });
         if (!gl) return origGetContext.call(this, type, opts); // no WebGL: plain game
+        gpuAvailable = !!gl2;
 
         // The client reads canvas.width/height as its own game size (for mouse positions and its
         // draw area), so those keep reporting the game size while the real drawing buffer grows
@@ -334,7 +370,11 @@ void main() {
             const dpr = window.devicePixelRatio || 1;
             const cssW = visible.clientWidth || gameW;
             const cssH = visible.clientHeight || gameH;
-            let k = Math.min((cssW * dpr) / gameW, (cssH * dpr) / gameH, scaleCap, maxW / gameW, maxH / gameH, Math.sqrt(MAX_PIXELS / (gameW * gameH)));
+            // the GPU renderer draws at the screen's own resolution (up to ~4 megapixels)
+            const gpu = !!gpuWorld();
+            const cap = gpu ? 4 : scaleCap;
+            const pixels = gpu ? 4e6 : MAX_PIXELS;
+            let k = Math.min((cssW * dpr) / gameW, (cssH * dpr) / gameH, cap, maxW / gameW, maxH / gameH, Math.sqrt(pixels / (gameW * gameH)));
             k = Math.max(1, k);
             return [Math.round(gameW * k), Math.round(gameH * k)];
         };
@@ -371,6 +411,12 @@ void main() {
             const on = mode !== 'off';
             const gc = window.gameClient;
             const worldVisible = !!(gc?.ingame && (gc.viewportInterfaceId ?? -1) === -1);
+            const G = gpuWorld();
+            if (window.GpuWorld) {
+                if (gl2 && !window.GpuWorld.gl) window.GpuWorld.gl = gl2;
+                window.GpuWorld.enabled = !!G;
+            }
+            const gpuOn = !!(G && worldVisible);
             // "Pixel Scaling" in the page's options keeps the blocky look on purpose
             const pixelated = visible.style.imageRendering === 'pixelated';
             const now = performance.now();
@@ -408,7 +454,40 @@ void main() {
             gl.uniform1f(fx.u.u_ingame, worldVisible ? 1 : 0);
             gl.uniform1f(fx.u.u_night, night);
             gl.uniform1f(fx.u.u_dusk, dusk);
+            gl.uniform1f(fx.u.u_key, gpuOn ? 1 : 0);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+            if (gpuOn) {
+                // GPU renderer: the 3D world at full resolution, then the client's 2D bits and the interface over it
+                gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+                const bw = gl.drawingBufferWidth, bh = gl.drawingBufferHeight;
+                const k = bw / fxW;
+                const vx = Math.round(VIEW[0] * k), vw = Math.round(VIEW[2] * k);
+                const vh = Math.round(VIEW[3] * k), vy = bh - Math.round(VIEW[1] * k) - vh;
+                let drew = false;
+                try {
+                    drew = G.render(vx, vy, vw, vh, VIEW[2], VIEW[3], night, dusk, on ? 1 : 0);
+                } catch (e) {
+                    console.error('GPU renderer failed, back to classic', e);
+                    renderer = 'classic';
+                }
+                gl.viewport(0, 0, bw, bh);
+                if (drew) {
+                    gl.enable(gl.BLEND);
+                    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+                }
+                gl.useProgram(up.prog);
+                gl.bindTexture(gl.TEXTURE_2D, lit.tex);
+                gl.uniform2f(up.u.u_size, fxW, fxH);
+                gl.uniform4f(up.u.u_view, VIEW[0], VIEW[1], VIEW[2], VIEW[3]);
+                gl.uniform1f(up.u.u_scale, bw / fxW);
+                gl.uniform1f(up.u.u_smooth, 0);
+                gl.uniform1f(up.u.u_gpu, 1);
+                gl.uniform1f(up.u.u_ingame, 1);
+                gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+                gl.disable(gl.BLEND);
+                return;
+            }
 
             // pass 2: anti-aliasing, at the game's own size
             gl.bindFramebuffer(gl.FRAMEBUFFER, smooth.fbo);
@@ -429,6 +508,7 @@ void main() {
             gl.uniform4f(up.u.u_view, VIEW[0], VIEW[1], VIEW[2], VIEW[3]);
             gl.uniform1f(up.u.u_scale, gl.drawingBufferWidth / fxW);
             gl.uniform1f(up.u.u_smooth, pixelated ? 0 : 1);
+            gl.uniform1f(up.u.u_gpu, 0);
             gl.uniform1f(up.u.u_ingame, worldVisible ? 1 : 0);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         };
@@ -452,5 +532,18 @@ void main() {
             }
         };
         controls.append(' | ', select);
+        if (gpuAvailable) {
+            const rsel = document.createElement('select');
+            for (const [value, label] of RENDERERS) rsel.add(new Option(label, value, false, value === renderer));
+            rsel.onchange = () => {
+                renderer = rsel.value;
+                try {
+                    localStorage.setItem(RKEY, renderer);
+                } catch {
+                    /* storage unavailable */
+                }
+            };
+            controls.append(' | ', rsel);
+        }
     });
 })();
