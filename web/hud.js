@@ -3,7 +3,7 @@
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
 // script scales the canvas so only the 3D view fills the screen, and shows the rest of the
-// classic layout as a modern touch HUD: a status box, a round minimap, a labelled tab bar, a tile
+// classic layout as a pixel-art stone HUD: a status box, a round minimap, a labelled tab bar, a tile
 // inventory and a chat list. Anything that must stay exactly as the game draws it (other side
 // panels, dialogues) is shown as a live copy of that part of the canvas. Taps are passed back
 // to the client at the matching spot, so every game feature keeps working without changing it.
@@ -140,7 +140,33 @@
         return e;
     };
 
+    // pixel icons on a 12x12 grid ('#' = filled). Shown at 12 or 24 px so every pixel stays square.
+    const PIXEL = {
+        inventory: ['....####....', '...#....#...', '...#....#...', '.##########.', '.#........#.', '.#..####..#.', '.#........#.', '.#........#.', '.#........#.', '.#........#.', '.##########.', '............'],
+        equipment: ['.##########.', '.#........#.', '.#.######.#.', '.#.######.#.', '.#.######.#.', '.#.######.#.', '.#..####..#.', '..#.####.#..', '..#..##..#..', '...#....#...', '....#..#....', '.....##.....'],
+        stats: ['............', '.........##.', '.........##.', '.....##..##.', '.....##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '############', '............'],
+        menu: ['............', '............', '.##########.', '.##########.', '............', '.##########.', '.##########.', '............', '.##########.', '.##########.', '............', '............'],
+        heart: ['............', '.###....###.', '#####..#####', '############', '############', '############', '.##########.', '..########..', '...######...', '....####....', '.....##.....', '............'],
+        star: ['.....##.....', '.....##.....', '....####....', '....####....', '############', '.##########.', '...######...', '...######...', '..###..###..', '..##....##..', '.##......##.', '............'],
+        run: ['......###...', '.....###....', '....###.....', '...###......', '..#######...', '.......##...', '......##....', '.....##.....', '....##......', '...##.......', '..##........', '............'],
+        map: ['............', '.##..##..##.', '.#.##..##.#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#.##..##.#.', '.##..##..##.', '............', '............'],
+        close: ['##........##', '###......###', '.###....###.', '..###..###..', '...######...', '....####....', '....####....', '...######...', '..###..###..', '.###....###.', '###......###', '##........##'],
+        options: ['....####....', '.#.######.#.', '.##########.', '..###..###..', '.###....###.', '.###....###.', '..###..###..', '.##########.', '.#.######.#.', '....####....', '............', '............'],
+        music: ['.....#######', '.....#######', '.....#.....#', '.....#.....#', '.....#.....#', '.....#.....#', '.....#...###', '.....#..####', '...###..###.', '..####......', '..###.......', '............']
+    };
+
     const icon = (name, fill = false) => {
+        if (PIXEL[name]) {
+            const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            s.setAttribute('viewBox', '0 0 12 12');
+            s.setAttribute('aria-hidden', 'true');
+            s.setAttribute('shape-rendering', 'crispEdges');
+            s.classList.add('hud-px');
+            let rects = '';
+            PIXEL[name].forEach((row, y) => [...row].forEach((c, x) => c === '#' && (rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`)));
+            s.innerHTML = `<g fill="currentColor">${rects}</g>`;
+            return s;
+        }
         const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         s.setAttribute('viewBox', '0 0 24 24');
         s.setAttribute('aria-hidden', 'true');
@@ -175,16 +201,44 @@
         // The client works out what is under the cursor once per frame and a click uses that list,
         // so move the cursor there first and click a few frames later.
         const hover = (gx, gy) => client && game.dispatchEvent(new MouseEvent('mousemove', toClient(gx, gy)));
-        const HOVER_MS = 80;
+        // Waiting a fixed time isn't enough: when the game is slow (a busy phone, the GPU renderer) a frame can
+        // take longer than that, the click then uses the list for wherever the finger last was in the world,
+        // and the character walks there. So wait until the game has drawn twice since the cursor moved.
+        // (hud's frame loop wraps the game's draw() so every frame it draws is counted.)
+        let draws = 0;
+        const countDraws = () => {
+            if (!client || client.hudDraws) return;
+            const draw = client.draw;
+            client.draw = function (...args) {
+                draws++;
+                return draw.apply(this, args);
+            };
+            client.hudDraws = true;
+        };
+        const afterDraws = (since, n, fn, started = performance.now()) => {
+            countDraws();
+            if (draws - since >= n || performance.now() - started > 1500) fn();
+            else requestAnimationFrame(() => afterDraws(since, n, fn, started));
+        };
 
         // a click at a point on the classic 789x532 layout. On phones the client decides left vs
         // right click from how long the finger was down, so set that up too.
-        const click = (gx, gy, right = false, hovered = 0) => {
+        // hoveredAt: the draw count when the cursor was already moved there (null = move it now)
+        const click = (gx, gy, right = false, hoveredAt = null, tries = 0) => {
             if (!client) return;
-            const wait = HOVER_MS - (performance.now() - hovered);
-            if (wait > 0) {
-                hover(gx, gy);
-                setTimeout(() => click(gx, gy, right, performance.now() - HOVER_MS), wait);
+            countDraws();
+            if (hoveredAt === null || draws - hoveredAt < 2) {
+                if (hoveredAt === null) {
+                    hover(gx, gy);
+                    hoveredAt = draws;
+                }
+                afterDraws(hoveredAt, 2, () => click(gx, gy, right, -Infinity, tries));
+                return;
+            }
+            // something else moved the game's cursor meanwhile (the browser's own mouse events after a touch):
+            // put it back and wait again, so the click never uses the list for some other spot
+            if (tries < 3 && (Math.abs(client.mouseX - gx) > 2 || Math.abs(client.mouseY - gy) > 2)) {
+                click(gx, gy, right, null, tries + 1);
                 return;
             }
             const p = toClient(gx, gy);
@@ -228,14 +282,20 @@
             };
             node.addEventListener('pointerdown', e => {
                 e.preventDefault();
+                // the minimap walks where you tap it, so a slightly missed tap on one of its rim buttons does nothing
+                if (node.closest('.hud-map') && nearHud(e.clientX, e.clientY, '.hud-mapwrap button')) {
+                    start = null;
+                    return;
+                }
                 node.setPointerCapture?.(e.pointerId);
-                start = { x: e.clientX, y: e.clientY, p: point(e), t: performance.now() };
+                countDraws();
+                start = { x: e.clientX, y: e.clientY, p: point(e), d: draws };
                 hover(start.p.x, start.p.y);
                 held = false;
                 clearTimeout(timer);
                 timer = setTimeout(() => {
                     held = true;
-                    click(start.p.x, start.p.y, true, start.t);
+                    click(start.p.x, start.p.y, true, start.d);
                     navigator.vibrate?.(15);
                 }, 300); // same hold time as the 3D view
             });
@@ -246,7 +306,7 @@
                 clearTimeout(timer);
                 if (!start) return;
                 const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12;
-                if (!held && !moved) click(start.p.x, start.p.y, false, start.t);
+                if (!held && !moved) click(start.p.x, start.p.y, false, start.d);
                 start = null;
             });
             node.addEventListener('pointercancel', () => (clearTimeout(timer), (start = null)));
@@ -330,6 +390,7 @@
             worldOpen = open;
             worldMap.hidden = !open;
             worldButton.classList.toggle('on', open);
+            hud.classList.toggle('world-open', open);
         };
 
         // where you are, as island tile coordinates
@@ -525,6 +586,73 @@
         hud.append(menuLayer);
 
         document.body.append(hud);
+
+        // ---------- taps on the HUD never reach the 3D world ----------
+        // Two ways a tap meant for the HUD used to walk the character: a finger landing just off a button or panel
+        // edge (or on a message box, which lets taps through), and the browser's "ghost" mouse click that follows a
+        // touch, which lands on the game when the HUD element under the finger closed itself on touch.
+        const GUARD_PX = 14;
+        const GUARDED = '.hud-status, .hud-mapwrap button, .hud-dock, .hud-panel, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
+        function nearHud(x, y, selector = GUARDED) {
+            for (const n of hud.querySelectorAll(selector)) {
+                if (n.offsetParent === null || n.closest('[hidden]')) continue;
+                const r = n.getBoundingClientRect();
+                if (!r.width || !r.height) continue;
+                if (x >= r.left - GUARD_PX && x <= r.right + GUARD_PX && y >= r.top - GUARD_PX && y <= r.bottom + GUARD_PX) return true;
+            }
+            return false;
+        }
+        const onGame = e => !hud.contains(e.target) && e.target instanceof HTMLCanvasElement;
+        const guardedTouches = new Set();
+        let hudTouchedAt = -1e9;
+        window.addEventListener(
+            'touchstart',
+            e => {
+                if (!onGame(e)) {
+                    if (hud.contains(e.target)) hudTouchedAt = performance.now();
+                    return;
+                }
+                const t = e.changedTouches[0];
+                // a second finger joining a guarded touch is guarded too; big game windows (bank, shop) sit
+                // right beside the HUD, so near-misses aren't guarded while one is open
+                const guard = guardedTouches.size > 0 || (client?.ingame && !windowOpen && nearHud(t.clientX, t.clientY));
+                if (guard) {
+                    for (const c of e.changedTouches) guardedTouches.add(c.identifier);
+                    hudTouchedAt = performance.now();
+                    e.stopImmediatePropagation();
+                    e.preventDefault();
+                }
+            },
+            { capture: true, passive: false }
+        );
+        for (const type of ['touchmove', 'touchend', 'touchcancel']) {
+            window.addEventListener(
+                type,
+                e => {
+                    const mine = [...e.changedTouches].filter(c => guardedTouches.has(c.identifier));
+                    if (!mine.length) return;
+                    if (type !== 'touchmove') for (const c of mine) guardedTouches.delete(c.identifier);
+                    hudTouchedAt = performance.now();
+                    e.stopImmediatePropagation();
+                    e.preventDefault(); // also stops the ghost mouse click
+                },
+                { capture: true, passive: false }
+            );
+        }
+        // the browser's own mouse events right after a HUD touch (ours, from click(), are untrusted and pass).
+        // Besides clicking, they move the game's cursor, which decides what the next click does
+        for (const type of ['mousedown', 'mouseup', 'click', 'mousemove', 'mouseover', 'mouseout', 'mouseenter', 'mouseleave']) {
+            window.addEventListener(
+                type,
+                e => {
+                    if (e.isTrusted && onGame(e) && performance.now() - hudTouchedAt < 700) {
+                        e.stopImmediatePropagation();
+                        e.preventDefault();
+                    }
+                },
+                true
+            );
+        }
 
         // ---------- behaviour ----------
         let panelTab = null; // tab shown in the side panel, or 'side' for a server-opened side interface
@@ -822,6 +950,7 @@
             requestAnimationFrame(frame);
             client = window.gameClient || null;
             if (!client) return;
+            countDraws();
             if (!client.hudPatched) {
                 // the client uses different maths when it thinks it is fullscreen; the HUD handles that itself
                 client.isFullScreen = () => false;
