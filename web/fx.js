@@ -165,7 +165,7 @@ void main() {
             gl.uniform4f(uView, VIEW[0], VIEW[1], VIEW[2], VIEW[3]);
             gl.uniform1f(uOn, on ? 1 : 0);
             const gc = window.gameClient;
-            const worldVisible = gc?.ingame && (gc.viewportInterfaceId ?? -1) === -1;
+            const worldVisible = gc?.ingame && (gc.mainModalId ?? gc.viewportInterfaceId ?? -1) === -1;
             gl.uniform1f(uIngame, worldVisible ? 1 : 0);
             gl.uniform1f(uNight, night);
             gl.uniform1f(uDusk, dusk);

@@ -167,7 +167,32 @@ for (const song of fs.readdirSync('data/pack/client/songs')) {
     fs.copyFileSync(`data/pack/client/songs/${song}`, path.join(CACHE, 'songs', song));
 }
 
-fs.cpSync('public/client', path.join(OUT, 'client'), { recursive: true });
+// the game client, built from our modified copy in web/client
+const CLIENT = path.join(OUT, 'client');
+fs.mkdirSync(CLIENT, { recursive: true });
+const clientResult = await esbuild.build({
+    entryPoints: ['web/client/src/client/Client.ts'],
+    outfile: path.join(CLIENT, 'client.js'),
+    bundle: true,
+    format: 'esm',
+    platform: 'browser',
+    target: 'es2022',
+    minify: true,
+    logLevel: 'warning',
+    tsconfig: 'web/client/tsconfig.json',
+    define: {
+        'process.env.SECURE_ORIGIN': '"false"',
+        // the standard 2004 login key pair, matching data/config/*.pem
+        'process.env.LOGIN_RSAE': JSON.stringify('58778699976184461502525193738213253649000149147835990136706041084440742975821'),
+        'process.env.LOGIN_RSAN': JSON.stringify('7162900525229798032761816791230527296329313291232324290237849263501208207972894053929065636522363163621000728841182238772712427862772219676577293600221789'),
+        'process.env.BUILD_TIME': JSON.stringify(new Date().toISOString())
+    }
+});
+if (clientResult.errors.length) process.exit(1);
+fs.copyFileSync('web/client/src/3rdparty/bzip2-wasm/bzip2.wasm', path.join(CLIENT, 'bzip2.wasm'));
+fs.copyFileSync('web/client/src/3rdparty/tinymidipcm/tinymidipcm.wasm', path.join(CLIENT, 'tinymidipcm.wasm'));
+fs.copyFileSync('public/client/SCC1_Florestan.sf2', path.join(CLIENT, 'SCC1_Florestan.sf2'));
+console.log('bundled client.js');
 
 // ---- 4. the page ----
 

@@ -1,0 +1,9 @@
+{
+    "name": "client",
+    "private": true,
+    "type": "module",
+    "imports": {
+        "#3rdparty/*": "./src/3rdparty/*",
+        "#/*": "./src/*"
+    }
+}

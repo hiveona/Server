@@ -115,12 +115,13 @@
     const timer = setInterval(() => {
         const c = window.gameClient;
         if (!c || ++tries > 600) return tries > 600 && clearInterval(timer);
-        if (!c.imageTitlebox || !c.fontBold12 || c.ingame) return;
+        if (!c.imageTitlebox || !(c.b12 ?? c.fontBold12) || c.ingame) return;
         clearInterval(timer);
 
         // remember whoever logs in successfully
-        const tryLogin = c.tryLogin.bind(c);
-        c.tryLogin = async (user, pass, reconnect) => {
+        const loginFn = c.login ? 'login' : 'tryLogin';
+        const tryLogin = c[loginFn].bind(c);
+        c[loginFn] = async (user, pass, reconnect) => {
             await tryLogin(user, pass, reconnect);
             if (c.ingame) {
                 try {
@@ -138,9 +139,11 @@
             /* storage unavailable */
         }
         if (saved) {
-            c.usernameInput = saved;
-            c.titleScreenState = 2;
-            c.tryLogin(saved, PASSWORD, false);
+            if ('loginUser' in c) c.loginUser = saved;
+            else c.usernameInput = saved;
+            if ('loginscreen' in c) c.loginscreen = 2;
+            else c.titleScreenState = 2;
+            c[loginFn](saved, PASSWORD, false);
         }
     }, 250);
 
