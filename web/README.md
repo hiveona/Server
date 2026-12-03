@@ -31,6 +31,21 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   Loading and logging out show a simple cover with "Tap to play" instead
 - Saves happen on logout, every 30 seconds, and when the tab is hidden
 
+## The island
+
+The single-player world is a generated island, not the 2004 map. `npm run worldgen -- --seed 1234`
+writes it into map squares 20-25 x 30-35 (`data/src/maps/m2*_3*.jm2`, which the original world does
+not use) plus `data/src/scripts/worldgen/configs/worldgen.constant`. Then `npm run build && npm run build:web`.
+Leave out `--seed` for a random one.
+
+- Terrain: sea, beaches, grassland, swamps, hills and mountains; trees, ore rocks and monsters get better
+  the further you go from the town in the middle; fishing spots along the coast
+- Town: bank booths with bankers, ten shops, a furnace, anvils, a range and a well
+- Everyone who logs in outside the island (new characters, old saves) is moved to the town; new
+  characters skip the tutorial and get a starter kit. Dying respawns you in the town
+  (`data/src/scripts/worldgen/scripts/worldgen.rs2`, `login.rs2`, `death.rs2`)
+- Not changed: quests, spells and teleports still point at places in the old world
+
 ## Modding
 
 World settings (XP rate, members, admin commands) are in `WEB_ENV` at the top of `build.ts`.

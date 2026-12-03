@@ -592,3 +592,15 @@ html.hud-on #hide-message {
 #hud.portrait .hud-rotate {
     display: block;
 }
+
+/* while a big game window is open (bank, shop, character design) keep its edges clear */
+#hud.window-open .hud-dock,
+#hud.window-open .hud-orbs,
+#hud.window-open .hud-more {
+    display: none;
+}
+
+#hud.window-open .hud-panel {
+    bottom: var(--b);
+    max-height: calc(100% - 2 * var(--b));
+}

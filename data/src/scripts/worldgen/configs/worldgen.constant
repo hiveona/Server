@@ -1,0 +1,5 @@
+// written by tools/worldgen/Generate.ts (seed 2004)
+^worldgen_seed = 2004
+^worldgen_spawn = 0_23_32_3_61
+^worldgen_min = 0_20_30_0_0
+^worldgen_max = 3_25_35_63_63

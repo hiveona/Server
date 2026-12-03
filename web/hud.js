@@ -1,4 +1,4 @@
-/* global window, document, localStorage, location, requestAnimationFrame, performance, MouseEvent, KeyboardEvent */
+/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent */
 // Mobile HUD for the single-player web build.
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
@@ -127,6 +127,7 @@
         const mirrors = [];
         let client = null;
         let viewMode = load(VIEW_KEY, 'fill') === 'fit' ? 'fit' : 'fill';
+        let windowOpen = false;
 
         // ---------- sending input to the client ----------
         const toClient = (gx, gy) => {
@@ -474,12 +475,14 @@
             const W = window.innerWidth;
             const H = window.innerHeight;
             const portrait = H > W;
-            const fill = viewMode === 'fill' && !portrait;
+            // windows like the bank, shops and the character designer need the whole picture
+            const fill = viewMode === 'fill' && !portrait && !windowOpen;
             const s = fill ? Math.max(W / VIEW.w, H / VIEW.h) : Math.min(W / VIEW.w, H / VIEW.h);
             const vw = VIEW.w * s;
             const vh = VIEW.h * s;
             // #game becomes a window onto just the 3D view
-            const bx = fill ? 0 : (W - vw) / 2;
+            // with a window open, keep the view to the left so the side panel fits beside it
+            const bx = fill ? 0 : windowOpen && !portrait ? 0 : (W - vw) / 2;
             const by = fill ? 0 : portrait ? 0 : (H - vh) / 2;
             const bw = fill ? W : vw;
             const bh = fill ? H : vh;
@@ -494,7 +497,7 @@
             });
             hud.style.setProperty('--view-bottom', by + bh + 'px');
             // side panel: as big as fits beside the dock
-            const ps = Math.min((H - 96) / SIDE.h, (W - 140) / SIDE.w, 1.45);
+            const ps = windowOpen && !portrait ? Math.max(0.6, Math.min((H - 24) / SIDE.h, (W - vw - 28) / SIDE.w, 1.45)) : Math.min((H - 96) / SIDE.h, (W - 140) / SIDE.w, 1.45);
             hud.style.setProperty('--pw', Math.round(SIDE.w * ps + 16) + 'px');
             hud.style.setProperty('--ph', Math.round(SIDE.h * ps + 16) + 'px');
             hud.classList.toggle('portrait', portrait);
@@ -582,6 +585,13 @@
                 return;
             }
             frameNo++;
+
+            const win = (client.viewportInterfaceId ?? -1) !== -1;
+            if (win !== windowOpen) {
+                windowOpen = win;
+                hud.classList.toggle('window-open', win);
+                fit();
+            }
 
             // which side panel view
             const side = client.sidebarInterfaceId ?? -1;

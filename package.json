@@ -27,7 +27,8 @@
     "sqlite:reset": "prisma migrate reset --force --schema prisma/singleworld/schema.prisma",
     "sqlite:schema": "prisma migrate dev --schema prisma/singleworld/schema.prisma",
     "start": "npm i && tsx src/app.ts",
-    "build:web": "tsx web/build.ts"
+    "build:web": "tsx web/build.ts",
+    "worldgen": "tsx tools/worldgen/Generate.ts"
   },
   "lint-staged": {
     "*.{js,ts}": [

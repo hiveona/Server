@@ -48,6 +48,10 @@ if(inzone(movecoord(^grandtree_jail_coord, 0, 0, -2), movecoord(^grandtree_jail_
     ~grandtree_spawn_charlie;
 }
 
+// single-player: everyone lives on the generated island
+if (~in_generated_world(coord) = false) {
+    ~worldgen_arrive;
+}
 if (%tutorial < ^tutorial_complete & ~in_tutorial_island(coord) = true) {
     ~update_bas;
     @start_tutorial;
