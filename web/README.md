@@ -38,8 +38,11 @@ writes it into map squares 20-25 x 30-35 (`data/src/maps/m2*_3*.jm2`, which the 
 not use) plus `data/src/scripts/worldgen/configs/worldgen.constant`. Then `npm run build && npm run build:web`.
 Leave out `--seed` for a random one.
 
-- Terrain: sea, beaches, grassland, swamps, hills and mountains; trees, ore rocks and monsters get better
-  the further you go from the town in the middle; fishing spots along the coast
+- Terrain: sea with smooth diagonal shores, winding rivers (with bridges) and lakes; beaches, meadows,
+  forests, swamps, hills and mountains with patchy ground and gentle bumps
+- Scenery: grass tufts, flowers, ferns, bushes, mushrooms, stumps, boulders and lily pads, by area
+- Trees grow in clumped forests and line the rivers; ores, trees and monsters suit their surroundings and get
+  better the further you go from the town in the middle; fishing spots on the coast, rivers and lakes
 - Town: bank booths with bankers, ten shops, a furnace, anvils, a range and a well
 - Everyone who logs in outside the island (new characters, old saves) is moved to the town; new
   characters skip the tutorial and get a starter kit. Dying respawns you in the town
