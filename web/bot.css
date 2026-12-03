@@ -59,7 +59,7 @@
 }
 
 .bot-paint {
-    width: 190px;
+    width: 200px;
     padding: 8px 10px;
     box-sizing: border-box;
 }
@@ -315,4 +315,43 @@
     background: var(--bot-bg);
     border: 1px solid var(--bot-edge);
     border-radius: 8px;
+}
+
+.bot-sub-gap {
+    margin-top: 14px;
+}
+
+.bot-note-top {
+    margin: 0 0 10px;
+}
+
+.bot-field[hidden] {
+    display: none !important;
+}
+
+.bot-bar {
+    height: 6px;
+    margin: 6px 0 4px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+.bot-bar i {
+    display: block;
+    height: 100%;
+    background: var(--bot-gold);
+}
+
+.bot-goal-line {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11px;
+}
+
+.bot-goal-line span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

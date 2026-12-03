@@ -29,11 +29,13 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   and fills its 3D view with magenta. `fx.js` draws the recorded world with a depth buffer, textures and distance fog,
   then lays the client's picture over it with the magenta cut out (names, hitsplats, the interface).
   'Renderer: classic' is the default and keeps the 2004 software picture
-- `bot.js` / `bot.css` are bot scripts: a Scripts button under the status box opens a list (Woodcutter, Miner, Fisher,
-  Fighter). Pick a target from what's nearby, set roam size, bank/drop/stop when the bag is full, stop rules and breaks,
-  and the character plays it on its own while a small overlay shows runtime, XP/hr and items/hr. The work runs inside the
-  world (`src/engine/AutoPlay.ts`), driving the same interactions a tap would, so all skill rules apply. Tapping to walk
-  or act stops it, and idle logout is off while a script runs
+- `bot.js` / `bot.css` are auto-play: an Auto button under the status box. Set a goal (Woodcutting, Mining or
+  Fishing to a level, or collect N of an item) and it picks the best tree, rock or fishing spot for your level that is
+  safe to reach (`src/engine/AutoPlayKnowledge.ts` reads the game's own skill tables), uses the best tool in your bag or
+  takes one from the bank, swaps to a better tool and a better spot as you level, and banks what you gather. It never
+  buys anything; if it can't go on (no tool, no bait, low health, can't reach) it stops and says why. "Do something
+  nearby" keeps the simpler pick-a-target mode (also for fighting). The work runs inside the world
+  (`src/engine/AutoPlay.ts`), driving the same interactions a tap would. Tapping to walk or act stops it
 - `hud.js` / `hud.css` are the mobile HUD, styled as pixel-art stonework (carved-stone panels, gold Pixelify Sans lettering
   from `fonts/`, 12x12 pixel icons, no blur): the 3D view fills the screen (or fits it, from More) with a
   HUD on top: one status box (hitpoints, prayer, run), a round minimap with a compass arrow, a labelled
