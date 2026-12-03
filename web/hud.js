@@ -3,7 +3,7 @@
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
 // script scales the canvas so only the 3D view fills the screen, and shows the rest of the
-// classic layout as a modern touch HUD: a status box, a round minimap, a labelled tab bar, a tile
+// classic layout as a pixel-art stone HUD: a status box, a round minimap, a labelled tab bar, a tile
 // inventory and a chat list. Anything that must stay exactly as the game draws it (other side
 // panels, dialogues) is shown as a live copy of that part of the canvas. Taps are passed back
 // to the client at the matching spot, so every game feature keeps working without changing it.
@@ -17,7 +17,7 @@
     const CHAT = { x: 8, y: 352, w: 505, h: 120 };
     const LAYOUT_KEY = 'hud.layout';
     const VIEW_KEY = 'hud.view';
-    const PORTRAIT_FILL = 0.65; // share of a portrait screen the 3D view covers
+    const PORTRAIT_FILL = 1; // share of a portrait screen the 3D view covers (all of it; the HUD floats on top)
 
     // icon paths (24x24, stroked)
     const ICON = {
@@ -96,7 +96,25 @@
     ];
     const XP_KEY = 'hud.xpdrops';
 
-    const COLORS = { red: '#ff6b6b', gre: '#7ee07e', blu: '#8fb3ff', yel: '#ffe066', cya: '#66e3ff', mag: '#ff7cff', whi: '#ffffff', bla: '#cfcfcf', lre: '#ffa060', dre: '#ff7070', dbl: '#8fb3ff', or1: '#ffc040', or2: '#ff9040', or3: '#ff6030', gr1: '#d0ff40', gr2: '#a0ff40', gr3: '#70ff40' };
+    const COLORS = {
+        red: '#ff6b6b',
+        gre: '#7ee07e',
+        blu: '#8fb3ff',
+        yel: '#ffe066',
+        cya: '#66e3ff',
+        mag: '#ff7cff',
+        whi: '#ffffff',
+        bla: '#cfcfcf',
+        lre: '#ffa060',
+        dre: '#ff7070',
+        dbl: '#8fb3ff',
+        or1: '#ffc040',
+        or2: '#ff9040',
+        or3: '#ff6030',
+        gr1: '#d0ff40',
+        gr2: '#a0ff40',
+        gr3: '#70ff40'
+    };
 
     const isTouch = () => /Android|webOS|iPhone|iPad|iPod|BlackBerry|Windows Phone|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 0;
     const load = (key, fallback) => {
@@ -140,7 +158,67 @@
         return e;
     };
 
+    // pixel icons on a 12x12 grid ('#' = filled). Shown at 12 or 24 px so every pixel stays square.
+    const PIXEL = {
+        inventory: ['....####....', '...#....#...', '...#....#...', '.##########.', '.#........#.', '.#..####..#.', '.#........#.', '.#........#.', '.#........#.', '.#........#.', '.##########.', '............'],
+        equipment: ['.##########.', '.#........#.', '.#.######.#.', '.#.######.#.', '.#.######.#.', '.#.######.#.', '.#..####..#.', '..#.####.#..', '..#..##..#..', '...#....#...', '....#..#....', '.....##.....'],
+        stats: ['............', '.........##.', '.........##.', '.....##..##.', '.....##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '.##..##..##.', '############', '............'],
+        menu: ['............', '............', '.##########.', '.##########.', '............', '.##########.', '.##########.', '............', '.##########.', '.##########.', '............', '............'],
+        heart: ['............', '.###....###.', '#####..#####', '############', '############', '############', '.##########.', '..########..', '...######...', '....####....', '.....##.....', '............'],
+        star: ['.....##.....', '.....##.....', '....####....', '....####....', '############', '.##########.', '...######...', '...######...', '..###..###..', '..##....##..', '.##......##.', '............'],
+        run: ['......###...', '.....###....', '....###.....', '...###......', '..#######...', '.......##...', '......##....', '.....##.....', '....##......', '...##.......', '..##........', '............'],
+        map: ['............', '.##..##..##.', '.#.##..##.#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#.##..##.#.', '.##..##..##.', '............', '............'],
+        close: ['##........##', '###......###', '.###....###.', '..###..###..', '...######...', '....####....', '....####....', '...######...', '..###..###..', '.###....###.', '###......###', '##........##'],
+        options: ['....####....', '.#.######.#.', '.##########.', '..###..###..', '.###....###.', '.###....###.', '..###..###..', '.##########.', '.#.######.#.', '....####....', '............', '............'],
+        music: ['.....#######', '.....#######', '.....#.....#', '.....#.....#', '.....#.....#', '.....#.....#', '.....#...###', '.....#..####', '...###..###.', '..####......', '..###.......', '............']
+    };
+
+    // map symbols: original 12x12 pixel art in the stonework palette. Kinds match the points of interest that
+    // tools/worldgen/Generate.ts writes to worldmap/island.json; the order is the priority when symbols crowd together.
+    const MAP_COLOURS = { k: '#17110b', w: '#fff4d6', y: '#f2c440', Y: '#a8761c', g: '#b4b8bc', G: '#6c7076', n: '#9a6430', N: '#5e3c1c', r: '#d8483a', o: '#f08a24', b: '#4f94dc', B: '#2c5c9c', p: '#a764d8', P: '#6a3a96' };
+    const MAP_ICONS = {
+        bank: { label: 'Bank', px: ['............', '....kkkk....', '...kywyyk...', '...kYYYYk...', '..kkkkkkkk..', '.kyywyyyyyk.', '.kYYYYYYYYk.', '.kkkkkkkkkk.', '.kyyyyywyyk.', '.kYYYYYYYYk.', '.kkkkkkkkkk.', '............'] },
+        altar: { label: 'Altar', px: ['.....kk.....', '....kyyk....', 'kkkkyyyykkkk', 'kyyyywwyyyyk', '.kyyywwyyyk.', '..kyyyyyyk..', '.kyyykkyyyk.', '.kyykkkkyyk.', '..kk....kk..', 'kkkkkkkkkkkk', 'kwgggggggGGk', 'kkkkkkkkkkkk'] },
+        store: { label: 'General store', px: ['............', '...kk..kk...', '....kNNk....', '.....kk.....', '...kknnkk...', '..knnnnnnk..', '.knnwnnnnnk.', '.knwnnnnnnk.', '.knnnnnnnnk.', '.knnnnnnnNk.', '..kNnnnnNk..', '...kkkkkk...'] },
+        smithy: { label: 'Smithy', px: ['............', '....kkkk....', '..kkwgggkk..', '.kwggggggGk.', '.kgggggggGk.', '.kkkkggkkkk.', '.kgGkggkGGk.', '.kgGkggkGGk.', '.kggkggkgGk.', '..kgkggkGk..', '...kkkkkk...', '............'] },
+        clothes: { label: 'Clothes', px: ['............', '..kkk..kkk..', '.kbbbkkbbbk.', 'kbbbbbbbbbbk', 'kbbbbbbbbbbk', 'kkkbbbbbbkkk', '..kbbbbbBk..', '..kyyyyyyk..', '..kbbbbbBk..', '..kbbbbbBk..', '..kkkkkkkk..', '............'] },
+        bows: { label: 'Bows', px: ['.kk.........', '.kwnk.......', '.kw.nk......', '.kw..nk.....', '.kw...nk.k..', 'rrwnnnnnnggk', '.kw...nk.k..', '.kw..nk.....', '.kw.nk......', '.kwnk.......', '.kk.........', '............'] },
+        runes: { label: 'Runes', px: ['............', '...kkkkkk...', '..kpwppppk..', '.kpwyyypppk.', '.kppypyppPk.', '.kppyyypppk.', '.kppyypppPk.', '.kppypyppPk.', '.kppyppyPPk.', '..kpPPPPPk..', '...kkkkkk...', '............'] },
+        tackle: { label: 'Fishing tackle', px: ['.....kk.....', '....kwgk.kk.', '.....kgkkrrk', '.....kgkkwwk', '.....kgk.kk.', '.....kgk....', '.k...kgk....', 'kgk..kgk....', 'kggkkkgk....', '.kgggggk....', '..kkkkk.....', '............'] },
+        inn: { label: 'Inn', px: ['............', '..wwwwww....', '.kwwwwwwk...', '.kyyyyyyk...', '.kyyyyyykkk.', '.kyYyyyyk.k.', '.kyYyyyyk.k.', '.kyYyyyykkk.', '.kyYyyyyk...', '.kYYYYYYk...', '.kkkkkkkk...', '............'] },
+        notice: { label: 'Job board', px: ['............', 'kkkkkkkkkkkk', 'knnnnnnnnnNk', 'knwwwknwwwNk', 'knwkwknwkwNk', 'knwwwknwwwNk', 'knnnnnnnnnNk', 'kkkkkkkkkkkk', '..kNk..kNk..', '..kNk..kNk..', '..kNk..kNk..', '..kkk..kkk..'] },
+        quest: { label: 'Quest', px: ['............', '.kkkkkkkkk..', 'kwwwwwwwwwk.', '.kwGGGGGwk..', '.kwwwwwwwk..', '.kwGGGGwwk..', '.kwwwwwwwk..', '.kwGGGGGwk..', '.kwwwwwrrk..', 'kwwwwwwrrwk.', '.kkkkkkkkk..', '............'] },
+        furnace: { label: 'Furnace', px: ['............', '....kkkk....', '..kknnnNkk..', '.knnNnnnNnk.', '.knkkkkkknk.', '.knkkookknk.', '.knkoyyoknk.', '.kNkoywoknk.', '.knkooooknk.', '.kNnkkkknNk.', 'kkkkkkkkkkkk', '............'] },
+        anvil: { label: 'Anvil', px: ['............', '............', 'kkkkkkkkkkk.', 'kwwggggggGk.', '.kkgggggGGk.', '...kkgggkk..', '....kggGk...', '....kggGk...', '...kkggGkk..', '..kgggggGGk.', '..kkkkkkkkk.', '............'] },
+        range: { label: 'Cooking range', px: ['...w...w....', '....w...w...', '...w...w....', '............', '.kkkkkkkkkk.', 'kkwggggggGkk', '.kgggggggGk.', '.kgggggggGk.', '..kGGGGGGk..', '...kkkkkk...', '..o.oyyo.o..', '..ooyooyoo..'] },
+        fishing: { label: 'Fishing spot', px: ['............', '............', '...kkkkk....', '..kbbbbbk..k', '.kbwkbbbbkbk', '.kbbbbbbbbbk', '.kbbbbbbbkbk', '..kBBBBBk..k', '...kkkkk....', '............', '............', '............'] },
+        mine: { label: 'Rocks to mine', px: ['...kkkkkk...', '.kkgwwgggkk.', 'kggkknnkkggk', 'kGk.knnk.kGk', 'kk..knnk..kk', '....knnk....', '....knnk....', '....knNk....', '....knNk....', '....knNk....', '....kNNk....', '.....kk.....'] }
+    };
+    const MAP_KINDS = Object.keys(MAP_ICONS);
+    const mapIcon = kind => {
+        const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        s.setAttribute('viewBox', '0 0 12 12');
+        s.setAttribute('aria-hidden', 'true');
+        s.setAttribute('shape-rendering', 'crispEdges');
+        s.classList.add('hud-mapicon');
+        let rects = '';
+        MAP_ICONS[kind].px.forEach((row, y) => [...row].forEach((c, x) => MAP_COLOURS[c] && (rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${MAP_COLOURS[c]}"/>`)));
+        s.innerHTML = rects;
+        return s;
+    };
+
     const icon = (name, fill = false) => {
+        if (PIXEL[name]) {
+            const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            s.setAttribute('viewBox', '0 0 12 12');
+            s.setAttribute('aria-hidden', 'true');
+            s.setAttribute('shape-rendering', 'crispEdges');
+            s.classList.add('hud-px');
+            let rects = '';
+            PIXEL[name].forEach((row, y) => [...row].forEach((c, x) => c === '#' && (rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`)));
+            s.innerHTML = `<g fill="currentColor">${rects}</g>`;
+            return s;
+        }
         const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         s.setAttribute('viewBox', '0 0 24 24');
         s.setAttribute('aria-hidden', 'true');
@@ -175,16 +253,44 @@
         // The client works out what is under the cursor once per frame and a click uses that list,
         // so move the cursor there first and click a few frames later.
         const hover = (gx, gy) => client && game.dispatchEvent(new MouseEvent('mousemove', toClient(gx, gy)));
-        const HOVER_MS = 80;
+        // Waiting a fixed time isn't enough: when the game is slow (a busy phone, the GPU renderer) a frame can
+        // take longer than that, the click then uses the list for wherever the finger last was in the world,
+        // and the character walks there. So wait until the game has drawn twice since the cursor moved.
+        // (hud's frame loop wraps the game's draw() so every frame it draws is counted.)
+        let draws = 0;
+        const countDraws = () => {
+            if (!client || client.hudDraws) return;
+            const draw = client.draw;
+            client.draw = function (...args) {
+                draws++;
+                return draw.apply(this, args);
+            };
+            client.hudDraws = true;
+        };
+        const afterDraws = (since, n, fn, started = performance.now()) => {
+            countDraws();
+            if (draws - since >= n || performance.now() - started > 1500) fn();
+            else requestAnimationFrame(() => afterDraws(since, n, fn, started));
+        };
 
         // a click at a point on the classic 789x532 layout. On phones the client decides left vs
         // right click from how long the finger was down, so set that up too.
-        const click = (gx, gy, right = false, hovered = 0) => {
+        // hoveredAt: the draw count when the cursor was already moved there (null = move it now)
+        const click = (gx, gy, right = false, hoveredAt = null, tries = 0) => {
             if (!client) return;
-            const wait = HOVER_MS - (performance.now() - hovered);
-            if (wait > 0) {
-                hover(gx, gy);
-                setTimeout(() => click(gx, gy, right, performance.now() - HOVER_MS), wait);
+            countDraws();
+            if (hoveredAt === null || draws - hoveredAt < 2) {
+                if (hoveredAt === null) {
+                    hover(gx, gy);
+                    hoveredAt = draws;
+                }
+                afterDraws(hoveredAt, 2, () => click(gx, gy, right, -Infinity, tries));
+                return;
+            }
+            // something else moved the game's cursor meanwhile (the browser's own mouse events after a touch):
+            // put it back and wait again, so the click never uses the list for some other spot
+            if (tries < 3 && (Math.abs(client.mouseX - gx) > 2 || Math.abs(client.mouseY - gy) > 2)) {
+                click(gx, gy, right, null, tries + 1);
                 return;
             }
             const p = toClient(gx, gy);
@@ -228,14 +334,20 @@
             };
             node.addEventListener('pointerdown', e => {
                 e.preventDefault();
+                // the minimap walks where you tap it, so a slightly missed tap on one of its rim buttons does nothing
+                if (node.closest('.hud-map') && nearHud(e.clientX, e.clientY, '.hud-mapwrap button')) {
+                    start = null;
+                    return;
+                }
                 node.setPointerCapture?.(e.pointerId);
-                start = { x: e.clientX, y: e.clientY, p: point(e), t: performance.now() };
+                countDraws();
+                start = { x: e.clientX, y: e.clientY, p: point(e), d: draws };
                 hover(start.p.x, start.p.y);
                 held = false;
                 clearTimeout(timer);
                 timer = setTimeout(() => {
                     held = true;
-                    click(start.p.x, start.p.y, true, start.t);
+                    click(start.p.x, start.p.y, true, start.d);
                     navigator.vibrate?.(15);
                 }, 300); // same hold time as the 3D view
             });
@@ -246,7 +358,7 @@
                 clearTimeout(timer);
                 if (!start) return;
                 const moved = Math.hypot(e.clientX - start.x, e.clientY - start.y) > 12;
-                if (!held && !moved) click(start.p.x, start.p.y, false, start.t);
+                if (!held && !moved) click(start.p.x, start.p.y, false, start.d);
                 start = null;
             });
             node.addEventListener('pointercancel', () => (clearTimeout(timer), (start = null)));
@@ -280,7 +392,16 @@
         const hp = stat('hp', 'heart');
         const pray = stat('pray', 'star');
         const run = stat('run', 'run');
-        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Hitpoints, prayer and run energy: open skills', onclick: () => openGroup('skills') }, hp, pray, run));
+        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Hitpoints and prayer: open skills', onclick: () => openGroup('skills') }, hp, pray, run));
+        // the run bar is its own switch: tap it to run or walk (the client presses the Run tab's button for us)
+        run.setAttribute('role', 'switch');
+        run.setAttribute('aria-label', 'Run');
+        run.addEventListener('click', e => {
+            e.stopPropagation();
+            if (!client) return;
+            client.pendingRunMode = client.varps?.[173] === 1 ? 0 : 1;
+            navigator.vibrate?.(10);
+        });
 
         // minimap: a clean circle with your arrow, a compass "N" on the rim, the area name and a world map button
         const northBadge = el('button', { class: 'hud-north', 'aria-label': 'Compass: tap to face north' }, 'N');
@@ -290,46 +411,318 @@
         youArrow.setAttribute('aria-hidden', 'true');
         youArrow.classList.add('hud-you');
         youArrow.innerHTML = '<path d="M12 3l7 17-7-4-7 4z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/>';
-        const mapBox = el('div', { class: 'hud-map hud-glass' }, mirror(MAP), el('div', { class: 'hud-map-shade', 'aria-hidden': 'true' }), youArrow, northBadge);
+        const mmLayer = el('div', { class: 'hud-mm-icons', 'aria-hidden': 'true' });
+        const mapBox = el('div', { class: 'hud-map hud-glass' }, mirror(MAP), mmLayer, el('div', { class: 'hud-map-shade', 'aria-hidden': 'true' }), youArrow, northBadge);
         const areaLabel = el('div', { class: 'hud-area hud-glass', hidden: '' }, '');
         const worldButton = el('button', { class: 'hud-map-btn hud-glass', 'aria-label': 'World map', onclick: () => setWorldMap(!worldOpen) }, icon('map'));
-        hud.append(el('div', { class: 'hud-mapwrap' }, mapBox, areaLabel, worldButton));
+        // minimap zoom: the client draws the ground smaller, so you see further around you
+        const MM_ZOOMS = [1, 1.5, 2];
+        let mmZoom = MM_ZOOMS.indexOf(Number(load('hud.minimapZoom', 1)));
+        if (mmZoom < 0) mmZoom = 0;
+        const mmIn = el('button', { class: 'hud-mm-zoom in hud-glass', 'aria-label': 'Minimap: zoom in', onclick: () => setMmZoom(mmZoom - 1) }, '+');
+        const mmOut = el('button', { class: 'hud-mm-zoom out hud-glass', 'aria-label': 'Minimap: see further', onclick: () => setMmZoom(mmZoom + 1) }, '−');
+        const setMmZoom = i => {
+            mmZoom = Math.max(0, Math.min(MM_ZOOMS.length - 1, i));
+            store('hud.minimapZoom', String(MM_ZOOMS[mmZoom]));
+            mmIn.disabled = mmZoom === 0;
+            mmOut.disabled = mmZoom === MM_ZOOMS.length - 1;
+        };
+        setMmZoom(mmZoom);
+        hud.append(el('div', { class: 'hud-mapwrap' }, mapBox, areaLabel, worldButton, mmIn, mmOut));
+
+        // minimap symbols, placed with the same maths the client uses for its own map dots
+        const mmIcons = new Map();
+        const MM_CENTRE = { x: 655 - MAP.x, y: 88 - MAP.y }; // your white dot, in MAP pixels
+        const MM_RADIUS = 54;
+        const drawMinimapIcons = () => {
+            const me = client?.localPlayer;
+            if (!island || !me) return;
+            const yaw = (((client.orbitCameraYaw || 0) + (client.minimapAnticheatAngle || 0)) & 0x7ff) * ((2 * Math.PI) / 2048);
+            const sin = Math.sin(yaw);
+            const cos = Math.cos(yaw);
+            const zoom = (((client.minimapZoom || 0) + 256) * (client.minimapScale || 1)) / 256;
+            const reach = (MM_RADIUS * zoom) / 4 + 2; // tiles
+            const meX = (me.x >> 7) + client.sceneBaseTileX;
+            const meZ = (me.z >> 7) + client.sceneBaseTileZ;
+            const placed = [];
+            const gap = (13 * MAP.w) / Math.max(1, mmLayer.clientWidth); // symbols don't overlap on screen
+            for (const p of island.pois || []) {
+                let node = mmIcons.get(p);
+                const near = shown(p.kind) && Math.abs(p.x - meX) < reach && Math.abs(p.z - meZ) < reach;
+                if (!near) {
+                    if (node) node.style.display = 'none';
+                    continue;
+                }
+                // fine units (1/32 tile, like the client's minimap) from you to the middle of the tile
+                const dx = ((p.x - client.sceneBaseTileX) * 128 + 64 - me.x) / 32;
+                const dy = ((p.z - client.sceneBaseTileZ) * 128 + 64 - me.z) / 32;
+                const x = (dy * sin + dx * cos) / zoom;
+                const y = (dy * cos - dx * sin) / zoom;
+                const show = Math.hypot(x, y) < MM_RADIUS && !placed.some(q => Math.abs(q.x - x) < gap && Math.abs(q.y - y) < gap);
+                if (!node) {
+                    node = mapIcon(p.kind);
+                    mmIcons.set(p, node);
+                    mmLayer.append(node);
+                }
+                node.style.display = show ? '' : 'none';
+                if (!show) continue;
+                placed.push({ x, y });
+                node.style.left = ((MM_CENTRE.x + x) / MAP.w) * 100 + '%';
+                node.style.top = ((MM_CENTRE.y - y) / MAP.h) * 100 + '%';
+            }
+        };
 
         // world map of the generated island
         let island = null;
         const build = typeof BUILD !== 'undefined' ? BUILD : String(Date.now()); // eslint-disable-line no-undef
         fetch('worldmap/island.json?v=' + build)
             .then(r => (r.ok ? r.json() : null))
-            .then(j => (island = j))
+            .then(j => {
+                island = j;
+                island.pois = (island.pois || []).filter(p => MAP_ICONS[p.kind]).sort((a, b) => MAP_KINDS.indexOf(a.kind) - MAP_KINDS.indexOf(b.kind));
+                buildWorldIcons();
+                drawWorld();
+            })
             .catch(() => {});
+        // ---------- world map: pinch or buttons to zoom, drag to look around, symbols for useful places ----------
+        const HIDDEN_KEY = 'hud.mapHidden';
+        let hiddenKinds = new Set(String(load(HIDDEN_KEY, '')).split(',').filter(Boolean));
+        const shown = kind => MAP_ICONS[kind] && !hiddenKinds.has(kind);
+        const wmView = el('div', { class: 'hud-wm-view' });
+        const wmImg = el('img', { class: 'hud-wm-img', src: 'worldmap/island.png?v=' + build, alt: 'Map of the island', draggable: 'false' });
+        const wmLayer = el('div', { class: 'hud-wm-layer' });
         const youMarker = el('div', { class: 'hud-wm-you' }, el('span', {}, 'You'));
-        const worldImg = el('img', { src: 'worldmap/island.png?v=' + build, alt: 'Map of the island' });
-        const legend = [
-            ['#468036', 'Forest'],
-            ['#8a8880', 'Mountains'],
-            ['#e29230', 'Ore rocks'],
-            ['#3a76b2', 'Rivers and lakes'],
-            ['#845c34', 'Bridges'],
-            ['#c4b68e', 'Town']
-        ].map(([c, t]) => {
-            const dot = el('i', {});
-            dot.style.background = c;
-            return el('span', {}, dot, t);
-        });
+        const wmTip = el('div', { class: 'hud-wm-tip', hidden: '' });
+        wmView.append(wmImg, wmLayer, youMarker, wmTip);
+        const zoomBtn = (label, text, fn) => el('button', { class: 'hud-wm-btn', 'aria-label': label, onclick: fn }, text);
+        const wmLegend = el('div', { class: 'hud-wm-legend' });
         const worldMap = el(
             'section',
             { class: 'hud-worldmap hud-glass', 'aria-label': 'World map', hidden: '' },
-            el('div', { class: 'hud-panel-head' }, el('h2', {}, 'The island'), el('button', { class: 'hud-wm-close', 'aria-label': 'Close map', onclick: () => setWorldMap(false) }, icon('close'))),
-            el('div', { class: 'hud-wm-frame' }, worldImg, youMarker),
-            el('div', { class: 'hud-wm-legend' }, ...legend),
-            el('p', { class: 'hud-muted' }, 'Further from town means tougher monsters and better trees and ores.')
+            el(
+                'div',
+                { class: 'hud-panel-head' },
+                el('h2', {}, 'Wenmoor'),
+                el(
+                    'div',
+                    { class: 'hud-wm-tools' },
+                    zoomBtn('Zoom out', '−', () => zoomBy(1 / 1.6)),
+                    zoomBtn('Zoom in', '+', () => zoomBy(1.6)),
+                    zoomBtn('Centre on me', '◎', () => centreOnMe()),
+                    el('button', { class: 'hud-wm-close', 'aria-label': 'Close map', onclick: () => setWorldMap(false) }, icon('close'))
+                )
+            ),
+            wmView,
+            wmLegend
         );
         hud.append(worldMap);
+
+        // the view: `scale` screen pixels per tile, centred on island tile (cx, cz) (z counts up to the north)
+        const wm = { scale: 2, cx: 0, cz: 0, w: 1, h: 1, ready: false };
+        const MAX_SCALE = 12;
+        const minScale = () => Math.min(wm.w, wm.h) / (island ? island.size : 384);
+        const clampView = () => {
+            const size = island ? island.size : 384;
+            wm.scale = Math.max(minScale(), Math.min(MAX_SCALE, wm.scale));
+            const hw = wm.w / 2 / wm.scale;
+            const hh = wm.h / 2 / wm.scale;
+            wm.cx = hw * 2 >= size ? size / 2 : Math.max(hw, Math.min(size - hw, wm.cx));
+            wm.cz = hh * 2 >= size ? size / 2 : Math.max(hh, Math.min(size - hh, wm.cz));
+        };
+        // island tile -> pixel in the view
+        const toView = (x, z) => ({ x: wm.w / 2 + (x - wm.cx) * wm.scale, y: wm.h / 2 - (z - wm.cz) * wm.scale });
+        const wmIcons = [];
+        const buildWorldIcons = () => {
+            wmLayer.textContent = '';
+            wmIcons.length = 0;
+            if (!island) return;
+            for (const l of island.labels || []) {
+                const node = el('div', { class: 'hud-wm-label' }, l.name);
+                wmLayer.append(node);
+                wmIcons.push({ node, label: true, x: l.x - island.originX, z: l.z - island.originZ });
+            }
+            const pois = (island.pois || []).filter(p => MAP_ICONS[p.kind]).sort((a, b) => MAP_KINDS.indexOf(a.kind) - MAP_KINDS.indexOf(b.kind));
+            for (const p of pois) {
+                const node = el('button', { class: 'hud-wm-poi', 'aria-label': p.name }, mapIcon(p.kind));
+                node.addEventListener('click', e => {
+                    e.stopPropagation();
+                    showTip(p, node);
+                });
+                wmLayer.append(node);
+                wmIcons.push({ node, poi: p, x: p.x - island.originX + 0.5, z: p.z - island.originZ + 0.5 });
+            }
+            // the legend doubles as a filter
+            wmLegend.textContent = '';
+            for (const kind of MAP_KINDS.filter(k => pois.some(p => p.kind === k))) {
+                const chip = el('button', { class: 'hud-wm-chip', 'aria-pressed': String(shown(kind)) }, mapIcon(kind), MAP_ICONS[kind].label);
+                chip.addEventListener('click', () => {
+                    if (hiddenKinds.has(kind)) hiddenKinds.delete(kind);
+                    else hiddenKinds.add(kind);
+                    store(HIDDEN_KEY, [...hiddenKinds].join(','));
+                    chip.setAttribute('aria-pressed', String(shown(kind)));
+                    drawWorld();
+                });
+                wmLegend.append(chip);
+            }
+        };
+        let tipFor = null;
+        const showTip = (p, node) => {
+            tipFor = p;
+            wmTip.textContent = p.name;
+            wmTip.hidden = false;
+            placeTip(node);
+        };
+        const placeTip = node => {
+            wmTip.style.left = node.style.left;
+            wmTip.style.top = node.style.top;
+        };
+        const drawWorld = () => {
+            if (!island || worldMap.hidden) return;
+            const r = wmView.getBoundingClientRect();
+            if (!r.width) return;
+            wm.w = r.width;
+            wm.h = r.height;
+            if (!wm.ready) {
+                wm.ready = true;
+                const t = playerTile();
+                wm.scale = Number(load('hud.mapScale', 3)) || 3;
+                wm.cx = t ? t.x - island.originX : island.town[0] - island.originX;
+                wm.cz = t ? t.z - island.originZ : island.town[1] - island.originZ;
+            }
+            clampView();
+            const size = island.size;
+            const tl = toView(0, size);
+            wmImg.style.width = wmImg.style.height = size * wm.scale + 'px';
+            wmImg.style.transform = `translate(${tl.x}px, ${tl.y}px)`;
+            // symbols keep their size; when they crowd together, the more useful one wins
+            const placed = [];
+            const gap = 15;
+            for (const it of wmIcons) {
+                const p = toView(it.x, it.z);
+                let show = p.x > -20 && p.y > -20 && p.x < wm.w + 20 && p.y < wm.h + 20;
+                if (show && it.poi) {
+                    show = shown(it.poi.kind) && !placed.some(q => Math.abs(q.x - p.x) < gap && Math.abs(q.y - p.y) < gap);
+                    if (show) placed.push(p);
+                }
+                it.node.hidden = !show;
+                if (show) {
+                    it.node.style.left = p.x + 'px';
+                    it.node.style.top = p.y + 'px';
+                }
+                if (it.poi && it.poi === tipFor) {
+                    if (show) placeTip(it.node);
+                    else wmTip.hidden = true;
+                }
+            }
+            const t = playerTile();
+            youMarker.hidden = !t;
+            if (t) {
+                const p = toView(t.x - island.originX + 0.5, t.z - island.originZ + 0.5);
+                youMarker.style.left = p.x + 'px';
+                youMarker.style.top = p.y + 'px';
+            }
+        };
+        const zoomAt = (factor, px, py) => {
+            // keep the point under (px, py) where it is
+            const before = { x: wm.cx + (px - wm.w / 2) / wm.scale, z: wm.cz - (py - wm.h / 2) / wm.scale };
+            wm.scale = Math.max(minScale(), Math.min(MAX_SCALE, wm.scale * factor));
+            wm.cx = before.x - (px - wm.w / 2) / wm.scale;
+            wm.cz = before.z + (py - wm.h / 2) / wm.scale;
+            store('hud.mapScale', String(wm.scale));
+            drawWorld();
+        };
+        const zoomBy = f => zoomAt(f, wm.w / 2, wm.h / 2);
+        const centreOnMe = () => {
+            const t = playerTile();
+            if (!t || !island) return;
+            wm.cx = t.x - island.originX;
+            wm.cz = t.z - island.originZ;
+            drawWorld();
+        };
+        // one finger drags, two fingers pinch; a mouse wheel zooms on desktop
+        const fingers = new Map();
+        let pinch = null;
+        let dragged = false;
+        wmView.addEventListener('pointerdown', e => {
+            if (e.target.closest('.hud-wm-poi')) return;
+            wmView.setPointerCapture?.(e.pointerId);
+            fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+            dragged = false;
+            pinch = null;
+        });
+        wmView.addEventListener('pointermove', e => {
+            const f = fingers.get(e.pointerId);
+            if (!f) return;
+            const r = wmView.getBoundingClientRect();
+            if (fingers.size >= 2) {
+                f.x = e.clientX;
+                f.y = e.clientY;
+                const [a, b] = [...fingers.values()];
+                const dist = Math.hypot(a.x - b.x, a.y - b.y);
+                const mid = { x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top };
+                if (pinch) {
+                    wm.cx -= (mid.x - pinch.mid.x) / wm.scale;
+                    wm.cz += (mid.y - pinch.mid.y) / wm.scale;
+                    zoomAt(dist / pinch.dist, mid.x, mid.y);
+                }
+                pinch = { dist: Math.max(1, dist), mid };
+                dragged = true;
+                return;
+            }
+            const dx = e.clientX - f.x;
+            const dy = e.clientY - f.y;
+            if (!dragged && Math.hypot(dx, dy) < 6) return;
+            dragged = true;
+            f.x = e.clientX;
+            f.y = e.clientY;
+            wm.cx -= dx / wm.scale;
+            wm.cz += dy / wm.scale;
+            drawWorld();
+        });
+        const lift = e => {
+            fingers.delete(e.pointerId);
+            pinch = null;
+            if (!dragged && fingers.size === 0 && !e.target.closest('.hud-wm-poi')) {
+                tipFor = null;
+                wmTip.hidden = true;
+            }
+        };
+        wmView.addEventListener('pointerup', lift);
+        wmView.addEventListener('pointercancel', lift);
+        wmView.addEventListener(
+            'wheel',
+            e => {
+                e.preventDefault();
+                const r = wmView.getBoundingClientRect();
+                zoomAt(e.deltaY < 0 ? 1.25 : 0.8, e.clientX - r.left, e.clientY - r.top);
+            },
+            { passive: false }
+        );
+        // double tap zooms in
+        let lastTap = 0;
+        wmView.addEventListener('pointerup', e => {
+            if (dragged || e.target.closest('.hud-wm-poi')) return;
+            const now = performance.now();
+            if (now - lastTap < 300) {
+                const r = wmView.getBoundingClientRect();
+                zoomAt(2, e.clientX - r.left, e.clientY - r.top);
+                lastTap = 0;
+            } else lastTap = now;
+        });
+        window.addEventListener('resize', () => drawWorld());
+
         let worldOpen = false;
         const setWorldMap = open => {
             worldOpen = open;
             worldMap.hidden = !open;
             worldButton.classList.toggle('on', open);
+            hud.classList.toggle('world-open', open);
+            if (open) {
+                wm.ready = false; // open on where you are
+                tipFor = null;
+                wmTip.hidden = true;
+                requestAnimationFrame(drawWorld);
+            }
         };
 
         // where you are, as island tile coordinates
@@ -347,7 +740,7 @@
             const dx = t.x - island.town[0];
             const dz = t.z - island.town[1];
             const d = Math.hypot(dx, dz);
-            if (d < island.townRadius + 4) return 'Island town';
+            if (d < island.townRadius + 4) return 'Brackenford';
             const cols = island.size / island.cell;
             const code = island.areas[Math.floor(lz / island.cell) * cols + Math.floor(lx / island.cell)];
             const kind = AREA[code] || 'wilds';
@@ -515,7 +908,14 @@
         });
         const log = el('div', { class: 'hud-log' });
         const dialogue = el('div', { class: 'hud-dialogue' }, mirror(CHAT));
-        const chat = el('section', { class: 'hud-chat hud-glass', 'aria-label': 'Chat', hidden: '' }, el('button', { class: 'hud-close hud-glass', 'aria-label': 'Close chat', onclick: () => setChat(false, true) }, icon('close')), log, dialogue, form);
+        const chat = el(
+            'section',
+            { class: 'hud-chat hud-glass', 'aria-label': 'Chat', hidden: '' },
+            el('button', { class: 'hud-close hud-glass', 'aria-label': 'Close chat', onclick: () => setChat(false, true) }, icon('close')),
+            log,
+            dialogue,
+            form
+        );
         hud.append(chat);
 
         // options menu
@@ -525,6 +925,73 @@
         hud.append(menuLayer);
 
         document.body.append(hud);
+
+        // ---------- taps on the HUD never reach the 3D world ----------
+        // Two ways a tap meant for the HUD used to walk the character: a finger landing just off a button or panel
+        // edge (or on a message box, which lets taps through), and the browser's "ghost" mouse click that follows a
+        // touch, which lands on the game when the HUD element under the finger closed itself on touch.
+        const GUARD_PX = 14;
+        const GUARDED = '.hud-status, .hud-mapwrap button, .hud-dock, .hud-panel, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
+        function nearHud(x, y, selector = GUARDED) {
+            for (const n of hud.querySelectorAll(selector)) {
+                if (n.offsetParent === null || n.closest('[hidden]')) continue;
+                const r = n.getBoundingClientRect();
+                if (!r.width || !r.height) continue;
+                if (x >= r.left - GUARD_PX && x <= r.right + GUARD_PX && y >= r.top - GUARD_PX && y <= r.bottom + GUARD_PX) return true;
+            }
+            return false;
+        }
+        const onGame = e => !hud.contains(e.target) && e.target instanceof HTMLCanvasElement;
+        const guardedTouches = new Set();
+        let hudTouchedAt = -1e9;
+        window.addEventListener(
+            'touchstart',
+            e => {
+                if (!onGame(e)) {
+                    if (hud.contains(e.target)) hudTouchedAt = performance.now();
+                    return;
+                }
+                const t = e.changedTouches[0];
+                // a second finger joining a guarded touch is guarded too; big game windows (bank, shop) sit
+                // right beside the HUD, so near-misses aren't guarded while one is open
+                const guard = guardedTouches.size > 0 || (client?.ingame && !windowOpen && nearHud(t.clientX, t.clientY));
+                if (guard) {
+                    for (const c of e.changedTouches) guardedTouches.add(c.identifier);
+                    hudTouchedAt = performance.now();
+                    e.stopImmediatePropagation();
+                    e.preventDefault();
+                }
+            },
+            { capture: true, passive: false }
+        );
+        for (const type of ['touchmove', 'touchend', 'touchcancel']) {
+            window.addEventListener(
+                type,
+                e => {
+                    const mine = [...e.changedTouches].filter(c => guardedTouches.has(c.identifier));
+                    if (!mine.length) return;
+                    if (type !== 'touchmove') for (const c of mine) guardedTouches.delete(c.identifier);
+                    hudTouchedAt = performance.now();
+                    e.stopImmediatePropagation();
+                    e.preventDefault(); // also stops the ghost mouse click
+                },
+                { capture: true, passive: false }
+            );
+        }
+        // the browser's own mouse events right after a HUD touch (ours, from click(), are untrusted and pass).
+        // Besides clicking, they move the game's cursor, which decides what the next click does
+        for (const type of ['mousedown', 'mouseup', 'click', 'mousemove', 'mouseover', 'mouseout', 'mouseenter', 'mouseleave']) {
+            window.addEventListener(
+                type,
+                e => {
+                    if (e.isTrusted && onGame(e) && performance.now() - hudTouchedAt < 700) {
+                        e.stopImmediatePropagation();
+                        e.preventDefault();
+                    }
+                },
+                true
+            );
+        }
 
         // ---------- behaviour ----------
         let panelTab = null; // tab shown in the side panel, or 'side' for a server-opened side interface
@@ -687,9 +1154,8 @@
             const portrait = H > W;
             // windows like the bank, shops and the character designer need the whole picture
             const fill = viewMode === 'fill' && !windowOpen;
-            // The 3D view is a wide 512x334 picture. Filling a tall portrait screen with it would zoom
-            // in ~8x and crop most of it away, so in portrait it covers the top part of the screen
-            // (PORTRAIT_FILL of the height) and the controls sit in the space below.
+            // The 3D view is a wide 512x334 picture. In portrait it fills the whole screen height
+            // (PORTRAIT_FILL), cropping the sides; pinch to zoom out for a wider look.
             const fillH = portrait ? Math.min(H, Math.max(W * (VIEW.h / VIEW.w), H * PORTRAIT_FILL)) : H;
             const s = fill ? Math.max(W / VIEW.w, fillH / VIEW.h) : Math.min(W / VIEW.w, H / VIEW.h);
             const vw = VIEW.w * s;
@@ -762,7 +1228,16 @@
                     stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
                 }
                 // the outer edge belongs to the neighbouring slots
-                for (let k = 0; k < 36; k++) for (const [x, y] of [[k, 0], [k, 35], [0, k], [35, k], [k, 34], [34, k]]) out[(y * 36 + x) * 4 + 3] = 0;
+                for (let k = 0; k < 36; k++)
+                    for (const [x, y] of [
+                        [k, 0],
+                        [k, 35],
+                        [0, k],
+                        [35, k],
+                        [k, 34],
+                        [34, k]
+                    ])
+                        out[(y * 36 + x) * 4 + 3] = 0;
                 const filled = solid > 40;
                 if (filled) used++;
                 s.ctx.putImageData(img, 0, 0);
@@ -823,6 +1298,7 @@
             requestAnimationFrame(frame);
             client = window.gameClient || null;
             if (!client) return;
+            countDraws();
             if (!client.hudPatched) {
                 // the client uses different maths when it thinks it is fullscreen; the HUD handles that itself
                 client.isFullScreen = () => false;
@@ -864,6 +1340,9 @@
             if (tiles && !client.menuVisible && frameNo % 3 === 0) updateInventory();
             if (!tiles && panelTab !== null && !client.menuVisible && frameNo % 3 === 0) updatePanel();
 
+            if (client.minimapScale !== MM_ZOOMS[mmZoom]) client.minimapScale = MM_ZOOMS[mmZoom];
+            if (mapBox.offsetParent !== null) drawMinimapIcons();
+
             // compass: the N sits on the rim where north is
             hud.style.setProperty('--north', ((client.orbitCameraYaw || 0) * 360) / 2048 + 'deg');
             if (frameNo % 15 === 0) {
@@ -879,10 +1358,7 @@
                         areaTimer = setTimeout(() => (areaLabel.hidden = true), 4000);
                     }
                 }
-                if (worldOpen && island && t) {
-                    youMarker.style.left = ((t.x - island.originX) / island.size) * 100 + '%';
-                    youMarker.style.top = (1 - (t.z - island.originZ) / island.size) * 100 + '%';
-                }
+                if (worldOpen) drawWorld();
             }
 
             // tab buttons: enabled, selected, flashing (tutorial)
@@ -958,6 +1434,11 @@
                 setRing(pray, lvl[5], base[5]);
             }
             setRing(run, client.energy ?? 0, 100);
+            const running = client.varps?.[173] === 1;
+            if (run.classList.contains('off') === running) {
+                run.classList.toggle('off', !running);
+                run.setAttribute('aria-checked', String(running));
+            }
 
             // options menu
             if (client.menuVisible && !menuShown) showMenu();

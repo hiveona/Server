@@ -29,3 +29,6 @@
 
 [opnpc1,bf_rosalind]
 ~townjob_talk(5, "Fancy a new look? I have just the thing.");
+
+[opnpc1,bf_nell]
+~townjob_talk(11, "Fresh off the boats this morning! What'll it be?");

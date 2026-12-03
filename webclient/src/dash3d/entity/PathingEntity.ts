@@ -54,6 +54,7 @@ export default abstract class PathingEntity extends Entity {
     dstYaw: number = 0;
     routeLength: number = 0;
     routeFlagX: Int32Array = new Int32Array(10);
+    stepFraction: number = 0; // custom: fractional walking step
     routeFlagZ: Int32Array = new Int32Array(10);
     routeRun: boolean[] = new TypedArray1d(10, false);
     seqTrigger: number = 0;
