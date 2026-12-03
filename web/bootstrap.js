@@ -28,6 +28,10 @@
             waiting.splice(0).forEach(fn => fn());
             return;
         }
+        if (msg.type === 'bot') {
+            window.dispatchEvent(new CustomEvent('sp-bot', { detail: msg }));
+            return;
+        }
         const sock = sockets.get(msg.id);
         if (!sock) return;
         if (msg.type === 'data') {
@@ -38,6 +42,9 @@
             sock._remoteClose();
         }
     };
+    // bot scripts (web/bot.js) talk to the world through this
+    window.singlePlayerBot = cmd => ready && world.postMessage({ type: 'bot', cmd });
+
     world.onerror = e => {
         console.error('[single-player] world error', e.message || e);
         window.dispatchEvent(new CustomEvent('sp-error', { detail: 'World: ' + (e.message || 'failed to start') }));
