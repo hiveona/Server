@@ -21,6 +21,7 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   mounts `game.pack.gz` and saves `data/players/*` to IndexedDB
 - `bootstrap.js` starts the worker, swaps `window.WebSocket` for a local one and maps
   the client's cache URLs to static files
+- `fx.js` draws the game through a WebGL shader: color grading, bloom, vignette, day/night
 - Saves happen on logout, every 30 seconds, and when the tab is hidden
 
 ## Modding
