@@ -1786,3 +1786,353 @@ html.hud-on #hide-message {
     width: 16px;
     height: 17px;
 }
+
+/* ---------- bank: one big stone sheet over the classic window ---------- */
+#hud.bank-open > *:not(.hud-bank, .hud-chat, .hud-menu-layer, .hud-xp, .hud-level) {
+    display: none !important;
+}
+
+html.bank-open .bot {
+    display: none !important;
+}
+
+.hud-bank {
+    position: absolute;
+    inset: max(8px, env(safe-area-inset-top)) var(--r) var(--b) var(--l);
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+#hud.portrait .hud-bank {
+    inset: 0;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.hud-bank .hud-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+}
+
+.hud-bank .hud-panel-head h2 {
+    font-size: 18px;
+}
+
+.hud-bank .hud-panel-head h2 span {
+    font-size: 13px;
+    font-weight: 400;
+    margin-left: 6px;
+}
+
+.hud-bank-tools {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+}
+
+#hud .hud-bank-amount {
+    flex: 1;
+}
+
+#hud .hud-bank-amount button {
+    min-width: 0;
+}
+
+#hud .hud-bank-deposit {
+    white-space: nowrap;
+}
+
+#hud .hud-bank-search {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 0;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    text-shadow: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+#hud .hud-bank-search::placeholder {
+    color: var(--muted);
+}
+
+#hud .hud-bank-note,
+#hud .hud-bank-amount {
+    flex: none;
+    padding: 3px;
+}
+
+#hud .hud-bank-note button,
+#hud .hud-bank-amount button {
+    min-height: 34px;
+    min-width: 44px;
+    padding: 0 8px;
+    font-size: 14px;
+}
+
+.hud-bank-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: none;
+}
+
+#hud .hud-bank-tabs button {
+    flex: none;
+    min-height: 36px;
+    padding: 0 12px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font-size: 14px;
+}
+
+#hud .hud-bank-tabs button.on {
+    background: var(--on);
+    box-shadow: inset 0 0 0 var(--px) var(--on-hi);
+    color: var(--accent);
+}
+
+.hud-bank-main {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    padding: 6px;
+}
+
+.hud-bank-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 4px;
+    align-content: start;
+}
+
+.hud-bank-grid.bag {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+#hud .hud-bank-slot {
+    position: relative;
+    aspect-ratio: 1;
+    padding: 0;
+    border: none;
+    background: #2f261c;
+    box-shadow: var(--bevel);
+    display: grid;
+    place-items: center;
+    touch-action: manipulation;
+}
+
+#hud .hud-bank-slot:active {
+    background: var(--on);
+}
+
+.hud-item-icon {
+    width: 72%;
+    height: auto;
+    image-rendering: pixelated;
+    pointer-events: none;
+}
+
+.hud-bank-count {
+    position: absolute;
+    left: 3px;
+    top: 1px;
+    font-size: 12px;
+    color: #ffff00;
+    text-shadow: 1px 1px 0 #000;
+    pointer-events: none;
+}
+
+.hud-bank-count.k {
+    color: #ffffff;
+}
+
+.hud-bank-count.m {
+    color: #00ff80;
+}
+
+.hud-bank-empty {
+    grid-column: 1 / -1;
+    margin: 12px 4px;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.hud-bank-bag {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.hud-bank-bagbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hud-bank-bagbar h3 {
+    margin: 0 auto 0 0;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+#hud .hud-bank-deposit {
+    min-height: 40px;
+    padding: 0 12px;
+    border: none;
+    background: var(--on);
+    box-shadow:
+        inset 0 0 0 var(--px) var(--on-hi),
+        var(--bevel);
+    color: var(--accent);
+    font-size: 14px;
+}
+
+#hud .hud-bank-deposit:disabled {
+    opacity: 0.45;
+}
+
+/* landscape: bank on the left, your bag on the right */
+#hud:not(.portrait) .hud-bank {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(300px, 38%);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    column-gap: 12px;
+}
+
+#hud:not(.portrait) .hud-bank .hud-panel-head {
+    grid-column: 1 / -1;
+}
+
+#hud:not(.portrait) .hud-bank-tools,
+#hud:not(.portrait) .hud-bank-search {
+    grid-column: 1;
+}
+
+#hud:not(.portrait) .hud-bank-tabs {
+    grid-column: 1;
+}
+
+#hud:not(.portrait) .hud-bank-main {
+    grid-column: 1;
+}
+
+#hud:not(.portrait) .hud-bank-bag {
+    grid-column: 2;
+    grid-row: 2 / 6;
+    overflow-y: auto;
+}
+
+#hud:not(.portrait) .hud-bank-bagbar {
+    flex-wrap: wrap;
+}
+
+#hud:not(.portrait) .hud-bank-grid.bag {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+#hud:not(.portrait) .hud-bank-main {
+    grid-row: 5;
+}
+
+/* hold an item: pick an amount */
+.hud-bank-picker {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hud-bank-picker-card {
+    width: min(260px, 80%);
+    padding: 12px;
+    display: grid;
+    gap: 6px;
+}
+
+.hud-bank-picker-card b {
+    color: var(--accent);
+    font-size: 16px;
+    margin-bottom: 4px;
+}
+
+#hud .hud-bank-picker-card button {
+    min-height: 44px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font-size: 15px;
+}
+
+#hud .hud-bank-picker-card .hud-bank-picker-x {
+    color: var(--muted);
+}
+
+/* an amount prompt (Withdraw X) opens over the bank */
+#hud.bank-open .hud-chat {
+    z-index: 7;
+}
+
+/* portrait first: the controls you use most sit at the bottom, in thumb reach */
+#hud.portrait .hud-bank .hud-panel-head {
+    order: 0;
+}
+
+#hud.portrait .hud-bank-search {
+    order: 1;
+}
+
+#hud.portrait .hud-bank-main {
+    order: 2;
+}
+
+#hud.portrait .hud-bank-tabs {
+    order: 3;
+}
+
+#hud.portrait .hud-bank-tools {
+    order: 4;
+}
+
+#hud.portrait .hud-bank-bag {
+    order: 5;
+}
+
+#hud .hud-bank-done {
+    min-height: 40px;
+    padding: 0 14px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font-size: 14px;
+}
+
+#hud:not(.portrait) .hud-bank-done {
+    display: none;
+}

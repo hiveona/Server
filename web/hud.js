@@ -1,4 +1,4 @@
-/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent, HTMLInputElement */
+/* global window, document, requestAnimationFrame, MouseEvent, KeyboardEvent, HTMLInputElement, HTMLCanvasElement */
 // Mobile HUD for the single-player web build.
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
@@ -1027,6 +1027,16 @@
             const bot = window.hudBot;
             const row = (ic, title, sub, right, onclick, skill) =>
                 el('button', { class: 'hud-task', onclick }, el('span', { class: 'hud-task-icon' }, (skill !== undefined && skillIcon(skill)) || icon(ic)), el('span', { class: 'hud-task-text' }, el('b', {}, title), el('small', {}, sub)), right);
+            const scriptRow = sc => {
+                const state = bot.running ? (bot.current === sc.name ? 'Running' : '') : 'Set up';
+                const start = () => {
+                    if (bot.running) return;
+                    setTasks(false);
+                    bot.setup(sc.id);
+                };
+                return row(sc.icon, sc.name, sc.blurb, el('span', { class: 'hud-task-go' }, state), start, sc.skill);
+            };
+            const scriptRows = bot ? bot.scripts.map(scriptRow) : [el('p', { class: 'hud-muted hud-task-empty' }, 'Scripts are still loading.')];
             tasks.replaceChildren(
                 el('div', { class: 'hud-panel-head' }, el('h2', {}, 'Tasks'), el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => setTasks(false) }, icon('close'))),
                 el('h3', {}, 'Town job'),
@@ -1034,22 +1044,7 @@
                     ? row(job.icon, job.long, job.need ? `${job.done} of ${job.need} done` : 'Talk to them again when it is done', el('span', { class: 'hud-task-count' }, job.need ? `${job.done}/${job.need}` : ''), undefined, job.skill)
                     : el('p', { class: 'hud-muted hud-task-empty' }, 'No job right now. Shopkeepers and the job board in Brackenford hand them out.'),
                 el('h3', {}, 'Scripts'),
-                ...(bot
-                    ? bot.scripts.map(sc =>
-                          row(
-                              sc.icon,
-                              sc.name,
-                              sc.blurb,
-                              el('span', { class: 'hud-task-go' }, bot.running ? (bot.current === sc.name ? 'Running' : '') : 'Set up'),
-                              () => {
-                                  if (bot.running) return;
-                                  setTasks(false);
-                                  bot.setup(sc.id);
-                              },
-                              sc.skill
-                          )
-                      )
-                    : [el('p', { class: 'hud-muted hud-task-empty' }, 'Scripts are still loading.')]),
+                ...scriptRows,
                 el('p', { class: 'hud-muted hud-task-empty' }, 'Stand near what you want to work on, then pick a script. Tapping to walk stops it.')
             );
         };
@@ -1065,6 +1060,186 @@
             }
         };
         window.addEventListener('sp-bot', () => tasksOpen && renderTasks());
+
+        // ---------- bank: a phone bank drawn by the HUD over the classic window ----------
+        // Reads the bank and bag through the client (Client.hudInv) and acts like taps on the classic window would
+        // (Client.hudAction: the inventory's ops 1-5, and the item/note buttons), so all the server rules still apply.
+        const BANK = { main: 5292, inv: 5382, side: 2006, item: 5387, note: 5386, close: 5384, varp: 115 };
+        const OPS = [602, 596, 22, 892, 415]; // 1, 5, 10, All, X
+        const AMOUNTS = ['1', '5', '10', 'All', 'X'];
+        const BANK_TABS = [
+            { key: 'all', name: 'All', test: () => true },
+            { key: 'gather', name: 'Gathered', test: n => /\b(logs?|ore|coal|raw|clay|essence|bar|uncut|feather|bones|hide|wool|flax)\b/i.test(n) },
+            {
+                key: 'food',
+                name: 'Food',
+                test: n => /\b(bread|cake|pie|pizza|stew|meat|chicken|shrimps?|sardine|herring|anchovies|trout|salmon|tuna|lobster|swordfish|shark|cooked|potato|cabbage|onion|beer|wine|tea)\b/i.test(n) && !/^raw\b/i.test(n)
+            },
+            {
+                key: 'gear',
+                name: 'Gear',
+                test: n =>
+                    /\b(sword|scimitar|dagger|axe|mace|spear|bow|arrows?|bolts|shield|helm|helmet|platebody|platelegs|plateskirt|chainbody|boots|gloves|cape|amulet|ring|staff|hat|robe|coif|chaps|body|legs|pickaxe|harpoon|net|rod|hammer|chisel|knife|tinderbox)\b/i.test(
+                        n
+                    )
+            },
+            { key: 'runes', name: 'Runes', test: n => /\brune\b/i.test(n) && !/\b(sword|axe|helm|plate|chain|shield|mace|dagger|scimitar|spear|boots|pickaxe)\b/i.test(n) }
+        ];
+        let bankTab = load('hud.bankTab', 'all');
+        let bankAmount = Number(load('hud.bankAmount', 0)) || 0; // index into AMOUNTS
+        let bankQuery = '';
+        let bankOpen = false;
+        let bankSig = '';
+        const fmtCount = n => (n >= 10_000_000 ? Math.floor(n / 1_000_000) + 'M' : n >= 100_000 ? Math.floor(n / 1000) + 'K' : String(n));
+        const iconCache = new Map();
+        const itemIcon = (id, count) => {
+            const key = id + ':' + count;
+            let url = iconCache.get(key);
+            if (!url) {
+                const ic = client.hudIcon(id, count);
+                const cv = el('canvas');
+                cv.width = ic.width;
+                cv.height = ic.height;
+                const cx = cv.getContext('2d');
+                const img = cx.createImageData(ic.width, ic.height);
+                for (let i = 0; i < ic.pixels.length; i++) {
+                    const c = ic.pixels[i];
+                    if (!c) continue;
+                    img.data[i * 4] = (c >> 16) & 0xff;
+                    img.data[i * 4 + 1] = (c >> 8) & 0xff;
+                    img.data[i * 4 + 2] = c & 0xff;
+                    img.data[i * 4 + 3] = 255;
+                }
+                cx.putImageData(img, 0, 0);
+                url = cv.toDataURL();
+                if (iconCache.size > 400) iconCache.clear();
+                iconCache.set(key, url);
+            }
+            return el('img', { class: 'hud-item-icon', src: url, alt: '', draggable: 'false' });
+        };
+        const act = (action, item, com) => client?.hudAction?.(action, item.id, item.slot, com);
+        // tap = the chosen amount; hold = pick an amount for this item
+        const itemButton = (item, com, verb) => {
+            const b = el(
+                'button',
+                { class: 'hud-bank-slot', 'aria-label': `${verb} ${item.name}` },
+                itemIcon(item.id, item.count),
+                item.count > 1 ? el('span', { class: 'hud-bank-count' + (item.count >= 10_000_000 ? ' m' : item.count >= 100_000 ? ' k' : '') }, fmtCount(item.count)) : ''
+            );
+            let timer = null;
+            let held = false;
+            b.addEventListener('pointerdown', () => {
+                held = false;
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    held = true;
+                    navigator.vibrate?.(15);
+                    showAmountPicker(item, com, verb);
+                }, 380);
+            });
+            const cancel = () => clearTimeout(timer);
+            b.addEventListener('pointerleave', cancel);
+            b.addEventListener('pointercancel', cancel);
+            b.addEventListener('pointerup', () => {
+                clearTimeout(timer);
+                if (held) return;
+                act(OPS[bankAmount], item, com);
+                navigator.vibrate?.(8);
+            });
+            b.addEventListener('contextmenu', e => e.preventDefault());
+            return b;
+        };
+        const bankPicker = el('div', { class: 'hud-bank-picker', hidden: '' });
+        const showAmountPicker = (item, com, verb) => {
+            bankPicker.replaceChildren(
+                el(
+                    'div',
+                    { class: 'hud-bank-picker-card hud-glass' },
+                    el('b', {}, item.name),
+                    ...AMOUNTS.map((a, i) => el('button', { onclick: () => (act(OPS[i], item, com), (bankPicker.hidden = true)) }, `${verb} ${a}`)),
+                    el('button', { class: 'hud-bank-picker-x', onclick: () => (bankPicker.hidden = true) }, 'Cancel')
+                )
+            );
+            bankPicker.hidden = false;
+        };
+        bankPicker.addEventListener('pointerdown', e => e.target === bankPicker && (bankPicker.hidden = true));
+
+        const bankTitle = el('h2', {}, 'Bank of Wenmoor ', el('span', { class: 'hud-muted' }, ''));
+        const bankSearch = el('input', { type: 'search', class: 'hud-bank-search', placeholder: 'Search the bank', autocomplete: 'off', enterkeyhint: 'search', 'aria-label': 'Search the bank' });
+        bankSearch.addEventListener('input', () => {
+            bankQuery = bankSearch.value.trim().toLowerCase();
+            bankSig = '';
+        });
+        const noteSwitch = el(
+            'div',
+            { class: 'hud-seg hud-bank-note', role: 'radiogroup', 'aria-label': 'Withdraw as' },
+            el('button', { 'data-note': '0', onclick: () => client?.hudAction?.(960, 0, 0, BANK.item) }, 'Items'),
+            el('button', { 'data-note': '1', onclick: () => client?.hudAction?.(960, 0, 0, BANK.note) }, 'Notes')
+        );
+        const amountBar = el(
+            'div',
+            { class: 'hud-seg hud-bank-amount', role: 'radiogroup', 'aria-label': 'Amount per tap' },
+            ...AMOUNTS.map((a, i) => el('button', { 'data-i': String(i), onclick: () => ((bankAmount = i), store('hud.bankAmount', String(i)), (bankSig = '')) }, a))
+        );
+        const tabBar = el('div', { class: 'hud-bank-tabs', role: 'tablist' }, ...BANK_TABS.map(t => el('button', { 'data-tab': t.key, onclick: () => ((bankTab = t.key), store('hud.bankTab', t.key), (bankSig = '')) }, t.name)));
+        const bankGrid = el('div', { class: 'hud-bank-grid' });
+        const bagGrid = el('div', { class: 'hud-bank-grid bag' });
+        const depositAll = el('button', { class: 'hud-bank-deposit' }, 'Deposit all');
+        depositAll.addEventListener('click', async () => {
+            const items = client?.hudInv?.(BANK.side) || [];
+            const seen = new Set();
+            for (const it of items) {
+                if (seen.has(it.id)) continue;
+                seen.add(it.id);
+                await act(892, it, BANK.side);
+            }
+        });
+        const bankSheet = el(
+            'section',
+            { class: 'hud-bank hud-glass', 'aria-label': 'Bank', hidden: '' },
+            el('div', { class: 'hud-panel-head' }, bankTitle, el('button', { class: 'hud-sheet-x', 'aria-label': 'Close bank', onclick: () => client?.hudAction?.(947, 0, 0, BANK.close) }, icon('close'))),
+            bankSearch,
+            el('div', { class: 'hud-bank-tools' }, amountBar, noteSwitch),
+            tabBar,
+            el('div', { class: 'hud-bank-main' }, bankGrid),
+            el('div', { class: 'hud-bank-bag' }, el('div', { class: 'hud-bank-bagbar' }, el('h3', {}, 'Your bag'), depositAll, el('button', { class: 'hud-bank-done', onclick: () => client?.hudAction?.(947, 0, 0, BANK.close) }, 'Close')), bagGrid),
+            bankPicker
+        );
+        hud.append(bankSheet);
+        const updateBank = () => {
+            const open = !!client?.hudInv && client.viewportInterfaceId === BANK.main;
+            if (open !== bankOpen) {
+                bankOpen = open;
+                bankSheet.hidden = !open;
+                bankPicker.hidden = true;
+                hud.classList.toggle('bank-open', open);
+                document.documentElement.classList.toggle('bank-open', open);
+                bankSig = '';
+                if (!open) {
+                    bankSearch.value = '';
+                    bankQuery = '';
+                    bankSearch.blur();
+                }
+            }
+            if (!open) return;
+            const bank = client.hudInv(BANK.inv) || [];
+            const bag = client.hudInv(BANK.side) || [];
+            const note = client.varps?.[BANK.varp] === 1;
+            const sig = JSON.stringify([bank.map(i => [i.id, i.count]), bag.map(i => [i.slot, i.id, i.count]), note, bankTab, bankAmount, bankQuery]);
+            if (sig === bankSig) return;
+            bankSig = sig;
+            const tabTest = (BANK_TABS.find(t => t.key === bankTab) || BANK_TABS[0]).test;
+            const shownItems = bank.filter(i => tabTest(i.name) && (!bankQuery || i.name.toLowerCase().includes(bankQuery)));
+            bankTitle.lastChild.textContent = `${bank.length} items`;
+            bankGrid.replaceChildren(...shownItems.map(i => itemButton(i, BANK.inv, 'Withdraw')));
+            if (!shownItems.length) bankGrid.append(el('p', { class: 'hud-muted hud-bank-empty' }, bank.length ? 'Nothing here matches.' : 'Your bank is empty. Tap items in your bag to put them in.'));
+            bagGrid.replaceChildren(...bag.map(i => itemButton(i, BANK.side, 'Deposit')));
+            if (!bag.length) bagGrid.append(el('p', { class: 'hud-muted hud-bank-empty' }, 'Your bag is empty.'));
+            depositAll.disabled = !bag.length;
+            for (const b of noteSwitch.children) b.classList.toggle('on', (b.dataset.note === '1') === note);
+            for (const b of amountBar.children) b.classList.toggle('on', Number(b.dataset.i) === bankAmount);
+            for (const b of tabBar.children) b.classList.toggle('on', b.dataset.tab === bankTab);
+        };
 
         // chat (single-player): no chat button or message box. Recent game messages float at the bottom,
         // and the panel only pops up for NPC dialogues and amount prompts
@@ -1503,6 +1678,7 @@
                 hud.classList.toggle('window-open', win);
                 fit();
             }
+            updateBank();
 
             // which side panel view
             const side = client.sidebarInterfaceId ?? -1;
