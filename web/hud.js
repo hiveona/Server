@@ -1,4 +1,4 @@
-/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent */
+/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent, HTMLInputElement */
 // Mobile HUD for the single-player web build.
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
@@ -17,6 +17,7 @@
     const CHAT = { x: 8, y: 352, w: 505, h: 120 };
     const LAYOUT_KEY = 'hud.layout';
     const VIEW_KEY = 'hud.view';
+    const PORTRAIT_FILL = 0.65; // share of a portrait screen the 3D view covers
 
     // icon paths (24x24, stroked)
     const ICON = {
@@ -254,6 +255,18 @@
 
         // ---------- build the HUD ----------
         const hud = el('div', { id: 'hud' });
+
+        // The client has its own phone keyboard: a hidden text box it focuses for amount prompts
+        // (and marks "autofocus"). The HUD has its own amount box instead, and while that hidden
+        // box holds focus, Android brings up the keyboard on every tap. So it never gets focus here.
+        const keepClientKeyboardShut = t => {
+            if (t instanceof HTMLInputElement && !hud.contains(t)) {
+                t.removeAttribute('autofocus');
+                t.blur();
+            }
+        };
+        document.addEventListener('focusin', e => keepClientKeyboardShut(e.target), true);
+        keepClientKeyboardShut(document.activeElement);
 
         // status: hitpoints, prayer and run energy as three short bars in one box; tap for skills
         const stat = (cls, iconName) => {
@@ -661,7 +674,11 @@
             const portrait = H > W;
             // windows like the bank, shops and the character designer need the whole picture
             const fill = viewMode === 'fill' && !windowOpen;
-            const s = fill ? Math.max(W / VIEW.w, H / VIEW.h) : Math.min(W / VIEW.w, H / VIEW.h);
+            // The 3D view is a wide 512x334 picture. Filling a tall portrait screen with it would zoom
+            // in ~8x and crop most of it away, so in portrait it covers the top part of the screen
+            // (PORTRAIT_FILL of the height) and the controls sit in the space below.
+            const fillH = portrait ? Math.min(H, Math.max(W * (VIEW.h / VIEW.w), H * PORTRAIT_FILL)) : H;
+            const s = fill ? Math.max(W / VIEW.w, fillH / VIEW.h) : Math.min(W / VIEW.w, H / VIEW.h);
             const vw = VIEW.w * s;
             const vh = VIEW.h * s;
             // #game becomes a window onto just the 3D view
@@ -669,7 +686,7 @@
             const bx = fill ? 0 : windowOpen && !portrait ? 0 : (W - vw) / 2;
             const by = fill ? 0 : portrait ? 0 : (H - vh) / 2;
             const bw = fill ? W : vw;
-            const bh = fill ? H : vh;
+            const bh = fill ? fillH : vh;
             Object.assign(box.style, { left: bx + 'px', top: by + 'px', width: bw + 'px', height: bh + 'px' });
             Object.assign(game.style, {
                 position: 'absolute',
