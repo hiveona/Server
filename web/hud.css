@@ -251,8 +251,7 @@ html.hud-on #hide-message {
 }
 
 /* small badges on the rim get a thumb-sized touch area */
-#hud .hud-north::before,
-#hud .hud-map-btn::before {
+#hud .hud-north::before {
     content: '';
     position: absolute;
     inset: -10px;
@@ -271,29 +270,6 @@ html.hud-on #hide-message {
     font-weight: 600;
     background: rgba(16, 18, 22, 0.78);
     pointer-events: none !important;
-}
-
-#hud .hud-map-btn {
-    position: absolute;
-    left: -6px;
-    top: calc(var(--map) - 30px);
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    border-radius: 50%;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-#hud .hud-map-btn svg {
-    width: 15px;
-    height: 15px;
-}
-
-#hud .hud-map-btn.on {
-    color: var(--accent);
-    border-color: rgba(255, 210, 90, 0.6);
 }
 
 /* landscape: the minimap sits left of the tab rail, and makes way for an open panel or Menu */
@@ -522,44 +498,6 @@ html.hud-on #hide-message {
     filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.8));
 }
 
-#hud .hud-mm-zoom {
-    position: absolute;
-    z-index: 2;
-    right: -6px;
-    width: 26px;
-    height: 26px;
-    padding: 0;
-    border: none;
-    background: var(--stone-raised);
-    box-shadow: var(--panel-edge), var(--bevel);
-    color: var(--ink);
-    font: inherit;
-    font-size: 18px;
-    line-height: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-#hud .hud-mm-zoom.in {
-    top: calc(var(--map) - 58px);
-}
-
-#hud .hud-mm-zoom.out {
-    top: calc(var(--map) - 28px);
-}
-
-#hud .hud-mm-zoom:disabled {
-    color: var(--muted);
-    opacity: 0.6;
-}
-
-#hud .hud-mm-zoom::before {
-    content: '';
-    position: absolute;
-    inset: -6px -8px;
-}
-
 .hud-worldmap p {
     margin: 8px 0 0;
     font-family: inherit; /* the page sets Arial on every p */
@@ -609,8 +547,7 @@ html.hud-on #hide-message {
     opacity: 0.3;
 }
 
-.hud-tab.flash::after,
-.hud-chat-btn.badge::after {
+.hud-tab.flash::after {
     content: '';
     position: absolute;
     right: 3px;
@@ -806,28 +743,6 @@ html.hud-on #hide-message {
     opacity: 0.35;
 }
 
-.hud-more-links {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    margin-top: 10px;
-}
-
-.hud-more-links button {
-    min-height: 44px;
-    padding: 0 12px;
-    border-radius: 10px;
-    border: none;
-    background: transparent;
-    text-align: left;
-    font-size: 14px;
-}
-
-.hud-more-links button + button {
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
-    border-radius: 0;
-}
-
 /* recent game messages */
 .hud-chatbar {
     position: absolute;
@@ -842,23 +757,6 @@ html.hud-on #hide-message {
 #hud > .hud-chatbar,
 .hud-chatbar > * {
     pointer-events: none; /* just text: taps go through to the game (#hud > * would turn them back on) */
-}
-
-.hud-chat-btn {
-    position: relative;
-    width: 46px;
-    height: 46px;
-    border-radius: 16px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: none;
-    padding: 0;
-}
-
-.hud-chat-btn.on {
-    color: var(--accent);
-    border-color: rgba(255, 210, 90, 0.6);
 }
 
 .hud-recent {
@@ -1161,12 +1059,6 @@ html.hud-on #hide-message {
     bottom: calc(var(--b) + var(--dock-h) + 8px);
 }
 
-#hud.portrait .hud-chat-btn {
-    width: 42px;
-    height: 42px;
-    border-radius: 14px;
-}
-
 #hud.portrait .hud-recent {
     flex: 1;
     max-width: none;
@@ -1258,7 +1150,6 @@ html.hud-on #hide-message {
 #hud .hud-seg button,
 #hud .hud-more,
 #hud .hud-more-row,
-#hud .hud-more-links button,
 #hud .hud-menu,
 #hud .hud-menu button,
 #hud .hud-chat,
@@ -1273,7 +1164,6 @@ html.hud-on #hide-message {
 #hud .hud-close,
 #hud .hud-chat-input input,
 #hud .hud-chat-input button,
-#hud .hud-map-btn,
 #hud .hud-north,
 #hud .hud-skill,
 #hud .hud-panel > .hud-mirror,
@@ -1288,7 +1178,6 @@ html.hud-on #hide-message {
 }
 
 #hud .hud-stat svg.hud-px,
-#hud .hud-map-btn svg.hud-px,
 #hud .hud-close svg.hud-px,
 #hud .hud-wm-close svg.hud-px {
     width: 12px;
@@ -1363,8 +1252,7 @@ html.hud-on #hide-message {
 #hud .hud-tab.on,
 #hud .hud-seg button.on,
 #hud .hud-more-row.on,
-#hud .hud-menu button.first,
-#hud .hud-map-btn.on {
+#hud .hud-menu button.first {
     background: var(--on);
     border: none;
     box-shadow: inset 0 0 0 var(--px) var(--on-hi);
@@ -1384,14 +1272,6 @@ html.hud-on #hide-message {
 
 #hud .hud-more-row {
     font-size: 14px;
-}
-
-#hud .hud-more-links button {
-    font-size: 15px;
-}
-
-#hud .hud-more-links button + button {
-    border-top: var(--px) solid var(--stone-lo);
 }
 
 #hud .hud-seg {
@@ -1487,29 +1367,32 @@ html.hud-on #hide-message {
     display: none;
 }
 
-/* landscape world map: stay left of the tab rail, map beside its legend so nothing is cut off */
+/* landscape world map: fills the space left of the tab rail, the map beside a column of legend chips */
 #hud:not(.portrait) .hud-worldmap {
-    left: calc((100% - var(--rail)) / 2);
-    width: min(620px, calc(100% - var(--rail) - 24px));
+    inset: 8px calc(var(--rail) + 8px) 8px var(--l);
+    width: auto;
+    max-width: none;
+    margin: 0;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: auto auto 1fr;
-    gap: 4px 14px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 8px 10px;
 }
 
 #hud:not(.portrait) .hud-worldmap .hud-panel-head {
     grid-column: 1 / -1;
 }
 
-#hud:not(.portrait) .hud-wm-frame {
-    grid-row: 2 / 4;
-    width: min(300px, calc(100vh - 110px));
+#hud:not(.portrait) .hud-wm-view {
+    min-height: 0;
+    height: auto;
 }
 
 #hud:not(.portrait) .hud-wm-legend {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
     margin-top: 0;
-    align-content: start;
 }
 
 #hud .hud-wm-close {
@@ -1523,4 +1406,1082 @@ html.hud-on #hide-message {
     top: calc(12px + var(--map) + 16px);
     left: var(--l);
     right: var(--r);
+}
+
+/* ---------- Clean frame: only health, the minimap and the tab bar stay on the world ---------- */
+#hud {
+    --ink: #f6ead0;
+    --muted: #d2c09a;
+    --strip-w: 190px;
+}
+
+/* minimap: no buttons on the rim; tap it for the world map */
+#hud .hud-map {
+    display: block;
+    border: none;
+    color: inherit;
+    cursor: pointer;
+}
+
+#hud .hud-map > .hud-mirror {
+    pointer-events: none;
+}
+
+#hud .hud-north {
+    width: 16px;
+    height: 16px;
+    margin: -8px 0 0 -8px;
+    background: none;
+    box-shadow: none;
+    border: none;
+    color: #ff5a4f;
+    font-size: 12px;
+    line-height: 16px;
+    text-align: center;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000;
+    pointer-events: none;
+}
+
+#hud .hud-north::before {
+    content: none;
+}
+
+#hud .hud-wm-chip.hud-wm-mini {
+    color: var(--ink);
+}
+
+/* tab bar: brighter labels, five tabs */
+#hud .hud-tab {
+    color: var(--ink);
+    font-size: 13px;
+}
+
+#hud .hud-tab:not(.on) svg.hud-px {
+    color: var(--muted);
+}
+
+#hud:not(.portrait) .hud-dock {
+    gap: 2px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+#hud:not(.portrait) .hud-tab {
+    height: min(52px, calc((100vh - 24px) / 5));
+}
+
+/* every panel is the same stone sheet: in portrait it rises out of the tab bar, in landscape it sits against the rail */
+#hud .hud-panel,
+#hud .hud-more,
+#hud .hud-tasks {
+    right: var(--rail);
+}
+
+#hud .hud-panel > .hud-mirror {
+    width: auto;
+    max-width: 100%;
+    margin: 0 auto;
+    aspect-ratio: 190 / 261;
+}
+
+#hud.portrait .hud-panel,
+#hud.portrait .hud-panel.tiles,
+#hud.portrait .hud-more,
+#hud.portrait .hud-tasks,
+#hud.portrait .hud-chat {
+    left: 0;
+    right: 0;
+    width: auto;
+    transform: none;
+    bottom: calc(var(--b) + var(--dock-h));
+    padding: 18px max(12px, env(safe-area-inset-right)) 12px max(12px, env(safe-area-inset-left));
+}
+
+#hud.portrait .hud-panel::before,
+#hud.portrait .hud-more::before,
+#hud.portrait .hud-tasks::before,
+#hud.portrait .hud-chat::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 6px;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    background: var(--stone-hi);
+}
+
+#hud.portrait .hud-panel {
+    height: calc(var(--ph) + 10px);
+}
+
+#hud.portrait .hud-panel.has-seg {
+    height: calc(var(--ph) + 62px);
+}
+
+#hud.portrait .hud-panel.tiles {
+    height: auto;
+}
+
+/* the tab bar sits right under the sheet, so drop its own top edge there */
+#hud.portrait.panel-open .hud-dock,
+#hud.portrait.more-open .hud-dock,
+#hud.portrait.tasks-open .hud-dock {
+    box-shadow: var(--bevel);
+}
+
+/* Tasks: the town job and the bot scripts */
+.hud-tasks {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 320px;
+    max-height: calc(100% - 16px);
+    overflow: auto;
+    padding: 10px 12px 12px;
+    box-sizing: border-box;
+}
+
+#hud.portrait .hud-tasks {
+    top: auto;
+    max-height: calc(100% - var(--b) - var(--dock-h) - 120px);
+}
+
+.hud-tasks .hud-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.hud-tasks h3 {
+    margin: 10px 0 6px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+#hud .hud-sheet-x {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    display: grid;
+    place-items: center;
+}
+
+#hud .hud-sheet-x svg.hud-px {
+    width: 12px;
+    height: 12px;
+}
+
+#hud .hud-task {
+    width: 100%;
+    min-height: 52px;
+    margin-bottom: 6px;
+    padding: 6px 10px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+    text-align: left;
+}
+
+.hud-task-icon {
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+}
+
+.hud-task-text b {
+    display: block;
+    font-weight: 600;
+    font-size: 15px;
+}
+
+.hud-task-text small {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.hud-task-go {
+    color: #2a1e0a;
+    background: var(--on-hi);
+    padding: 3px 8px;
+    font-size: 13px;
+    text-shadow: none;
+}
+
+.hud-task-go:empty {
+    display: none;
+}
+
+.hud-task-count {
+    color: var(--accent);
+    font-size: 15px;
+}
+
+.hud-task-empty {
+    margin: 4px 0 6px;
+    font-size: 13px;
+}
+
+/* town job: one line under health */
+.hud-strip {
+    position: absolute;
+    left: var(--l);
+    top: var(--strip-top, 64px);
+    width: var(--strip-w);
+    min-height: 34px;
+    padding: 5px 8px;
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: 2px 8px;
+    align-items: center;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.hud-strip-icon {
+    color: var(--accent);
+    display: grid;
+}
+
+#hud .hud-strip-icon svg.hud-px {
+    width: 12px;
+    height: 12px;
+}
+
+.hud-strip b {
+    font-weight: 400;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hud-strip-count {
+    color: var(--accent);
+}
+
+.hud-strip-bar {
+    display: none;
+    grid-column: 1 / -1;
+    height: 4px;
+    background: var(--slot);
+}
+
+.hud-strip.has-bar .hud-strip-bar {
+    display: block;
+}
+
+.hud-strip-bar i {
+    display: block;
+    height: 100%;
+    background: var(--on-hi);
+}
+
+/* game messages: a few lines of text that fade, no box */
+#hud .hud-recent {
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    font-size: 14px;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000,
+        0 -1px 0 #000,
+        2px 2px 0 rgba(0, 0, 0, 0.5);
+}
+
+#hud.portrait .hud-chatbar {
+    right: auto;
+    max-width: 78%;
+}
+
+#hud .hud-tasks p {
+    font-family: inherit; /* the page sets Arial on every p */
+}
+
+#hud.portrait.tasks-open .hud-chatbar,
+#hud.portrait.more-open .hud-chatbar {
+    display: none;
+}
+
+/* with the bag or another panel open, messages move up beside the minimap, clear of the strips */
+#hud.portrait.panel-open .hud-chatbar {
+    left: auto;
+    max-width: calc(100% - var(--strip-w) - var(--l) - var(--r) - 12px);
+    text-align: right;
+}
+
+/* the game's own skill icons (cut from the Stats tab) */
+#hud .hud-skill.has-icon {
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.hud-skill-icon {
+    display: block;
+    width: 19px;
+    height: 21px;
+    image-rendering: pixelated;
+    filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.7));
+}
+
+#hud .hud-level .hud-skill-icon {
+    width: 25px;
+    height: 27px;
+}
+
+#hud .hud-task-icon .hud-skill-icon {
+    width: 25px;
+    height: 27px;
+}
+
+#hud .hud-strip-icon .hud-skill-icon {
+    width: 16px;
+    height: 17px;
+}
+
+/* ---------- bank: one big stone sheet over the classic window ---------- */
+#hud.bank-open > *:not(.hud-bank, .hud-chat, .hud-menu-layer, .hud-xp, .hud-level) {
+    display: none !important;
+}
+
+html.bank-open .bot {
+    display: none !important;
+}
+
+.hud-bank {
+    position: absolute;
+    inset: max(8px, env(safe-area-inset-top)) var(--r) var(--b) var(--l);
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    box-sizing: border-box;
+    overflow: hidden;
+}
+
+#hud.portrait .hud-bank {
+    inset: 0;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+}
+
+.hud-bank .hud-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 0;
+}
+
+.hud-bank .hud-panel-head h2 {
+    font-size: 18px;
+}
+
+.hud-bank .hud-panel-head h2 span {
+    font-size: 13px;
+    font-weight: 400;
+    margin-left: 6px;
+}
+
+.hud-bank-tools {
+    display: flex;
+    gap: 8px;
+    justify-content: space-between;
+}
+
+#hud .hud-bank-amount {
+    flex: 1;
+}
+
+#hud .hud-bank-amount button {
+    min-width: 0;
+}
+
+#hud .hud-bank-deposit {
+    white-space: nowrap;
+}
+
+#hud .hud-bank-search {
+    flex: none;
+    width: 100%;
+    box-sizing: border-box;
+    height: 40px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 0;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    text-shadow: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+#hud .hud-bank-search::placeholder {
+    color: var(--muted);
+}
+
+#hud .hud-bank-note,
+#hud .hud-bank-amount {
+    flex: none;
+    padding: 3px;
+}
+
+#hud .hud-bank-note button,
+#hud .hud-bank-amount button {
+    min-height: 34px;
+    min-width: 44px;
+    padding: 0 8px;
+    font-size: 14px;
+}
+
+.hud-bank-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    flex: none;
+}
+
+#hud .hud-bank-tabs button {
+    flex: none;
+    min-height: 36px;
+    padding: 0 12px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font-size: 14px;
+}
+
+#hud .hud-bank-tabs button.on {
+    background: var(--on);
+    box-shadow: inset 0 0 0 var(--px) var(--on-hi);
+    color: var(--accent);
+}
+
+.hud-bank-main {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    padding: 6px;
+}
+
+.hud-bank-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(56px, 1fr));
+    gap: 4px;
+    align-content: start;
+}
+
+.hud-bank-grid.bag {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+#hud .hud-bank-slot {
+    position: relative;
+    aspect-ratio: 1;
+    padding: 0;
+    border: none;
+    background: #2f261c;
+    box-shadow: var(--bevel);
+    display: grid;
+    place-items: center;
+    touch-action: manipulation;
+}
+
+#hud .hud-bank-slot:active {
+    background: var(--on);
+}
+
+.hud-item-icon {
+    width: 72%;
+    height: auto;
+    image-rendering: pixelated;
+    pointer-events: none;
+}
+
+.hud-bank-count {
+    position: absolute;
+    left: 3px;
+    top: 1px;
+    font-size: 12px;
+    color: #ffff00;
+    text-shadow: 1px 1px 0 #000;
+    pointer-events: none;
+}
+
+.hud-bank-count.k {
+    color: #ffffff;
+}
+
+.hud-bank-count.m {
+    color: #00ff80;
+}
+
+.hud-bank-empty {
+    grid-column: 1 / -1;
+    margin: 12px 4px;
+    font-family: inherit;
+    font-size: 14px;
+}
+
+.hud-bank-bag {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.hud-bank-bagbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.hud-bank-bagbar h3 {
+    margin: 0 auto 0 0;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+#hud .hud-bank-deposit {
+    min-height: 40px;
+    padding: 0 12px;
+    border: none;
+    background: var(--on);
+    box-shadow:
+        inset 0 0 0 var(--px) var(--on-hi),
+        var(--bevel);
+    color: var(--accent);
+    font-size: 14px;
+}
+
+#hud .hud-bank-deposit:disabled {
+    opacity: 0.45;
+}
+
+/* landscape: bank on the left, your bag on the right */
+#hud:not(.portrait) .hud-bank {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) min(300px, 38%);
+    grid-template-rows: auto auto auto auto minmax(0, 1fr);
+    column-gap: 12px;
+}
+
+#hud:not(.portrait) .hud-bank .hud-panel-head {
+    grid-column: 1 / -1;
+}
+
+#hud:not(.portrait) .hud-bank-tools,
+#hud:not(.portrait) .hud-bank-search {
+    grid-column: 1;
+}
+
+#hud:not(.portrait) .hud-bank-tabs {
+    grid-column: 1;
+}
+
+#hud:not(.portrait) .hud-bank-main {
+    grid-column: 1;
+}
+
+#hud:not(.portrait) .hud-bank-bag {
+    grid-column: 2;
+    grid-row: 2 / 6;
+    overflow-y: auto;
+}
+
+#hud:not(.portrait) .hud-bank-bagbar {
+    flex-wrap: wrap;
+}
+
+#hud:not(.portrait) .hud-bank-grid.bag {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+#hud:not(.portrait) .hud-bank-main {
+    grid-row: 5;
+}
+
+/* hold an item: pick an amount */
+.hud-bank-picker {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: rgba(0, 0, 0, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hud-bank-picker-card {
+    width: min(260px, 80%);
+    padding: 12px;
+    display: grid;
+    gap: 6px;
+}
+
+.hud-bank-picker-card b {
+    color: var(--accent);
+    font-size: 16px;
+    margin-bottom: 4px;
+}
+
+#hud .hud-bank-picker-card button {
+    min-height: 44px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font-size: 15px;
+}
+
+#hud .hud-bank-picker-card .hud-bank-picker-x {
+    color: var(--muted);
+}
+
+/* an amount prompt (Withdraw X) opens over the bank */
+#hud.bank-open .hud-chat {
+    z-index: 7;
+}
+
+/* portrait first: the controls you use most sit at the bottom, in thumb reach */
+#hud.portrait .hud-bank .hud-panel-head {
+    order: 0;
+}
+
+#hud.portrait .hud-bank-search {
+    order: 1;
+}
+
+#hud.portrait .hud-bank-main {
+    order: 2;
+}
+
+#hud.portrait .hud-bank-tabs {
+    order: 3;
+}
+
+#hud.portrait .hud-bank-tools {
+    order: 4;
+}
+
+#hud.portrait .hud-bank-bag {
+    order: 5;
+}
+
+#hud .hud-bank-done {
+    min-height: 40px;
+    padding: 0 14px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font-size: 14px;
+}
+
+#hud:not(.portrait) .hud-bank-done {
+    display: none;
+}
+
+/* Options and Music: native sheets in place of the classic tabs */
+.hud-opt {
+    display: grid;
+    gap: 5px;
+    margin-bottom: 10px;
+}
+
+.hud-opt-label {
+    font-size: 13px;
+}
+
+.hud-opt-seg {
+    display: flex;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    padding: var(--px);
+    gap: var(--px);
+}
+
+#hud .hud-opt-seg button {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0 4px;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#hud .hud-opt-seg button.on {
+    background: var(--on);
+    box-shadow: inset 0 0 0 var(--px) var(--on-hi);
+    color: var(--accent);
+}
+
+#hud .hud-opt-wide {
+    width: 100%;
+    min-height: 48px;
+    margin-top: 8px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    font-size: 15px;
+}
+
+.hud-now {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 6px 0 12px;
+    padding: 10px 12px;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    color: var(--accent);
+}
+
+.hud-now > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.hud-now small {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.hud-now b {
+    font-weight: 400;
+    font-size: 16px;
+    color: var(--ink);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#hud .hud-track-search {
+    width: 100%;
+    min-height: 44px;
+    box-sizing: border-box;
+    margin-bottom: 8px;
+    padding: 0 10px;
+    border: none;
+    border-radius: 0;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+}
+
+.hud-tracks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 6px;
+}
+
+#hud .hud-track {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 4px 10px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    text-align: left;
+    font-size: 14px;
+    overflow: hidden;
+}
+
+#hud .hud-track.on {
+    background: var(--on);
+    box-shadow: inset 0 0 0 var(--px) var(--on-hi);
+    color: var(--accent);
+}
+
+#hud .hud-track:disabled {
+    background: transparent;
+    box-shadow: inset 0 0 0 var(--px) var(--stone-lo);
+    color: var(--muted);
+    opacity: 0.6;
+}
+
+/* ---------- Corner: no tab bar. Bag and Menu sit under the right thumb; Menu fans out the rest ---------- */
+#hud {
+    --thumb: 60px;
+    --map: 72px;
+    --rail: calc(var(--thumb) + 20px + env(safe-area-inset-right));
+    --strip-w: 170px;
+}
+
+#hud.portrait {
+    --map: 66px;
+    --dock-h: calc(var(--thumb) + 12px);
+    --rail: 0px;
+}
+
+/* the two thumb buttons: a row in portrait, a column at the right edge in landscape */
+#hud .hud-dock,
+#hud.portrait .hud-dock,
+#hud.portrait.panel-open .hud-dock,
+#hud.portrait.more-open .hud-dock,
+#hud.portrait.tasks-open .hud-dock {
+    left: auto;
+    top: auto;
+    right: var(--r);
+    bottom: var(--b);
+    transform: none;
+    display: flex;
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 10px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    border: none;
+}
+
+#hud:not(.portrait) .hud-dock {
+    flex-direction: column;
+    align-items: center;
+}
+
+#hud .hud-dock .hud-tab,
+#hud.portrait .hud-dock .hud-tab,
+#hud:not(.portrait) .hud-dock .hud-tab {
+    flex: none;
+    width: 46px;
+    height: 46px;
+    background: var(--stone);
+    box-shadow: var(--panel-edge), var(--bevel);
+    color: var(--ink);
+}
+
+#hud .hud-dock .hud-tab[data-group='bag'],
+#hud.portrait .hud-dock .hud-tab[data-group='bag'],
+#hud:not(.portrait) .hud-dock .hud-tab[data-group='bag'] {
+    width: var(--thumb);
+    height: var(--thumb);
+}
+
+#hud .hud-dock .hud-tab > span {
+    display: none; /* icons only; each button has an aria-label */
+}
+
+#hud .hud-dock .hud-tab svg.hud-px,
+#hud .hud-dock .hud-tab:not(.on) svg.hud-px {
+    color: var(--ink);
+}
+
+#hud .hud-dock .hud-tab[data-group='bag'] svg.hud-px {
+    width: 24px;
+    height: 24px;
+}
+
+#hud .hud-dock .hud-tab.on,
+#hud.portrait .hud-dock .hud-tab.on {
+    background: var(--on);
+    box-shadow:
+        var(--panel-edge),
+        inset 0 0 0 var(--px) var(--on-hi);
+}
+
+#hud .hud-dock .hud-tab.on svg.hud-px {
+    color: var(--accent);
+}
+
+/* Menu: labelled stone buttons that fan up from the thumb (two columns in landscape, where height is short) */
+#hud .hud-more,
+#hud.portrait .hud-more {
+    left: auto;
+    right: var(--r);
+    top: auto;
+    bottom: calc(var(--b) + var(--thumb) + 14px);
+    transform: none;
+    width: auto;
+    max-height: none;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+    overflow: visible;
+}
+
+#hud:not(.portrait) .hud-more {
+    right: var(--rail);
+    bottom: var(--b);
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-items: end;
+}
+
+#hud.portrait .hud-more::before {
+    content: none;
+}
+
+#hud.more-open::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.3);
+    pointer-events: none;
+}
+
+#hud .hud-fan-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 0 12px 0 16px;
+    border: none;
+    background: var(--stone);
+    box-shadow: var(--panel-edge), var(--bevel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 16px;
+    cursor: pointer;
+}
+
+#hud .hud-fan-row svg.hud-px {
+    color: var(--accent);
+}
+
+#hud .hud-fan-row.on {
+    background: var(--on);
+    box-shadow:
+        var(--panel-edge),
+        inset 0 0 0 var(--px) var(--on-hi);
+    color: var(--accent);
+}
+
+#hud .hud-fan-row:disabled {
+    opacity: 0.4;
+}
+
+#hud .hud-fan-row.flash::after {
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    width: 9px;
+    height: 9px;
+    background: var(--accent);
+    box-shadow: 0 0 0 2px #000;
+    animation: hud-pulse 1s ease-in-out infinite;
+}
+
+/* panels are cards above the thumb buttons in portrait (no grabber), beside them in landscape */
+#hud.portrait .hud-panel,
+#hud.portrait .hud-panel.tiles,
+#hud.portrait .hud-tasks,
+#hud.portrait .hud-chat {
+    left: var(--l);
+    right: var(--r);
+    bottom: calc(var(--b) + var(--dock-h));
+    padding-top: 10px;
+}
+
+#hud.portrait .hud-panel::before,
+#hud.portrait .hud-tasks::before,
+#hud.portrait .hud-chat::before {
+    content: none;
+}
+
+/* health, prayer and run: three thin bars with their numbers, no box */
+#hud .hud-status,
+#hud .hud-status.hud-glass {
+    width: 112px;
+    padding: 0;
+    gap: 3px;
+    min-height: 0;
+    top: max(10px, env(safe-area-inset-top));
+    background: none;
+    box-shadow: none;
+}
+
+#hud .hud-stat {
+    grid-template-columns: 10px 1fr 26px;
+    gap: 5px;
+    font-size: 12px;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000;
+}
+
+#hud .hud-stat svg,
+#hud .hud-stat svg.hud-px {
+    width: 10px;
+    height: 10px;
+}
+
+#hud .hud-stat-bar {
+    height: 6px;
+    background: rgba(0, 0, 0, 0.55);
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
+}
+
+#hud .hud-stat.run {
+    margin: -4px 0 -8px;
+    padding: 4px 0 8px;
+}
+
+/* job strip: plain text under the bars */
+#hud .hud-strip,
+#hud .hud-strip.hud-glass {
+    width: auto;
+    max-width: var(--strip-w);
+    min-height: 26px;
+    padding: 2px 0;
+    background: none;
+    box-shadow: none;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000;
+}
+
+/* recent messages: bottom left, clear of the thumb buttons */
+#hud.portrait .hud-chatbar {
+    bottom: var(--b);
+    max-width: calc(100% - var(--l) - var(--r) - var(--thumb) - 46px - 30px);
+}
+
+#hud:not(.portrait) .hud-chatbar {
+    bottom: var(--b);
+}
+
+#hud .hud-fan-row {
+    min-width: 148px;
+    justify-content: space-between;
 }

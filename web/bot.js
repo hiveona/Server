@@ -2,21 +2,21 @@
 // Auto-play: set a goal ("Woodcutting to 30", "collect 200 iron ore") or pick something nearby, and
 // the character plays on its own. It uses the tool in your bag or takes one from the bank, picks
 // the best tree, rock or spot for your level, and stops with a reason when it can't go on.
-// The work happens inside the game world (src/engine/AutoPlay.ts); this file is only the Auto
-// button, the setup panel and the progress box. The UI can also drive it directly:
+// The work happens inside the game world (src/engine/AutoPlay.ts); this file is only the setup
+// panel and the running strip (the HUD's Tasks sheet opens it). The UI can also drive it directly:
 //   window.singlePlayerBot({ type: 'goals' | 'scan' | 'start' | 'stop' | 'status', ... })
 //   and listen for 'sp-bot' events ({ status } or { reply }).
 (() => {
     const SCRIPTS = [
-        { id: 'wc', name: 'Chop trees', blurb: 'Pick a tree near you.', ops: /^chop/i, kind: 'loc', icon: '🪓' },
-        { id: 'mine', name: 'Mine rocks', blurb: 'Pick a rock near you.', ops: /^mine/i, kind: 'loc', icon: '⛏️' },
-        { id: 'fish', name: 'Fish', blurb: 'Pick a fishing spot near you.', ops: /^(net|small net|big net|bait|lure|cage|harpoon)/i, kind: 'npc', icon: '🎣' },
-        { id: 'fight', name: 'Fight', blurb: 'Pick a monster near you. Stops when health gets low.', ops: /^attack/i, kind: 'npc', icon: '⚔️' }
+        { id: 'wc', name: 'Chop trees', blurb: 'Pick a tree near you.', ops: /^chop/i, kind: 'loc', icon: 'axe', skill: 8 },
+        { id: 'mine', name: 'Mine rocks', blurb: 'Pick a rock near you.', ops: /^mine/i, kind: 'loc', icon: 'pick', skill: 14 },
+        { id: 'fish', name: 'Fish', blurb: 'Pick a fishing spot near you.', ops: /^(net|small net|big net|bait|lure|cage|harpoon)/i, kind: 'npc', icon: 'fish', skill: 10 },
+        { id: 'fight', name: 'Fight', blurb: 'Pick a monster near you. Stops when health gets low.', ops: /^attack/i, kind: 'npc', icon: 'sword', skill: 0 }
     ];
     const SKILLS = [
-        { skill: 'Woodcutting', icon: '🪓', what: 'logs' },
-        { skill: 'Mining', icon: '⛏️', what: 'ore' },
-        { skill: 'Fishing', icon: '🎣', what: 'fish' }
+        { skill: 'Woodcutting', icon: 'axe', id: 8, what: 'logs' },
+        { skill: 'Mining', icon: 'pick', id: 14, what: 'ore' },
+        { skill: 'Fishing', icon: 'fish', id: 10, what: 'fish' }
     ];
     const PHASES = { working: 'Working', waiting: 'Waiting for respawn', to_bank: 'Walking to the bank', banking: 'Banking', returning: 'Walking back', break: 'On a break' };
     const SAVE_KEY = 'singleplayer.bot';
@@ -50,6 +50,16 @@
         return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
     };
     const fmtNum = n => (n >= 100000 ? `${Math.round(n / 1000)}k` : n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
+
+    // pixel icons come from the HUD (hud.js); without it, a plain dot
+    const iconEl = (name, skill) => {
+        const span = el('span', 'bot-icon');
+        const real = skill !== undefined && window.hudSkillIcon && window.hudSkillIcon(skill);
+        if (real) span.append(real);
+        else if (window.hudIcon) span.append(window.hudIcon(name));
+        else span.textContent = '•';
+        return span;
+    };
 
     // ---- elements
     const root = el('div', 'bot');
@@ -115,7 +125,7 @@
         for (const k of SKILLS) {
             const b = el('button', 'bot-script');
             b.type = 'button';
-            b.append(el('span', 'bot-icon', k.icon));
+            b.append(iconEl(k.icon, k.id));
             const t = el('span', 'bot-script-text');
             const lvl = goals && goals.find(g => g.skill === k.skill);
             t.append(el('b', '', k.skill), el('small', '', lvl ? `Level ${lvl.level}. Train to a level or collect ${k.what}.` : `Train to a level or collect ${k.what}.`));
@@ -128,7 +138,7 @@
         for (const s of SCRIPTS) {
             const b = el('button', 'bot-script');
             b.type = 'button';
-            b.append(el('span', 'bot-icon', s.icon));
+            b.append(iconEl(s.icon, s.skill));
             const t = el('span', 'bot-script-text');
             t.append(el('b', '', s.name), el('small', '', s.blurb));
             b.append(t);
@@ -360,27 +370,59 @@
         showList();
     };
 
-    // ---- the paint
-    const stopBtn = el('button', 'bot-stop', 'Stop');
-    stopBtn.type = 'button';
-    stopBtn.onclick = () => send({ type: 'stop' });
-    const paintBody = el('div', 'bot-paint-body');
-    paint.append(paintBody, stopBtn);
+    // the HUD's Tasks sheet lists the scripts and opens their setup here
+    const api = {
+        scripts: SCRIPTS,
+        goals: SKILLS,
+        running: false,
+        get current() {
+            return current;
+        },
+        setup(id) {
+            const s = SCRIPTS.find(x => x.id === id);
+            if (!s || running) return;
+            sheet.hidden = false;
+            showSetup(s);
+        },
+        goal(skill) {
+            const k = SKILLS.find(x => x.skill === skill);
+            if (!k || running) return;
+            sheet.hidden = false;
+            showGoal(k);
+            if (!goals) send({ type: 'goals' }); // the reply redraws this page with levels and items
+        }
+    };
+    window.hudBot = api;
 
+    // ---- the paint
+    // one line while running (icon, script, time, Stop); tap the line for XP per hour and the rest
+    const stopBtn = el('button', 'bot-stop');
+    stopBtn.type = 'button';
+    stopBtn.setAttribute('aria-label', 'Stop script');
+    stopBtn.onclick = e => {
+        e.stopPropagation();
+        send({ type: 'stop' });
+    };
+    const paintTop = el('div', 'bot-paint-top');
+    const paintBody = el('div', 'bot-paint-body');
+    paintBody.hidden = true;
+    paint.append(paintTop, paintBody);
+    paint.addEventListener('click', () => (paintBody.hidden = !paintBody.hidden));
+
+    let current = null;
     function renderPaint(st) {
-        paintBody.replaceChildren();
-        const top = el('div', 'bot-paint-top');
-        const title = st.goal ? st.goal.text.charAt(0).toUpperCase() + st.goal.text.slice(1) : st.label;
-        top.append(el('b', '', title), el('span', '', fmtTime(st.seconds || 0)));
-        paintBody.append(top);
+        const script = SCRIPTS.find(s => s.name === st.script) || SCRIPTS.find(s => st.label && s.ops.test(st.label)) || SCRIPTS[0];
+        const goalSkill = st.goal && SKILLS.find(k => st.goal.text.toLowerCase().startsWith(k.skill.toLowerCase())); // "Woodcutting to level 30"
+        const title = st.goal ? st.goal.text.charAt(0).toUpperCase() + st.goal.text.slice(1) : script.name;
+        current = st.goal ? null : script.name;
+        paintTop.replaceChildren(goalSkill ? iconEl(goalSkill.icon, goalSkill.id) : iconEl(script.icon, script.skill), el('b', '', title), el('span', '', fmtTime(st.seconds || 0)), stopBtn);
+        paintBody.replaceChildren(el('div', 'bot-target-name', st.label || ''));
         if (st.goal) {
             const bar = el('div', 'bot-bar');
             const fill = el('i');
             fill.style.width = `${Math.round(st.goal.progress * 100)}%`;
             bar.append(fill);
-            const line = el('div', 'bot-goal-line');
-            line.append(el('span', '', st.label), el('span', '', st.goal.detail));
-            paintBody.append(bar, line);
+            paintBody.append(bar, el('div', 'bot-goal-line', st.goal.detail || ''));
         }
         const phase = st.phase === 'break' && st.breakSeconds !== undefined ? `On a break (${fmtTime(st.breakSeconds)})` : st.note || PHASES[st.phase] || '';
         paintBody.append(el('div', 'bot-phase', phase));
@@ -400,6 +442,7 @@
             if (msg.reply.kind === 'goals') {
                 goals = msg.reply.goals;
                 if (!sheet.hidden && !picked) showList();
+                else if (!sheet.hidden && picked && picked.skill) showGoal(picked);
             } else if (msg.reply.kind === 'targets') {
                 targets = msg.reply.targets;
                 if (picked && showSetup.render) showSetup.render();
@@ -412,6 +455,7 @@
         if (!st) return;
         if (st.running) {
             running = true;
+            api.running = true;
             starting = false;
             paint.hidden = false;
             openBtn.hidden = true;
@@ -419,8 +463,11 @@
         } else {
             if ((running || starting) && st.reason) showToast(`Auto stopped: ${st.reason}`);
             running = false;
+            api.running = false;
             starting = false;
+            current = null;
             paint.hidden = true;
+            paintBody.hidden = true;
             openBtn.hidden = false;
         }
     });
@@ -434,16 +481,21 @@
             if (running) send({ type: 'status' });
             return;
         }
+        // under the status box, or under the town job strip when there is one; the HUD's Tasks tab replaces the Scripts button
         const status = document.querySelector('#hud .hud-status');
-        const r = status && status.offsetParent ? status.getBoundingClientRect() : null;
-        root.style.setProperty('--bot-top', `${r ? Math.round(r.bottom + 8) : 10}px`);
+        const job = document.querySelector('#hud .hud-strip');
+        const above = job && !job.hidden && job.offsetParent ? job : status;
+        const r = above && above.offsetParent ? above.getBoundingClientRect() : null;
+        root.classList.toggle('in-hud', !!(status && status.offsetParent));
+        root.style.setProperty('--bot-top', `${r ? Math.round(r.bottom + 6) : 10}px`);
         root.style.setProperty('--bot-left', `${r ? Math.round(r.left) : 10}px`);
+        if (r) root.style.setProperty('--bot-w', `${Math.round(Math.max(r.width, 190))}px`);
     }
 
     const mount = () => {
         document.body.append(root);
         layout();
-        setInterval(layout, 500);
+        setInterval(layout, 250);
     };
     if (document.body) mount();
     else document.addEventListener('DOMContentLoaded', mount);

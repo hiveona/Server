@@ -19,7 +19,7 @@ switch_int ($option) {
         @openbank;
     case 2 :
         ~chatplayer("<p,neutral>What is this place?");
-        ~chatnpcrange("<p,happy>This is a branch of the Bank of RuneScape. We have branches in many towns.");
+        ~chatnpcrange("<p,happy>This is a branch of the Bank of Wenmoor. We have branches in every village.");
         $option = ~p_choice2("And what do you do?", 1, "Didn't you used to be called the Bank of Varrock?", 2);
         switch_int ($option) {
             case 1 :

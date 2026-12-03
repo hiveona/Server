@@ -894,6 +894,13 @@ export class Client extends GameShell {
 
             // custom: precompute visibility for the whole zoom range so zooming never shows holes
             World3D.init(512, 334, 500, 800, distance, [GameShell.CAMERA_ZOOM_MIN, 1, GameShell.CAMERA_ZOOM_MAX]);
+            // custom: view distance setting, saved by the page (web/fx.js) and changed live through setViewDistance
+            try {
+                World3D.setDrawRadius(Number(localStorage.getItem('singleplayer.viewDistance')) || World3D.MIN_DRAW_RADIUS);
+            } catch {
+                /* storage unavailable */
+            }
+            (globalThis as unknown as { setViewDistance: (tiles: number) => void }).setViewDistance = (tiles: number): void => World3D.setDrawRadius(tiles);
             WordFilter.unpack(wordenc);
         } catch (err) {
             this.errorLoading = true;
@@ -8287,6 +8294,59 @@ export class Client extends GameShell {
             action -= 2000;
         }
         return action === 406;
+    }
+
+    // ---- for the phone HUD (web/hud.js): read an interface's items and act on them like a tap on the classic window would
+    hudInv(comId: number): { slot: number; id: number; count: number; name: string; ops: (string | null)[] }[] | null {
+        const com: Component | undefined = Component.instances[comId];
+        if (!com || !com.invSlotObjId || !com.invSlotObjCount) {
+            return null;
+        }
+        const out: { slot: number; id: number; count: number; name: string; ops: (string | null)[] }[] = [];
+        for (let slot: number = 0; slot < com.invSlotObjId.length; slot++) {
+            const id: number = com.invSlotObjId[slot] - 1;
+            if (id < 0) {
+                continue;
+            }
+            const obj: ObjType = ObjType.get(id);
+            out.push({ slot, id, count: com.invSlotObjCount[slot], name: obj.name ?? '', ops: com.iops ? Array.from(com.iops) : [] });
+        }
+        return out;
+    }
+
+    // every text and button in an interface, with whether its script says it is active (unlocked tune, chosen option)
+    hudComs(rootId: number): { id: number; text: string | null; button: number; active: boolean }[] {
+        const out: { id: number; text: string | null; button: number; active: boolean }[] = [];
+        const walk = (id: number): void => {
+            const com: Component | undefined = Component.instances[id];
+            if (!com) {
+                return;
+            }
+            out.push({ id, text: com.text, button: com.buttonType, active: this.executeInterfaceScript(com) });
+            if (com.childId) {
+                for (const child of com.childId) {
+                    walk(child);
+                }
+            }
+        };
+        walk(rootId);
+        return out;
+    }
+
+    hudIcon(id: number, count: number): { width: number; height: number; pixels: Int32Array } {
+        const icon: Pix24 = ObjType.getIcon(id, count);
+        return { width: icon.width2d, height: icon.height2d, pixels: icon.pixels };
+    }
+
+    // action: 602/596/22/892/415 = the component's ops 1-5 on (obj a, slot b, component c); 960 = select button c
+    async hudAction(action: number, a: number, b: number, c: number): Promise<void> {
+        const size: number = this.menuSize;
+        this.menuAction[size] = action;
+        this.menuParamA[size] = a;
+        this.menuParamB[size] = b;
+        this.menuParamC[size] = c;
+        this.menuOption[size] = '';
+        await this.useMenuOption(size);
     }
 
     private async useMenuOption(optionId: number): Promise<void> {
