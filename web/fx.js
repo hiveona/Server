@@ -74,10 +74,13 @@ void main() {
                   px.x < u_view.x + u_view.z && px.y < u_view.y + u_view.w;
     if (!inView) { gl_FragColor = vec4(grade(c, 0.4), 1.0); return; }
     // GPU renderer: the client left the key colour (magenta) wherever the 3D world goes.
-    // Those pixels become see-through and the GPU picture shows under them
+    // u_key 1: world in view, key pixels become see-through and the GPU picture shows under them
+    // u_key 2: a window (bank, shop...) covers the view; the world still shows around it
+    // u_key 3: no fresh world to show (loading); key pixels turn black instead of magenta
     if (u_key > 0.5) {
-        if (c.r > 0.98 && c.g < 0.02 && c.b > 0.98) { gl_FragColor = vec4(0.0); return; }
-        gl_FragColor = vec4(grade(c, 1.0), 1.0);
+        bool key = c.r > 0.98 && c.g < 0.02 && c.b > 0.98;
+        if (key) { gl_FragColor = u_key > 2.5 ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(0.0); return; }
+        gl_FragColor = vec4(grade(c, u_key > 1.5 ? 0.4 : 1.0), 1.0);
         return;
     }
 
@@ -416,7 +419,10 @@ void main() {
                 if (gl2 && !window.GpuWorld.gl) window.GpuWorld.gl = gl2;
                 window.GpuWorld.enabled = !!G;
             }
-            const gpuOn = !!(G && worldVisible);
+            // the client redraws the world every frame it's in game, even under a bank or shop window
+            const sceneLive = !!(gc?.ingame && gc.sceneState === 2);
+            const gpuOn = !!(G && sceneLive);
+            const keyMode = !G || !gc?.ingame ? 0 : !sceneLive ? 3 : worldVisible ? 1 : 2;
             // "Pixel Scaling" in the page's options keeps the blocky look on purpose
             const pixelated = visible.style.imageRendering === 'pixelated';
             const now = performance.now();
@@ -451,10 +457,10 @@ void main() {
             gl.uniform2f(fx.u.u_size, fxW, fxH);
             gl.uniform4f(fx.u.u_view, VIEW[0], VIEW[1], VIEW[2], VIEW[3]);
             gl.uniform1f(fx.u.u_on, on ? 1 : 0);
-            gl.uniform1f(fx.u.u_ingame, worldVisible ? 1 : 0);
+            gl.uniform1f(fx.u.u_ingame, worldVisible || keyMode ? 1 : 0);
             gl.uniform1f(fx.u.u_night, night);
             gl.uniform1f(fx.u.u_dusk, dusk);
-            gl.uniform1f(fx.u.u_key, gpuOn ? 1 : 0);
+            gl.uniform1f(fx.u.u_key, keyMode);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
             if (gpuOn) {
