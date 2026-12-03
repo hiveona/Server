@@ -47,6 +47,9 @@ export default {
     NODE_DEBUG_PROFILE: tryParseBoolean(process.env.NODE_DEBUG_PROFILE, false),
     // doing headless bot testing!
     NODE_DEBUG_SOCKET: tryParseBoolean(process.env.NODE_DEBUG_SOCKET, false),
+    // false = never log a player out for being idle or for a quiet connection (the single-player
+    // browser build: the world lives in the same tab, so a paused phone pauses both together)
+    NODE_IDLE_LOGOUT: tryParseBoolean(process.env.NODE_IDLE_LOGOUT, true),
     // no server routefinding until 2009
     NODE_CLIENT_ROUTEFINDER: tryParseBoolean(process.env.NODE_CLIENT_ROUTEFINDER, true),
     // yellow-x walktriggers in osrs went from: in packet handler -> in player setup -> player movement

@@ -6,7 +6,7 @@ import Environment from '#/util/Environment.js';
 
 export default class IdleTimerHandler extends MessageHandler<IdleTimer> {
     handle(_message: IdleTimer, player: Player): boolean {
-        if (!Environment.NODE_DEBUG) {
+        if (!Environment.NODE_DEBUG && Environment.NODE_IDLE_LOGOUT) {
             player.requestIdleLogout = true;
         }
 
