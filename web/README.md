@@ -22,6 +22,9 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
 - `bootstrap.js` starts the worker, swaps `window.WebSocket` for a local one and maps
   the client's cache URLs to static files
 - `fx.js` draws the game through a WebGL shader: color grading, bloom, vignette, day/night
+- `hud.js` / `hud.css` are the mobile HUD: the 3D view fills the screen and the minimap, side panel, chatbox
+  and tab icons are shown as live copies of the classic layout in touch-sized overlays. Taps on them are passed
+  back to the client, hold = right-click. Phones get it by default; "Classic layout" in the More menu switches back
 - Saves happen on logout, every 30 seconds, and when the tab is hidden
 
 ## Modding

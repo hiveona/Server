@@ -1,0 +1,446 @@
+/* Mobile HUD (see hud.js). Only applies when <html> has the hud-on class. */
+html.hud-on,
+html.hud-on body {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+    overscroll-behavior: none;
+}
+
+html.hud-on #game {
+    position: fixed;
+    overflow: hidden;
+}
+
+html.hud-on #controls,
+html.hud-on #hide-message {
+    display: none !important;
+}
+
+#hud {
+    --gold: #f5c542;
+    --ink: #f3ead7;
+    --muted: #c9bda5;
+    --panel: rgba(24, 19, 12, 0.9);
+    --edge: #6b5636;
+    --l: max(10px, env(safe-area-inset-left));
+    --r: max(10px, env(safe-area-inset-right));
+    --gutter: 0px;
+    --tab: 46px;
+    --map: clamp(100px, min(calc(var(--gutter) - 20px), 34vh), 150px);
+    --rail: calc(2 * var(--tab) + 6px + 14px);
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    font: 13px/1.35 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    color: var(--ink);
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+
+#hud:not(.ingame) > *:not(.hud-rotate) {
+    display: none;
+}
+
+#hud button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#hud > *,
+#hud .hud-menu {
+    pointer-events: auto;
+}
+
+#hud [hidden] {
+    display: none !important;
+}
+
+#hud svg {
+    width: 22px;
+    height: 22px;
+}
+
+.hud-mirror {
+    position: relative;
+    z-index: auto !important; /* the page's global canvas rule sets -1 */
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    touch-action: none;
+}
+
+/* orbs */
+.hud-orbs {
+    position: absolute;
+    left: var(--l);
+    top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.hud-orb {
+    --fill: 100%;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 2px solid var(--edge);
+    padding: 0;
+    font-weight: 700;
+    font-size: 15px;
+    text-shadow: 0 1px 2px #000;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.hud-orb.hp {
+    background: conic-gradient(#c8342c var(--fill), #3b1512 0);
+}
+
+.hud-orb.pray {
+    background: conic-gradient(#3f8fd6 var(--fill), #10283d 0);
+}
+
+.hud-orb.run {
+    background: conic-gradient(#d9a521 var(--fill), #3d2e0c 0);
+}
+
+/* minimap */
+.hud-map {
+    position: absolute;
+    right: var(--r);
+    top: 10px;
+    width: var(--map);
+    height: var(--map);
+}
+
+.hud-map > .hud-mirror {
+    border-radius: 50%;
+    border: 3px solid var(--edge);
+    box-sizing: border-box;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    background: #000;
+}
+
+.hud-compass {
+    position: absolute;
+    left: -6px;
+    top: -4px;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    border: 2px solid var(--edge);
+    overflow: hidden;
+    background: #221a10;
+}
+
+/* tab bar */
+.hud-tabs {
+    position: absolute;
+    right: var(--r);
+    bottom: 10px;
+    display: grid;
+    grid-template-columns: repeat(2, var(--tab));
+    gap: 6px;
+    padding: 6px;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+}
+
+.hud-tab {
+    width: var(--tab);
+    height: var(--tab);
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: #3a2e1e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+}
+
+.hud-tab .hud-mirror {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 6px;
+}
+
+.hud-tab.on {
+    border-color: var(--gold);
+    background: #5a4524;
+    color: var(--gold);
+}
+
+.hud-tab:disabled {
+    opacity: 0.35;
+}
+
+/* side panel (inventory, prayer, magic...) */
+.hud-panel {
+    position: absolute;
+    right: calc(var(--r) + var(--rail) + 8px);
+    bottom: 10px;
+    width: var(--pw);
+    height: var(--ph);
+    padding: 6px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hud-panel .hud-mirror {
+    border-radius: 8px;
+}
+
+/* "more" sheet */
+.hud-more {
+    position: absolute;
+    right: calc(var(--r) + var(--rail) + 8px);
+    bottom: 10px;
+    max-height: calc(100% - 20px);
+    box-sizing: border-box;
+    overflow: auto;
+    padding: 10px;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hud-more-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 64px);
+    gap: 8px;
+}
+
+.hud-more-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.hud-more-links {
+    max-width: calc(4 * 64px + 3 * 8px);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.hud-more-links button {
+    min-height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--edge);
+    background: #3a2e1e;
+    font-size: 12px;
+}
+
+/* chat button + toast */
+.hud-chatbar {
+    position: absolute;
+    left: var(--l);
+    bottom: 10px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    pointer-events: none;
+}
+
+.hud-chatbar > * {
+    pointer-events: auto;
+}
+
+.hud-chat-btn {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    border: 1px solid var(--edge);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+
+.hud-chat-btn {
+    position: relative;
+}
+
+.hud-chat-btn.badge::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    top: -3px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 0 2px #000;
+}
+
+.hud-chat-btn.on {
+    border-color: var(--gold);
+    color: var(--gold);
+}
+
+.hud-toast {
+    max-width: min(320px, 40vw);
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: rgba(24, 19, 12, 0.75);
+    opacity: 0;
+    transition: opacity 0.4s;
+    pointer-events: none !important;
+}
+
+.hud-toast.show {
+    opacity: 1;
+}
+
+#hud.chat-open .hud-toast {
+    display: none;
+}
+
+/* chat panel: a live copy of the chatbox plus a real text box */
+.hud-chat {
+    position: absolute;
+    left: calc(var(--l) + 56px);
+    bottom: 10px;
+    width: min(520px, calc(100% - var(--l) - var(--r) - 56px - var(--rail) - 24px));
+    min-width: 300px;
+    padding: 6px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.hud-chat > .hud-mirror {
+    height: auto;
+    aspect-ratio: 505 / 120;
+    border-radius: 8px;
+}
+
+.hud-close {
+    position: absolute;
+    right: -10px;
+    top: -14px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid var(--edge);
+    background: #3a2e1e;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+
+.hud-close svg {
+    width: 16px;
+    height: 16px;
+}
+
+.hud-chat-input {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+}
+
+.hud-chat-input input {
+    flex: 1;
+    min-width: 0;
+    height: 40px;
+    box-sizing: border-box;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--edge);
+    background: #14100a;
+    color: var(--ink);
+    font-size: 16px;
+}
+
+.hud-chat-input button {
+    height: 40px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--gold);
+    background: #5a4524;
+    color: var(--gold);
+    font-weight: 700;
+}
+
+/* options menu */
+.hud-menu-layer {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.25);
+}
+
+.hud-menu {
+    position: absolute;
+    min-width: 220px;
+    max-width: min(360px, calc(100% - 16px));
+    max-height: calc(100% - 16px);
+    overflow: auto;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    border-radius: 14px;
+    background: rgba(24, 19, 12, 0.96);
+    border: 1px solid var(--edge);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+}
+
+.hud-menu button {
+    min-height: 44px;
+    padding: 6px 14px;
+    text-align: left;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: #3a2e1e;
+    font-size: 15px;
+}
+
+.hud-menu button.first {
+    border-color: var(--gold);
+    background: #5a4524;
+}
+
+/* portrait hint */
+.hud-rotate {
+    display: none;
+    position: absolute;
+    left: 50%;
+    top: 8px;
+    transform: translateX(-50%);
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 1px solid var(--edge);
+    font-size: 12px;
+    white-space: nowrap;
+    pointer-events: none !important;
+}
+
+#hud.portrait .hud-rotate {
+    display: block;
+    top: calc(var(--view-bottom) + 8px);
+}

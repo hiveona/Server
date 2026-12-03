@@ -8,6 +8,8 @@
     const world = new Worker(new URL('game/world.js?v=' + BUILD, base), { type: 'module' });
     let ready = false;
     const waiting = [];
+    // resolves once the world has loaded; auto-login waits for it
+    window.singlePlayerReady = new Promise(resolve => waiting.push(resolve));
     const sockets = new Map();
 
     world.onmessage = e => {
@@ -145,7 +147,14 @@
         }
         c.usernameInput = name;
         c.titleScreenState = 2;
-        c.tryLogin(name, PASSWORD, false);
+        // log in once the world is up; retry a few times if the first attempt fails
+        const attempt = async left => {
+            await window.singlePlayerReady;
+            if (c.ingame) return;
+            await c.tryLogin(name, PASSWORD, false);
+            if (!c.ingame && left > 0) setTimeout(() => attempt(left - 1), 1500);
+        };
+        attempt(4);
     }, 250);
 
     // "Switch player" link: show the title screen once so another name can be used
