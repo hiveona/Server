@@ -1,0 +1,16 @@
+[tj_parcel]
+name=Parcel
+desc=Wrapped in brown paper and tied with string. It's for someone in Brackenford.
+cost=1
+model=model_2426_obj
+recol1s=26817
+recol1d=6798
+recol2s=160
+recol2d=5268
+2dyof=-14
+2dzoom=1180
+2dyan=172
+2dxan=160
+weight=1lb
+param=no_alchemy,1
+tradeable=no

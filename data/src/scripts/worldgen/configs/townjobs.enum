@@ -1,0 +1,159 @@
+// Brackenford townsfolk who hand out jobs or take deliveries
+[tj_npcs]
+inputtype=int
+outputtype=npc
+val=1,bf_corwin
+val=2,bf_dorran
+val=3,bf_tam
+val=4,bf_greta
+val=5,bf_rosalind
+val=6,bf_marta
+val=7,bf_elwyn
+val=8,bf_isolde
+val=9,bf_mervyn
+val=10,bf_shopkeeper
+
+[tj_npc_names]
+inputtype=int
+outputtype=string
+val=1,Corwin
+val=2,Dorran
+val=3,Old Tam
+val=4,Greta
+val=5,Rosalind
+val=6,Marta
+val=7,Elwyn
+val=8,Isolde
+val=9,Mervyn
+val=10,the shopkeeper
+
+[tj_npc_places]
+inputtype=int
+outputtype=string
+val=1,Corwin at the smithy
+val=2,Dorran at the smithy
+val=3,Old Tam at the tackle shop
+val=4,Greta at the smithy
+val=5,Rosalind at the outfitters
+val=6,Marta at the Bracken Arms
+val=7,Elwyn at the bowyer's
+val=8,Isolde at the staff shop
+val=9,Mervyn at the Rune Nook
+val=10,the shopkeeper at the general store
+
+// gather jobs: Corwin 1-4, Dorran 11-15, Old Tam 21-27, ordered by level
+[tj_gather_items]
+inputtype=int
+outputtype=namedobj
+val=1,logs
+val=2,oak_logs
+val=3,willow_logs
+val=4,maple_logs
+val=11,copper_ore
+val=12,tin_ore
+val=13,iron_ore
+val=14,coal
+val=15,mithril_ore
+val=21,raw_shrimp
+val=22,raw_sardine
+val=23,raw_herring
+val=24,raw_anchovies
+val=25,raw_trout
+val=26,raw_salmon
+val=27,raw_lobster
+
+[tj_gather_names]
+inputtype=int
+outputtype=string
+val=1,logs
+val=2,oak logs
+val=3,willow logs
+val=4,maple logs
+val=11,copper ore
+val=12,tin ore
+val=13,iron ore
+val=14,coal
+val=15,mithril ore
+val=21,raw shrimps
+val=22,raw sardines
+val=23,raw herring
+val=24,raw anchovies
+val=25,raw trout
+val=26,raw salmon
+val=27,raw lobsters
+
+[tj_gather_levels]
+inputtype=int
+outputtype=int
+val=1,1
+val=2,15
+val=3,30
+val=4,45
+val=11,1
+val=12,1
+val=13,15
+val=14,30
+val=15,55
+val=21,1
+val=22,5
+val=23,10
+val=24,15
+val=25,20
+val=26,30
+val=27,40
+
+// slay jobs for Greta, ordered by the combat level she wants you to have
+[tj_slay_npcs]
+inputtype=int
+outputtype=npc
+val=1,giantrat
+val=2,goblin
+val=3,giantspider1
+val=4,zombie_unarmed
+val=5,scorpion
+val=6,brownbear
+val=7,skeleton_unarmed
+val=8,giant
+val=9,hobgoblin_armed
+val=10,mossgiant
+val=11,wolf
+
+[tj_slay_names]
+inputtype=int
+outputtype=string
+val=1,giant rats
+val=2,goblins
+val=3,giant spiders
+val=4,zombies
+val=5,scorpions
+val=6,bears
+val=7,skeletons
+val=8,giants
+val=9,hobgoblins
+val=10,moss giants
+val=11,wolves
+
+[tj_slay_levels]
+inputtype=int
+outputtype=int
+val=1,1
+val=2,1
+val=3,3
+val=4,10
+val=5,12
+val=6,18
+val=7,18
+val=8,24
+val=9,32
+val=10,40
+val=11,55
+
+// every fifth job in a row
+[tj_bonus]
+inputtype=int
+outputtype=namedobj
+val=0,uncut_sapphire
+val=1,uncut_emerald
+val=2,lobster
+val=3,steel_bar
+val=4,lawrune

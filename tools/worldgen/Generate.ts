@@ -397,7 +397,8 @@ const BLD = {
     counter: 612,
     altar: 409,
     fence: 980,
-    candles: 202
+    candles: 202,
+    jobboard: 3387 // bf_jobboard (data/src/scripts/worldgen/configs/brackenford.loc)
 };
 type Style = { wall: number; roof: number; edge: number; chimney: number; window: number; floor: number };
 const STYLE: Record<string, Style> = {
@@ -628,6 +629,9 @@ for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
         if (!overlay[x][z] && !used[x][z]) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
     }
 }
+// the job board hangs on the smithy's north wall, facing the square (worldgen/scripts/townjobs.rs2).
+// Like the outside half of a window: a wall decoration on the tile just outside the wall.
+locs.push({ x: C + 6, z: C - 10, id: BLD.jobboard, shape: 4, angle: 3 });
 // townsfolk wander the square
 for (let i = 0; i < 6; i++) putNpc(C - 7 + Math.floor(rand() * 14), C - 7 + Math.floor(rand() * 14), i % 2 ? NPC.man : NPC.woman);
 // some greenery between the buildings: a few trees, bushes and grass

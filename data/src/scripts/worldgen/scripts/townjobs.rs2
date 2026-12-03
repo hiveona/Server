@@ -1,0 +1,306 @@
+// Brackenford town jobs: short random jobs from the townsfolk, repeatable forever.
+//
+// Every Brackenford shopkeeper hands out work when you talk to them:
+//   gather  - Corwin wants logs, Dorran wants ore, Old Tam wants raw fish (picked to suit your level)
+//   slay    - Greta wants a number of monsters cleared from around the island (counted in npc_death)
+//   deliver - everyone else gives you a parcel to take to someone else in town
+// One job at a time, saved on the character (worldgen/configs/townjobs.varp). The job board in the
+// square shows your job, or hands you a random one.
+
+// ---------------------------------------------------------------- talking to the townsfolk
+
+// $giver is the npc's key in the tj_npcs enum; $greeting is their usual shop greeting
+[proc,townjob_talk](int $giver, string $greeting)
+// a parcel for this npc: hand it over first
+if (%tj_type = ^tj_deliver & %tj_target = $giver & inv_total(inv, tj_parcel) > 0) {
+    ~townjob_deliver_parcel;
+    return;
+}
+~chatnpc("<p,happy><$greeting>");
+def_int $option = 0;
+if (%tj_type ! ^tj_none & %tj_giver = $giver) {
+    $option = ~p_choice3("Let me see what you have.", 1, "About that job...", 2, "Never mind.", 3);
+} else {
+    $option = ~p_choice3("Let me see what you have.", 1, "Got any work for me?", 2, "Never mind.", 3);
+}
+if ($option = 1) {
+    ~openshop_activenpc;
+} else if ($option = 2) {
+    if (%tj_type = ^tj_none) {
+        ~chatplayer("<p,quiz>Got any work for me?");
+        ~townjob_roll($giver);
+        ~townjob_offer;
+    } else if (%tj_giver = $giver) {
+        ~chatplayer("<p,neutral>About that job...");
+        ~townjob_check;
+    } else {
+        ~chatplayer("<p,quiz>Got any work for me?");
+        ~chatnpc("<p,neutral>Aren't you already doing a job for <enum(int, string, tj_npc_names, %tj_giver)>? Finish that one first, then come and see me.");
+    }
+}
+
+// the giver explains a fresh job
+[proc,townjob_offer]
+def_string $name = enum(int, string, tj_npc_names, %tj_giver);
+if (%tj_type = ^tj_gather) {
+    def_int $item = %tj_target;
+    if (%tj_giver = 1) {
+        ~chatnpc("<p,happy>As it happens, yes. My wheel's ground through all my handle wood. Bring me <tostring(%tj_need)> <enum(int, string, tj_gather_names, $item)> and I'll pay you well.");
+    } else if (%tj_giver = 2) {
+        ~chatnpc("<p,happy>Always. I need <tostring(%tj_need)> <enum(int, string, tj_gather_names, $item)> for the next batch of picks. The rocks are out past the edge of town.");
+    } else {
+        ~chatnpc("<p,happy>My knees won't take the shore today. Could you bring me <tostring(%tj_need)> <enum(int, string, tj_gather_names, $item)>? I've a buyer waiting.");
+    }
+} else if (%tj_type = ^tj_slay) {
+    ~chatnpc("<p,angry>I do. Folk coming into town keep getting set upon. Go and deal with <tostring(%tj_need)> <enum(int, string, tj_slay_names, %tj_target)> and I'll make it worth your while.");
+    mes("Defeat <tostring(%tj_need)> <enum(int, string, tj_slay_names, %tj_target)> anywhere on the island, then go back to Greta.");
+    return;
+} else if (%tj_type = ^tj_deliver) {
+    ~chatnpc("<p,happy>You couldn't run this parcel over to <enum(int, string, tj_npc_places, %tj_target)> for me? I'd do it myself but I can't leave the shop.");
+    ~townjob_give_parcel;
+    return;
+}
+mes("Bring <tostring(%tj_need)> <enum(int, string, tj_gather_names, %tj_target)> to <$name>.");
+
+// the giver asks how it's going, and takes the job in if it's done
+[proc,townjob_check]
+if (%tj_type = ^tj_gather) {
+    def_namedobj $item = enum(int, namedobj, tj_gather_items, %tj_target);
+    def_int $have = inv_total(inv, $item);
+    if ($have >= %tj_need) {
+        ~chatplayer("<p,happy>I've got everything you asked for.");
+        inv_del(inv, $item, %tj_need);
+        mes("You hand over <tostring(%tj_need)> <enum(int, string, tj_gather_names, %tj_target)>.");
+        ~chatnpc("<p,happy>Lovely, that's just what I needed. Here's your pay.");
+        ~townjob_reward;
+        return;
+    }
+    ~chatnpc("<p,neutral>I still need <tostring(%tj_need)> <enum(int, string, tj_gather_names, %tj_target)>. You've got <tostring($have)> on you.");
+} else if (%tj_type = ^tj_slay) {
+    if (%tj_done >= %tj_need) {
+        ~chatplayer("<p,happy>The <enum(int, string, tj_slay_names, %tj_target)> won't be bothering anyone.");
+        ~chatnpc("<p,happy>Good work. The roads are safer for it. Here's your pay.");
+        ~townjob_reward;
+        return;
+    }
+    ~chatnpc("<p,neutral>You've dealt with <tostring(%tj_done)> of <tostring(%tj_need)> <enum(int, string, tj_slay_names, %tj_target)> so far. Keep at it.");
+} else if (%tj_type = ^tj_deliver) {
+    if (inv_total(inv, tj_parcel) = 0) {
+        ~chatplayer("<p,sad>I seem to have lost the parcel.");
+        ~chatnpc("<p,neutral>Lost it? Well, there's always another one waiting. Take this one to <enum(int, string, tj_npc_places, %tj_target)>.");
+        ~townjob_give_parcel;
+        return;
+    }
+    ~chatnpc("<p,neutral>That parcel is for <enum(int, string, tj_npc_places, %tj_target)>.");
+}
+~townjob_swap_menu;
+
+[proc,townjob_swap_menu]
+def_int $left = calc(^tj_max_swaps - %tj_swaps);
+if ($left < 1) {
+    ~chatplayer("<p,neutral>I'll get back to it.");
+    mes("You have no job swaps left. Finish a job to get one back.");
+    return;
+}
+def_int $option = ~p_choice2("I'll get back to it.", 1, "Can I have a different job? (<tostring($left)> swaps left)", 2);
+if ($option = 1) {
+    ~chatplayer("<p,neutral>I'll get back to it.");
+    return;
+}
+~chatplayer("<p,quiz>Could I have a different job instead?");
+def_int $giver = %tj_giver;
+if (inv_total(inv, tj_parcel) > 0) {
+    inv_del(inv, tj_parcel, inv_total(inv, tj_parcel));
+}
+%tj_swaps = calc(%tj_swaps + 1);
+%tj_streak = 0;
+~townjob_roll($giver);
+~chatnpc("<p,neutral>Suit yourself. Let me think...");
+~townjob_offer;
+
+// ---------------------------------------------------------------- deliveries
+
+[proc,townjob_give_parcel]
+if (inv_total(inv, tj_parcel) > 0) {
+    return;
+}
+if (inv_freespace(inv) < 1) {
+    mes("Your inventory is too full to take the parcel. Make some room and ask again.");
+    return;
+}
+inv_add(inv, tj_parcel, 1);
+mes("You take the parcel. Deliver it to <enum(int, string, tj_npc_places, %tj_target)>.");
+
+[proc,townjob_deliver_parcel]
+~chatplayer("<p,happy>Parcel for you, from <enum(int, string, tj_npc_names, %tj_giver)>.");
+inv_del(inv, tj_parcel, inv_total(inv, tj_parcel));
+mes("You hand over the parcel.");
+~chatnpc("<p,happy>Oh, I've been waiting for this! Thank you. Here, take something for your trouble.");
+~townjob_reward;
+
+// ---------------------------------------------------------------- the job board
+
+[oploc1,bf_jobboard]
+~townjob_board;
+
+[proc,townjob_board]
+if (%tj_type = ^tj_none) {
+    ~mesbox("Notes are pinned all over the board, asking for logs, ore, fish, a strong arm or a quick pair of legs. Every job pays.|Jobs finished for Brackenford: <tostring(%tj_favour)>");
+    def_int $option = ~p_choice2("Take a note at random.", 1, "Leave the board alone.", 2);
+    if ($option = 2) {
+        return;
+    }
+    ~townjob_roll(calc(random(10) + 1));
+    def_string $job = ~townjob_describe;
+    ~mesbox("You take a note from the board.|<$job>");
+    return;
+}
+def_string $current = ~townjob_describe;
+~mesbox("Your job: <$current>|Jobs in a row: <tostring(%tj_streak)>. Every fifth one earns a bonus.");
+
+// one line about the current job, for the board
+[proc,townjob_describe]()(string)
+def_string $place = enum(int, string, tj_npc_places, %tj_giver);
+if (%tj_type = ^tj_gather) {
+    def_namedobj $item = enum(int, namedobj, tj_gather_items, %tj_target);
+    return("Bring <tostring(%tj_need)> <enum(int, string, tj_gather_names, %tj_target)> to <$place>. You have <tostring(min(inv_total(inv, $item), %tj_need))>.");
+}
+if (%tj_type = ^tj_slay) {
+    return("Defeat <tostring(%tj_need)> <enum(int, string, tj_slay_names, %tj_target)> for <$place>. Done: <tostring(%tj_done)>/<tostring(%tj_need)>.");
+}
+if (%tj_type = ^tj_deliver) {
+    if (inv_total(inv, tj_parcel) > 0) {
+        return("Take the parcel to <enum(int, string, tj_npc_places, %tj_target)>.");
+    }
+    return("Collect a parcel from <$place> and take it to <enum(int, string, tj_npc_names, %tj_target)>.");
+}
+return("None.");
+
+// ---------------------------------------------------------------- rolling a job
+
+[proc,townjob_roll](int $giver)
+%tj_giver = $giver;
+%tj_done = 0;
+if ($giver = 1) {
+    ~townjob_roll_gather(1, 4, stat_base(woodcutting));
+    %tj_need = calc(8 + random(8));
+} else if ($giver = 2) {
+    ~townjob_roll_gather(11, 15, stat_base(mining));
+    %tj_need = calc(6 + random(8));
+} else if ($giver = 3) {
+    ~townjob_roll_gather(21, 27, stat_base(fishing));
+    %tj_need = calc(10 + random(11));
+} else if ($giver = 4) {
+    %tj_type = ^tj_slay;
+    // the toughest monster you're ready for, or one of the two below it
+    def_int $level = ~player_combat_level;
+    def_int $top = 1;
+    def_int $i = 2;
+    while ($i <= enum_getoutputcount(tj_slay_npcs)) {
+        if (enum(int, int, tj_slay_levels, $i) <= $level) {
+            $top = $i;
+        }
+        $i = calc($i + 1);
+    }
+    %tj_target = max(1, calc($top - random(3)));
+    %tj_need = calc(5 + random(6));
+} else {
+    %tj_type = ^tj_deliver;
+    // anyone in town but the giver
+    def_int $to = calc(random(9) + 1);
+    if ($to >= $giver) {
+        $to = calc($to + 1);
+    }
+    %tj_target = $to;
+    %tj_need = 1;
+}
+
+// the best item you can gather in $first..$last, or one of the two below it
+[proc,townjob_roll_gather](int $first, int $last, int $level)
+%tj_type = ^tj_gather;
+def_int $top = $first;
+def_int $i = calc($first + 1);
+while ($i <= $last) {
+    if (enum(int, int, tj_gather_levels, $i) <= $level) {
+        $top = $i;
+    }
+    $i = calc($i + 1);
+}
+%tj_target = max($first, calc($top - random(3)));
+
+// ---------------------------------------------------------------- progress and rewards
+
+// called from npc_death (an npc script)
+[proc,townjob_npc_died]
+if (npc_findhero = ^false) {
+    return;
+}
+~townjob_kill(npc_type);
+
+[proc,townjob_kill](npc $type)
+if (%tj_type ! ^tj_slay | %tj_done >= %tj_need) {
+    return;
+}
+if (enum(int, npc, tj_slay_npcs, %tj_target) ! $type) {
+    return;
+}
+%tj_done = calc(%tj_done + 1);
+if (%tj_done >= %tj_need) {
+    mes("<col=7f0000>That's all <tostring(%tj_need)> <enum(int, string, tj_slay_names, %tj_target)>. Go back to Greta for your pay.</col>");
+} else {
+    mes("Cleared <tostring(%tj_done)>/<tostring(%tj_need)> <enum(int, string, tj_slay_names, %tj_target)>.");
+}
+
+[proc,townjob_reward]
+def_int $coins = 0;
+if (%tj_type = ^tj_gather) {
+    def_int $req = enum(int, int, tj_gather_levels, %tj_target);
+    $coins = calc(%tj_need * (6 + $req));
+    def_int $xp = calc(%tj_need * (25 + $req * 2)); // tenths of xp
+    if (%tj_giver = 1) {
+        stat_advance(woodcutting, $xp);
+    } else if (%tj_giver = 2) {
+        stat_advance(mining, $xp);
+    } else {
+        stat_advance(fishing, $xp);
+    }
+} else if (%tj_type = ^tj_slay) {
+    def_int $req = enum(int, int, tj_slay_levels, %tj_target);
+    $coins = calc(%tj_need * (8 + $req * 2));
+    def_int $xp = calc(%tj_need * (40 + $req * 8));
+    // the xp goes to your weakest melee skill
+    if (stat_base(attack) <= stat_base(strength) & stat_base(attack) <= stat_base(defence)) {
+        stat_advance(attack, $xp);
+    } else if (stat_base(strength) <= stat_base(defence)) {
+        stat_advance(strength, $xp);
+    } else {
+        stat_advance(defence, $xp);
+    }
+} else {
+    $coins = calc(30 + random(21));
+}
+~townjob_give(coins, $coins);
+mes("You are paid <tostring($coins)> coins.");
+%tj_type = ^tj_none;
+%tj_target = 0;
+%tj_need = 0;
+%tj_done = 0;
+%tj_favour = calc(%tj_favour + 1);
+%tj_streak = calc(%tj_streak + 1);
+if (%tj_swaps > 0) {
+    %tj_swaps = calc(%tj_swaps - 1);
+}
+if (modulo(%tj_streak, 5) = 0) {
+    def_namedobj $bonus = enum(int, namedobj, tj_bonus, random(enum_getoutputcount(tj_bonus)));
+    ~townjob_give($bonus, 1);
+    mes("<col=7f0000>That's <tostring(%tj_streak)> jobs in a row! You get a bonus: <oc_name($bonus)>.</col>");
+}
+mes("Jobs finished for Brackenford: <tostring(%tj_favour)>.");
+
+[proc,townjob_give](namedobj $obj, int $count)
+if (inv_itemspace(inv, $obj, $count, inv_size(inv)) = true) {
+    inv_add(inv, $obj, $count);
+} else {
+    obj_add(coord, $obj, $count, ^lootdrop_duration);
+    mes("Your inventory is full, so it's placed on the ground.");
+}
