@@ -1,0 +1,8 @@
+// Brackenford's job board in the town square (placed by tools/worldgen/Generate.ts)
+[bf_jobboard]
+name=Job board
+desc=Townsfolk pin up odd jobs here.
+model=model_loc_961
+ambient=50
+active=yes
+op1=Read

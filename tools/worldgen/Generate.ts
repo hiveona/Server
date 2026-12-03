@@ -587,7 +587,8 @@ const BLD = {
     counter: 612,
     altar: 409,
     fence: 980,
-    candles: 202
+    candles: 202,
+    jobboard: 3387 // bf_jobboard (data/src/scripts/worldgen/configs/brackenford.loc)
 };
 type Style = { wall: number; roof: number; edge: number; chimney: number; window: number; floor: number };
 const STYLE: Record<string, Style> = {
@@ -799,6 +800,10 @@ const folk = (v: P, n: number) => {
     vn(v, -13, 0, NPC.dorran);
     vn(v, -14, -1, NPC.greta);
     vpoi(v, 'smithy', -14, 1, 'Smithy');
+    // the job board hangs on the outside of the smithy's east wall, beside the door (worldgen/scripts/townjobs.rs2).
+    // Like the outside half of a window: a wall decoration on the tile just outside the wall.
+    locs.push({ x: C + v[0] - 10, z: C + v[1] + 2, id: BLD.jobboard, shape: 4, angle: 0 });
+    vpoi(v, 'notice', -10, 2, 'Job board');
     vpoi(v, 'furnace', -16, 0, 'Furnace');
     vpoi(v, 'anvil', -14, 2, 'Anvils');
     // the chapel at the end of the side lane

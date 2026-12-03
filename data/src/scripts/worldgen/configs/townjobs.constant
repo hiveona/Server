@@ -1,0 +1,5 @@
+^tj_none = 0
+^tj_gather = 1
+^tj_slay = 2
+^tj_deliver = 3
+^tj_max_swaps = 3

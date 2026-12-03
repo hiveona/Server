@@ -1,0 +1,32 @@
+// Brackenford town jobs (see worldgen/scripts/townjobs.rs2). One active job per player.
+// 0 none, 1 gather, 2 slay, 3 deliver
+[tj_type]
+scope=perm
+
+// who gave the job: a key of the tj_npcs enum
+[tj_giver]
+scope=perm
+
+// what the job is about: a key of tj_gather_items, tj_slay_npcs or (deliver) tj_npcs
+[tj_target]
+scope=perm
+
+[tj_need]
+scope=perm
+
+// counted in npc_death, which runs without protected access
+[tj_done]
+protect=no
+scope=perm
+
+// jobs finished in a row without swapping
+[tj_streak]
+scope=perm
+
+// Brackenford favour: every job ever finished
+[tj_favour]
+scope=perm
+
+// swaps used; finishing a job gives one back
+[tj_swaps]
+scope=perm
