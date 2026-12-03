@@ -386,7 +386,7 @@ html.hud-on #hide-message {
     font-size: 12px;
 }
 
-/* chat button + recent lines */
+/* recent game messages */
 .hud-chatbar {
     position: absolute;
     left: var(--l);
@@ -398,7 +398,7 @@ html.hud-on #hide-message {
 }
 
 .hud-chatbar > * {
-    pointer-events: auto;
+    pointer-events: none; /* just text: taps go through to the game */
 }
 
 .hud-chat-btn {

@@ -58,7 +58,8 @@
     ];
     const tab = id => TABS.find(t => t.id === id);
     const DOCK = [3, 4, 0, 5, 6]; // always visible; the rest live under "More"
-    const MORE = [1, 2, 12, 11, 8, 9, 13, 10];
+    // single-player: no Quests (they point at the old world), Friends, Ignore or Logout (saves are automatic)
+    const MORE = [1, 12, 11, 13];
 
     // skills in the game's order: name, short label for the badge, colour
     const SKILLS = [
@@ -386,13 +387,14 @@
         );
         hud.append(more);
 
-        // chat: button + recent lines, and a panel with the full list (or the dialogue) and a text box
+        // chat (single-player): no chat button or message box. Recent game messages float at the bottom,
+        // and the panel only pops up for NPC dialogues and amount prompts
         const recent = el('div', { class: 'hud-recent hud-glass', 'aria-live': 'polite' });
         const chatBtn = el('button', { class: 'hud-chat-btn hud-glass', 'aria-label': 'Open chat', onclick: () => setChat(!chatOpen) }, icon('chat'));
-        hud.append(el('div', { class: 'hud-chatbar' }, chatBtn, recent));
+        hud.append(el('div', { class: 'hud-chatbar' }, recent));
 
-        const input = el('input', { type: 'text', placeholder: 'Message or ::command', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'send', 'aria-label': 'Message' });
-        const form = el('form', { class: 'hud-chat-input' }, input, el('button', { type: 'submit' }, 'Send'));
+        const input = el('input', { type: 'text', placeholder: 'Amount', inputmode: 'numeric', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'done', 'aria-label': 'Amount' });
+        const form = el('form', { class: 'hud-chat-input' }, input, el('button', { type: 'submit' }, 'OK'));
         form.addEventListener('submit', e => {
             e.preventDefault();
             if (!input.value) return;
@@ -718,7 +720,7 @@
             if (!chatInterface && lastChatInterface && chatOpen && !chatDismissed) setChat(false);
             lastChatInterface = chatInterface;
             chat.classList.toggle('dialogue', chatInterface || client.stickyChatInterfaceId !== -1);
-            form.hidden = client.chatInterfaceId !== -1 && !client.chatbackInputOpen;
+            form.hidden = !client.chatbackInputOpen; // only for amount prompts
 
             // new chat lines
             const msg = client.messageText[0];
