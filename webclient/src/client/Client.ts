@@ -894,6 +894,13 @@ export class Client extends GameShell {
 
             // custom: precompute visibility for the whole zoom range so zooming never shows holes
             World3D.init(512, 334, 500, 800, distance, [GameShell.CAMERA_ZOOM_MIN, 1, GameShell.CAMERA_ZOOM_MAX]);
+            // custom: view distance setting, saved by the page (web/fx.js) and changed live through setViewDistance
+            try {
+                World3D.setDrawRadius(Number(localStorage.getItem('singleplayer.viewDistance')) || World3D.MIN_DRAW_RADIUS);
+            } catch {
+                /* storage unavailable */
+            }
+            (globalThis as unknown as { setViewDistance: (tiles: number) => void }).setViewDistance = (tiles: number): void => World3D.setDrawRadius(tiles);
             WordFilter.unpack(wordenc);
         } catch (err) {
             this.errorLoading = true;

@@ -121,6 +121,12 @@ export default class World3D {
     static clickTileZ: number = -1;
     static lowMemory: boolean = true;
 
+    // custom: view distance setting. Tiles drawn around the camera's tile in each direction (the original is 25)
+    static readonly MIN_DRAW_RADIUS: number = 25;
+    static readonly MAX_DRAW_RADIUS: number = 50;
+    static drawRadius: number = 25;
+    private static visParams: { frustumStart: number; frustumEnd: number; pitchDistance: Int32Array; zoomScales: number[] } | null = null;
+
     static init(viewportWidth: number, viewportHeight: number, frustumStart: number, frustumEnd: number, pitchDistance: Int32Array, zoomScales: number[] = [1]): void {
         this.viewportLeft = 0;
         this.viewportTop = 0;
@@ -128,8 +134,32 @@ export default class World3D {
         this.viewportBottom = viewportHeight;
         this.viewportCenterX = (viewportWidth / 2) | 0;
         this.viewportCenterY = (viewportHeight / 2) | 0;
+        this.visParams = { frustumStart, frustumEnd, pitchDistance, zoomScales };
+        this.buildVisibility();
+    }
 
-        const matrix: boolean[][][][] = new TypedArray4d(9, 32, 53, 53, false);
+    // custom: change how far the world is drawn, and rebuild the visibility table for the new size
+    static setDrawRadius(radius: number): void {
+        radius = Math.max(this.MIN_DRAW_RADIUS, Math.min(this.MAX_DRAW_RADIUS, radius | 0));
+        if (radius === this.drawRadius) {
+            return;
+        }
+        this.drawRadius = radius;
+        // the far plane follows the view distance (6000 covers the original 25 tiles with the camera zoomed out)
+        Pix3D.farZ = Math.max(6000, radius * 128 + 2800);
+        this.buildVisibility();
+    }
+
+
+    private static buildVisibility(): void {
+        const params = this.visParams;
+        if (!params) {
+            return;
+        }
+        const { frustumStart, frustumEnd, pitchDistance, zoomScales } = params;
+        const r: number = this.drawRadius;
+        const size: number = r * 2 + 3;
+        const matrix: boolean[][][][] = new TypedArray4d(9, 32, size, size, false);
         for (let pitch: number = 128; pitch <= 384; pitch += 32) {
             for (let yaw: number = 0; yaw < 2048; yaw += 64) {
                 this.sinEyePitch = Pix3D.sin[pitch];
@@ -139,8 +169,8 @@ export default class World3D {
 
                 const pitchLevel: number = ((pitch - 128) / 32) | 0;
                 const yawLevel: number = (yaw / 64) | 0;
-                for (let dx: number = -26; dx <= 26; dx++) {
-                    for (let dz: number = -26; dz <= 26; dz++) {
+                for (let dx: number = -r - 1; dx <= r + 1; dx++) {
+                    for (let dz: number = -r - 1; dz <= r + 1; dz++) {
                         const x: number = dx * 128;
                         const z: number = dz * 128;
 
@@ -154,46 +184,49 @@ export default class World3D {
                                 }
                             }
                         }
-                        matrix[pitchLevel][yawLevel][dx + 25 + 1][dz + 25 + 1] = visible;
+                        matrix[pitchLevel][yawLevel][dx + r + 1][dz + r + 1] = visible;
                     }
                 }
             }
         }
 
+        const result: boolean[][][][] = new TypedArray4d(8, 32, r * 2 + 1, r * 2 + 1, false);
         for (let pitchLevel: number = 0; pitchLevel < 8; pitchLevel++) {
             for (let yawLevel: number = 0; yawLevel < 32; yawLevel++) {
-                for (let x: number = -25; x < 25; x++) {
-                    for (let z: number = -25; z < 25; z++) {
+                for (let x: number = -r; x < r; x++) {
+                    for (let z: number = -r; z < r; z++) {
                         let visible: boolean = false;
                         check_areas: for (let dx: number = -1; dx <= 1; dx++) {
                             for (let dz: number = -1; dz <= 1; dz++) {
-                                if (matrix[pitchLevel][yawLevel][x + dx + 25 + 1][z + dz + 25 + 1]) {
+                                if (matrix[pitchLevel][yawLevel][x + dx + r + 1][z + dz + r + 1]) {
                                     visible = true;
                                     break check_areas;
                                 }
 
-                                if (matrix[pitchLevel][(yawLevel + 1) % 31][x + dx + 25 + 1][z + dz + 25 + 1]) {
+                                if (matrix[pitchLevel][(yawLevel + 1) % 31][x + dx + r + 1][z + dz + r + 1]) {
                                     visible = true;
                                     break check_areas;
                                 }
 
-                                if (matrix[pitchLevel + 1][yawLevel][x + dx + 25 + 1][z + dz + 25 + 1]) {
+                                if (matrix[pitchLevel + 1][yawLevel][x + dx + r + 1][z + dz + r + 1]) {
                                     visible = true;
                                     break check_areas;
                                 }
 
-                                if (matrix[pitchLevel + 1][(yawLevel + 1) % 31][x + dx + 25 + 1][z + dz + 25 + 1]) {
+                                if (matrix[pitchLevel + 1][(yawLevel + 1) % 31][x + dx + r + 1][z + dz + r + 1]) {
                                     visible = true;
                                     break check_areas;
                                 }
                             }
                         }
-                        this.visibilityMatrix[pitchLevel][yawLevel][x + 25][z + 25] = visible;
+                        result[pitchLevel][yawLevel][x + r][z + r] = visible;
                     }
                 }
             }
         }
+        this.visibilityMatrix = result;
     }
+
     static addOccluder(level: number, type: number, minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number): void {
         World3D.levelOccluders[level][World3D.levelOccluderCount[level]++] = new Occlude((minX / 128) | 0, (maxX / 128) | 0, (minZ / 128) | 0, (maxZ / 128) | 0, type, minX, maxX, minZ, maxZ, minY, maxY);
     }
@@ -202,7 +235,7 @@ export default class World3D {
         const tmp: number = (z * this.cosEyeYaw - x * this.sinEyeYaw) >> 16;
         const pz: number = (y * this.sinEyePitch + tmp * this.cosEyePitch) >> 16;
         const py: number = (y * this.cosEyePitch - tmp * this.sinEyePitch) >> 16;
-        if (pz < 50 || pz > 6000) { // custom: far plane raised from 3500 for camera zoom
+        if (pz < 50 || pz > Pix3D.farZ) { // custom: far plane raised from 3500 for camera zoom and view distance
             return false;
         }
         const viewportX: number = this.viewportCenterX + (((px << 9) / pz) | 0);
@@ -1008,22 +1041,22 @@ export default class World3D {
         World3D.eyeTileZ = (eyeZ / 128) | 0;
         World3D.topLevel = topLevel;
 
-        World3D.minDrawTileX = World3D.eyeTileX - 25;
+        World3D.minDrawTileX = World3D.eyeTileX - World3D.drawRadius;
         if (World3D.minDrawTileX < 0) {
             World3D.minDrawTileX = 0;
         }
 
-        World3D.minDrawTileZ = World3D.eyeTileZ - 25;
+        World3D.minDrawTileZ = World3D.eyeTileZ - World3D.drawRadius;
         if (World3D.minDrawTileZ < 0) {
             World3D.minDrawTileZ = 0;
         }
 
-        World3D.maxDrawTileX = World3D.eyeTileX + 25;
+        World3D.maxDrawTileX = World3D.eyeTileX + World3D.drawRadius;
         if (World3D.maxDrawTileX > this.maxTileX) {
             World3D.maxDrawTileX = this.maxTileX;
         }
 
-        World3D.maxDrawTileZ = World3D.eyeTileZ + 25;
+        World3D.maxDrawTileZ = World3D.eyeTileZ + World3D.drawRadius;
         if (World3D.maxDrawTileZ > this.maxTileZ) {
             World3D.maxDrawTileZ = this.maxTileZ;
         }
@@ -1047,7 +1080,7 @@ export default class World3D {
                         continue;
                     }
 
-                    if (tile.drawLevel <= topLevel && (World3D.visibilityMap[x + 25 - World3D.eyeTileX][z + 25 - World3D.eyeTileZ] || this.levelHeightmaps[level][x][z] - eyeY >= 2000)) {
+                    if (tile.drawLevel <= topLevel && (World3D.visibilityMap[x + World3D.drawRadius - World3D.eyeTileX][z + World3D.drawRadius - World3D.eyeTileZ] || this.levelHeightmaps[level][x][z] - eyeY >= 2000)) {
                         tile.groundVisible = true;
                         tile.update = true;
                         tile.containsLocs = tile.locCount > 0;
@@ -1063,7 +1096,7 @@ export default class World3D {
 
         for (let level: number = this.minLevel; level < this.maxLevel; level++) {
             const tiles: (Ground | null)[][] = this.levelTiles[level];
-            for (let dx: number = -25; dx <= 0; dx++) {
+            for (let dx: number = -World3D.drawRadius; dx <= 0; dx++) {
                 const rightTileX: number = World3D.eyeTileX + dx;
                 const leftTileX: number = World3D.eyeTileX - dx;
 
@@ -1071,7 +1104,7 @@ export default class World3D {
                     continue;
                 }
 
-                for (let dz: number = -25; dz <= 0; dz++) {
+                for (let dz: number = -World3D.drawRadius; dz <= 0; dz++) {
                     const forwardTileZ: number = World3D.eyeTileZ + dz;
                     const backwardTileZ: number = World3D.eyeTileZ - dz;
                     let tile: Ground | null;
@@ -1117,14 +1150,14 @@ export default class World3D {
 
         for (let level: number = this.minLevel; level < this.maxLevel; level++) {
             const tiles: (Ground | null)[][] = this.levelTiles[level];
-            for (let dx: number = -25; dx <= 0; dx++) {
+            for (let dx: number = -World3D.drawRadius; dx <= 0; dx++) {
                 const rightTileX: number = World3D.eyeTileX + dx;
                 const leftTileX: number = World3D.eyeTileX - dx;
                 if (rightTileX < World3D.minDrawTileX && leftTileX >= World3D.maxDrawTileX) {
                     continue;
                 }
 
-                for (let dz: number = -25; dz <= 0; dz++) {
+                for (let dz: number = -World3D.drawRadius; dz <= 0; dz++) {
                     const forwardTileZ: number = World3D.eyeTileZ + dz;
                     const backgroundTileZ: number = World3D.eyeTileZ - dz;
                     let tile: Ground | null;
@@ -1270,6 +1303,7 @@ export default class World3D {
         const count: number = World3D.levelOccluderCount[occluderLevel];
         const occluders: (Occlude | null)[] = World3D.levelOccluders[occluderLevel];
         World3D.activeOccluderCount = 0;
+        const span: number = World3D.drawRadius * 2;
         for (let i: number = 0; i < count; i++) {
             const occluder: Occlude | null = occluders[i];
             if (!occluder) {
@@ -1281,15 +1315,15 @@ export default class World3D {
             let deltaMaxTileZ: number;
             let deltaMaxTileX: number;
             if (occluder.type === 1) {
-                deltaMaxY = occluder.minTileX + 25 - World3D.eyeTileX;
-                if (deltaMaxY >= 0 && deltaMaxY <= 50) {
-                    deltaMinTileZ = occluder.minTileZ + 25 - World3D.eyeTileZ;
+                deltaMaxY = occluder.minTileX + World3D.drawRadius - World3D.eyeTileX;
+                if (deltaMaxY >= 0 && deltaMaxY <= span) {
+                    deltaMinTileZ = occluder.minTileZ + World3D.drawRadius - World3D.eyeTileZ;
                     if (deltaMinTileZ < 0) {
                         deltaMinTileZ = 0;
                     }
-                    deltaMaxTileZ = occluder.maxTileZ + 25 - World3D.eyeTileZ;
-                    if (deltaMaxTileZ > 50) {
-                        deltaMaxTileZ = 50;
+                    deltaMaxTileZ = occluder.maxTileZ + World3D.drawRadius - World3D.eyeTileZ;
+                    if (deltaMaxTileZ > span) {
+                        deltaMaxTileZ = span;
                     }
                     let ok: boolean = false;
                     while (deltaMinTileZ <= deltaMaxTileZ) {
@@ -1317,15 +1351,15 @@ export default class World3D {
                     }
                 }
             } else if (occluder.type === 2) {
-                deltaMaxY = occluder.minTileZ + 25 - World3D.eyeTileZ;
-                if (deltaMaxY >= 0 && deltaMaxY <= 50) {
-                    deltaMinTileZ = occluder.minTileX + 25 - World3D.eyeTileX;
+                deltaMaxY = occluder.minTileZ + World3D.drawRadius - World3D.eyeTileZ;
+                if (deltaMaxY >= 0 && deltaMaxY <= span) {
+                    deltaMinTileZ = occluder.minTileX + World3D.drawRadius - World3D.eyeTileX;
                     if (deltaMinTileZ < 0) {
                         deltaMinTileZ = 0;
                     }
-                    deltaMaxTileZ = occluder.maxTileX + 25 - World3D.eyeTileX;
-                    if (deltaMaxTileZ > 50) {
-                        deltaMaxTileZ = 50;
+                    deltaMaxTileZ = occluder.maxTileX + World3D.drawRadius - World3D.eyeTileX;
+                    if (deltaMaxTileZ > span) {
+                        deltaMaxTileZ = span;
                     }
                     let ok: boolean = false;
                     while (deltaMinTileZ <= deltaMaxTileZ) {
@@ -1355,22 +1389,22 @@ export default class World3D {
             } else if (occluder.type === 4) {
                 deltaMaxY = occluder.minY - World3D.eyeY;
                 if (deltaMaxY > 128) {
-                    deltaMinTileZ = occluder.minTileZ + 25 - World3D.eyeTileZ;
+                    deltaMinTileZ = occluder.minTileZ + World3D.drawRadius - World3D.eyeTileZ;
                     if (deltaMinTileZ < 0) {
                         deltaMinTileZ = 0;
                     }
-                    deltaMaxTileZ = occluder.maxTileZ + 25 - World3D.eyeTileZ;
-                    if (deltaMaxTileZ > 50) {
-                        deltaMaxTileZ = 50;
+                    deltaMaxTileZ = occluder.maxTileZ + World3D.drawRadius - World3D.eyeTileZ;
+                    if (deltaMaxTileZ > span) {
+                        deltaMaxTileZ = span;
                     }
                     if (deltaMinTileZ <= deltaMaxTileZ) {
-                        let deltaMinTileX: number = occluder.minTileX + 25 - World3D.eyeTileX;
+                        let deltaMinTileX: number = occluder.minTileX + World3D.drawRadius - World3D.eyeTileX;
                         if (deltaMinTileX < 0) {
                             deltaMinTileX = 0;
                         }
-                        deltaMaxTileX = occluder.maxTileX + 25 - World3D.eyeTileX;
-                        if (deltaMaxTileX > 50) {
-                            deltaMaxTileX = 50;
+                        deltaMaxTileX = occluder.maxTileX + World3D.drawRadius - World3D.eyeTileX;
+                        if (deltaMaxTileX > span) {
+                            deltaMaxTileX = span;
                         }
                         let ok: boolean = false;
                         find_visible_tile: for (let x: number = deltaMinTileX; x <= deltaMaxTileX; x++) {

@@ -1,4 +1,4 @@
-/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent, HTMLInputElement */
+/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent, HTMLInputElement, HTMLCanvasElement */
 // Mobile HUD for the single-player web build.
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
@@ -875,6 +875,19 @@
                 showRenderer();
             });
         }
+        // view distance picker, also in the hidden controls row (web/fx.js)
+        const distanceSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^View distance/.test(o.text)));
+        const distanceButton = el('button', { hidden: '' });
+        const showDistance = () => (distanceButton.textContent = distanceSelect.options[distanceSelect.selectedIndex].text);
+        if (distanceSelect) {
+            distanceButton.hidden = false;
+            showDistance();
+            distanceButton.addEventListener('click', () => {
+                distanceSelect.selectedIndex = (distanceSelect.selectedIndex + 1) % distanceSelect.options.length;
+                distanceSelect.dispatchEvent(new Event('change'));
+                showDistance();
+            });
+        }
         const xpButton = el('button', {}, '');
         const showXpSetting = () => (xpButton.textContent = xpDrops ? 'XP drops: on' : 'XP drops: off');
         xpButton.addEventListener('click', () => {
@@ -887,7 +900,7 @@
             'div',
             { class: 'hud-more hud-glass', hidden: '' },
             el('div', { class: 'hud-more-tabs' }, ...MORE.map(id => el('button', { class: 'hud-more-row', 'data-tab': id, onclick: () => openTab(id) }, icon(tab(id).icon), el('span', {}, tab(id).name)))),
-            el('div', { class: 'hud-more-links' }, viewButton, xpButton, lightingButton, rendererButton, el('button', { onclick: fullscreen }, 'Fullscreen'), el('button', { onclick: () => setLayout('classic') }, 'Classic layout'))
+            el('div', { class: 'hud-more-links' }, viewButton, xpButton, lightingButton, rendererButton, distanceButton, el('button', { onclick: fullscreen }, 'Fullscreen'), el('button', { onclick: () => setLayout('classic') }, 'Classic layout'))
         );
         hud.append(more);
 
