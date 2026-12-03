@@ -12,7 +12,7 @@
     const GH = 532;
     const VIEW = { x: 8, y: 11, w: 512, h: 334 };
     const SIDE = { x: 562, y: 231, w: 190, h: 261 };
-    const MAP = { x: 592, y: 7, w: 160, h: 160 };
+    const MAP = { x: 598, y: 26, w: 120, h: 120 }; // just the map circle, without the old frame
     const COMPASS = { x: 557, y: 5, w: 36, h: 36 };
     const CHAT = { x: 8, y: 352, w: 505, h: 120 };
     const LAYOUT_KEY = 'hud.layout';
@@ -36,6 +36,7 @@
         more: 'M5 12h.01M12 12h.01M19 12h.01',
         chat: 'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z',
         close: 'M6 6l12 12M18 6L6 18',
+        map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
         heart: 'M12 21l-8.6-8.6a5.5 5.5 0 0 1 7.8-7.8L12 5.4l.8-.8a5.5 5.5 0 0 1 7.8 7.8z',
         star: 'M12 2l2.4 7.2H22l-6.1 4.5 2.3 7.3L12 16.5 5.8 21l2.3-7.3L2 9.2h7.6z'
     };
@@ -265,15 +266,79 @@
         const run = ring('run', 'Run energy', 'run', () => openTab(12));
         hud.append(el('div', { class: 'hud-orbs hud-glass' }, hp, pray, run));
 
-        // minimap + compass arrow
-        const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        arrow.setAttribute('viewBox', '0 0 24 24');
-        arrow.setAttribute('aria-hidden', 'true');
-        arrow.innerHTML = '<path d="M12 2l5 10H7z" fill="#ff5a5a"/><path d="M12 22l-5-10h10z" fill="#e8e8e8"/>';
-        const compass = el('button', { class: 'hud-compass hud-glass', 'aria-label': 'Compass: face north' }, arrow);
-        touchable(compass, { x: COMPASS.x + 18, y: COMPASS.y + 18, w: 1, h: 1 });
-        const mapBox = el('div', { class: 'hud-map hud-glass' }, mirror(MAP), compass);
-        hud.append(mapBox);
+        // minimap: a clean circle with your arrow, a compass "N" on the rim, the area name and a world map button
+        const northBadge = el('button', { class: 'hud-north', 'aria-label': 'Compass: tap to face north' }, 'N');
+        touchable(northBadge, { x: COMPASS.x + 18, y: COMPASS.y + 18, w: 1, h: 1 });
+        const youArrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        youArrow.setAttribute('viewBox', '0 0 24 24');
+        youArrow.setAttribute('aria-hidden', 'true');
+        youArrow.classList.add('hud-you');
+        youArrow.innerHTML = '<path d="M12 3l7 17-7-4-7 4z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/>';
+        const mapBox = el('div', { class: 'hud-map hud-glass' }, mirror(MAP), el('div', { class: 'hud-map-shade', 'aria-hidden': 'true' }), youArrow, northBadge);
+        const areaLabel = el('div', { class: 'hud-area hud-glass', hidden: '' }, '');
+        const worldButton = el('button', { class: 'hud-map-btn hud-glass', 'aria-label': 'World map', onclick: () => setWorldMap(!worldOpen) }, icon('map'));
+        hud.append(el('div', { class: 'hud-mapwrap' }, mapBox, areaLabel, worldButton));
+
+        // world map of the generated island
+        let island = null;
+        const build = typeof BUILD !== 'undefined' ? BUILD : String(Date.now()); // eslint-disable-line no-undef
+        fetch('worldmap/island.json?v=' + build)
+            .then(r => (r.ok ? r.json() : null))
+            .then(j => (island = j))
+            .catch(() => {});
+        const youMarker = el('div', { class: 'hud-wm-you' }, el('span', {}, 'You'));
+        const worldImg = el('img', { src: 'worldmap/island.png?v=' + build, alt: 'Map of the island' });
+        const legend = [
+            ['#468036', 'Forest'],
+            ['#8a8880', 'Mountains'],
+            ['#e29230', 'Ore rocks'],
+            ['#3a76b2', 'Rivers and lakes'],
+            ['#845c34', 'Bridges'],
+            ['#c4b68e', 'Town']
+        ].map(([c, t]) => {
+            const dot = el('i', {});
+            dot.style.background = c;
+            return el('span', {}, dot, t);
+        });
+        const worldMap = el(
+            'section',
+            { class: 'hud-worldmap hud-glass', 'aria-label': 'World map', hidden: '' },
+            el('div', { class: 'hud-panel-head' }, el('h2', {}, 'The island'), el('button', { class: 'hud-wm-close', 'aria-label': 'Close map', onclick: () => setWorldMap(false) }, icon('close'))),
+            el('div', { class: 'hud-wm-frame' }, worldImg, youMarker),
+            el('div', { class: 'hud-wm-legend' }, ...legend),
+            el('p', { class: 'hud-muted' }, 'Further from town means tougher monsters and better trees and ores.')
+        );
+        hud.append(worldMap);
+        let worldOpen = false;
+        const setWorldMap = open => {
+            worldOpen = open;
+            worldMap.hidden = !open;
+            worldButton.classList.toggle('on', open);
+        };
+
+        // where you are, as island tile coordinates
+        const playerTile = () => {
+            const p = client?.localPlayer;
+            if (!p) return null;
+            return { x: (p.x >> 7) + client.sceneBaseTileX, z: (p.z >> 7) + client.sceneBaseTileZ };
+        };
+        const AREA = { g: 'meadows', f: 'forest', w: 'swamp', h: 'hills', m: 'mountains', b: 'beach', s: 'coast' };
+        const areaName = t => {
+            if (!island || !t) return null;
+            const lx = t.x - island.originX;
+            const lz = t.z - island.originZ;
+            if (lx < 0 || lz < 0 || lx >= island.size || lz >= island.size) return null;
+            const dx = t.x - island.town[0];
+            const dz = t.z - island.town[1];
+            const d = Math.hypot(dx, dz);
+            if (d < island.townRadius + 4) return 'Island town';
+            const cols = island.size / island.cell;
+            const code = island.areas[Math.floor(lz / island.cell) * cols + Math.floor(lx / island.cell)];
+            const kind = AREA[code] || 'wilds';
+            if (d < 60) return kind[0].toUpperCase() + kind.slice(1) + ' near town';
+            const side = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'Eastern' : 'Western') : dz > 0 ? 'Northern' : 'Southern';
+            return `${side} ${kind}`;
+        };
 
         // XP drops (under the minimap) and level-up toasts, like RuneLite
         const xpColumn = el('div', { class: 'hud-xp', 'aria-hidden': 'true' });
@@ -315,7 +380,12 @@
         };
 
         // side panel: a copy of the classic panel, or the tile inventory
-        const panelMirror = mirror(SIDE);
+        // other tabs (prayer, magic, stats...): the classic panel with its stone background removed
+        const panelMirror = el('canvas', { class: 'hud-mirror hud-panel-canvas' });
+        panelMirror.width = SIDE.w;
+        panelMirror.height = SIDE.h;
+        const panelCtx = panelMirror.getContext('2d');
+        touchable(panelMirror, SIDE);
         const grid = el('div', { class: 'hud-inv-grid' });
         const slots = [];
         for (let i = 0; i < 28; i++) {
@@ -410,10 +480,9 @@
         // options menu
         const menu = el('div', { class: 'hud-menu hud-glass', role: 'menu' });
         const menuLayer = el('div', { class: 'hud-menu-layer', hidden: '' }, menu);
-        menuLayer.addEventListener('pointerdown', e => e.target === menuLayer && closeMenu());
+        menuLayer.addEventListener('pointerdown', e => e.target === menuLayer && performance.now() - menuOpenedAt > 450 && closeMenu());
         hud.append(menuLayer);
 
-        hud.append(el('div', { class: 'hud-rotate hud-glass' }, 'Turn your phone sideways for the best view'));
         document.body.append(hud);
 
         // ---------- behaviour ----------
@@ -435,6 +504,7 @@
             panel.hidden = which === null;
             hud.classList.toggle('panel-open', which !== null);
             lastInvSum = -1;
+            lastPanelSum = -1;
         };
 
         function openTab(id) {
@@ -504,6 +574,8 @@
 
         // options menu: show the client's menu as big buttons
         let menuShown = false;
+        let menuOpenedAt = 0;
+        let armedButton = null;
         const closeMenu = () => {
             if (client) {
                 const area = client.menuArea;
@@ -519,7 +591,11 @@
             const n = client.menuSize;
             for (let i = n - 1; i >= 0; i--) {
                 const b = el('button', { role: 'menuitem', class: i === n - 1 ? 'first' : '' }, colored(client.menuOption[i]));
+                // only a tap that starts on the button counts: the finger that opened the menu
+                // lifts right after, often over a button, and must not pick an option
+                b.addEventListener('pointerdown', () => (armedButton = b));
                 b.addEventListener('click', () => {
+                    if (armedButton !== b) return;
                     client.useMenuOption(i);
                     closeMenu();
                 });
@@ -544,6 +620,8 @@
             menu.style.left = x + 'px';
             menu.style.top = y + 'px';
             menuShown = true;
+            menuOpenedAt = performance.now();
+            armedButton = null;
         };
 
         // ---------- layout ----------
@@ -552,7 +630,7 @@
             const H = window.innerHeight;
             const portrait = H > W;
             // windows like the bank, shops and the character designer need the whole picture
-            const fill = viewMode === 'fill' && !portrait && !windowOpen;
+            const fill = viewMode === 'fill' && !windowOpen;
             const s = fill ? Math.max(W / VIEW.w, H / VIEW.h) : Math.min(W / VIEW.w, H / VIEW.h);
             const vw = VIEW.w * s;
             const vh = VIEW.h * s;
@@ -573,7 +651,7 @@
             });
             hud.style.setProperty('--view-bottom', by + bh + 'px');
             // side panel: as big as fits beside the dock
-            const ps = windowOpen && !portrait ? Math.max(0.6, Math.min((H - 24) / SIDE.h, (W - vw - 28) / SIDE.w, 1.45)) : Math.min((H - 96) / SIDE.h, (W - 140) / SIDE.w, 1.45);
+            const ps = portrait ? Math.min((H * 0.45) / SIDE.h, (W - 32) / SIDE.w, 1.45) : windowOpen ? Math.max(0.6, Math.min((H - 24) / SIDE.h, (W - vw - 28) / SIDE.w, 1.45)) : Math.min((H - 96) / SIDE.h, (W - 140) / SIDE.w, 1.45);
             hud.style.setProperty('--pw', Math.round(SIDE.w * ps + 16) + 'px');
             hud.style.setProperty('--ph', Math.round(SIDE.h * ps + 16) + 'px');
             hud.classList.toggle('portrait', portrait);
@@ -631,6 +709,36 @@
                 s.tile.classList.toggle('empty', !filled);
             }
             invCount.textContent = used + ' / 28';
+        };
+
+        let lastPanelSum = -1;
+        const updatePanel = () => {
+            const sctx = source().getContext('2d');
+            if (!sctx) return;
+            const img = sctx.getImageData(SIDE.x, SIDE.y, SIDE.w, SIDE.h);
+            const px = img.data;
+            let sum = 0;
+            for (let i = 0; i < px.length; i += 28) sum = (sum * 31 + px[i] + px[i + 1] * 3 + px[i + 2] * 7) % 1000000007;
+            if (sum === lastPanelSum) return;
+            lastPanelSum = sum;
+            // flood the stone background away from the edges; icons, text, slots and buttons stay.
+            // The stone is warm brown; slot boxes are neutral grey and outlines are dark, so they stop the flood.
+            const W = SIDE.w;
+            const H = SIDE.h;
+            const isPanelStone = (r, g, b) => r - b >= 12 && Math.max(r, g, b) >= 60 && Math.max(r, g, b) <= 125 && Math.max(r, g, b) - Math.min(r, g, b) < 40;
+            const stack = [];
+            for (let x = 0; x < W; x++) stack.push(x, 0, x, H - 1);
+            for (let y = 0; y < H; y++) stack.push(0, y, W - 1, y);
+            while (stack.length) {
+                const y = stack.pop();
+                const x = stack.pop();
+                if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                const i = (y * W + x) * 4;
+                if (px[i + 3] === 0 || !isPanelStone(px[i], px[i + 1], px[i + 2])) continue;
+                px[i + 3] = 0;
+                stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+            }
+            panelCtx.putImageData(img, 0, 0);
         };
 
         // ---------- per-frame updates ----------
@@ -691,9 +799,20 @@
             }
             // (not while a menu is open: the game draws its own small menu over the panel)
             if (tiles && !client.menuVisible && frameNo % 3 === 0) updateInventory();
+            if (!tiles && panelTab !== null && !client.menuVisible && frameNo % 3 === 0) updatePanel();
 
-            // compass arrow follows the camera
-            arrow.style.transform = `rotate(${((client.orbitCameraYaw || 0) * 360) / 2048}deg)`;
+            // compass: the N sits on the rim where north is
+            hud.style.setProperty('--north', ((client.orbitCameraYaw || 0) * 360) / 2048 + 'deg');
+            if (frameNo % 15 === 0) {
+                const t = playerTile();
+                const name = areaName(t);
+                areaLabel.hidden = !name;
+                if (name && areaLabel.textContent !== name) areaLabel.textContent = name;
+                if (worldOpen && island && t) {
+                    youMarker.style.left = ((t.x - island.originX) / island.size) * 100 + '%';
+                    youMarker.style.top = (1 - (t.z - island.originZ) / island.size) * 100 + '%';
+                }
+            }
 
             // tab buttons: enabled, selected, flashing (tutorial)
             for (const b of hud.querySelectorAll('.hud-tab[data-tab]')) {

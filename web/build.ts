@@ -179,6 +179,8 @@ fs.copyFileSync('web/manifest.webmanifest', path.join(OUT, 'manifest.webmanifest
 // mobile HUD (see web/hud.js)
 fs.copyFileSync('web/hud.js', path.join(OUT, 'hud.js'));
 fs.copyFileSync('web/hud.css', path.join(OUT, 'hud.css'));
+// world map of the generated island (written by tools/worldgen)
+if (fs.existsSync('web/worldmap')) fs.cpSync('web/worldmap', path.join(OUT, 'worldmap'), { recursive: true });
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 
 console.log('done: dist/web');
