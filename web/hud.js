@@ -340,7 +340,16 @@
         const hp = stat('hp', 'heart');
         const pray = stat('pray', 'star');
         const run = stat('run', 'run');
-        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Hitpoints, prayer and run energy: open skills', onclick: () => openGroup('skills') }, hp, pray, run));
+        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Hitpoints and prayer: open skills', onclick: () => openGroup('skills') }, hp, pray, run));
+        // the run bar is its own switch: tap it to run or walk (the client presses the Run tab's button for us)
+        run.setAttribute('role', 'switch');
+        run.setAttribute('aria-label', 'Run');
+        run.addEventListener('click', e => {
+            e.stopPropagation();
+            if (!client) return;
+            client.pendingRunMode = client.varps?.[173] === 1 ? 0 : 1;
+            navigator.vibrate?.(10);
+        });
 
         // minimap: a clean circle with your arrow, a compass "N" on the rim, the area name and a world map button
         const northBadge = el('button', { class: 'hud-north', 'aria-label': 'Compass: tap to face north' }, 'N');
@@ -1086,6 +1095,11 @@
                 setRing(pray, lvl[5], base[5]);
             }
             setRing(run, client.energy ?? 0, 100);
+            const running = client.varps?.[173] === 1;
+            if (run.classList.contains('off') === running) {
+                run.classList.toggle('off', !running);
+                run.setAttribute('aria-checked', String(running));
+            }
 
             // options menu
             if (client.menuVisible && !menuShown) showMenu();
