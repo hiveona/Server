@@ -4,10 +4,10 @@
 // is only the Scripts button, the setup panel and the "paint" overlay with runtime and XP/hr.
 (() => {
     const SCRIPTS = [
-        { id: 'wc', name: 'Woodcutter', blurb: 'Chops trees, banks or drops the logs.', ops: /^chop/i, kind: 'loc', icon: '🪓' },
-        { id: 'mine', name: 'Miner', blurb: 'Mines rocks, banks or drops the ore.', ops: /^mine/i, kind: 'loc', icon: '⛏️' },
-        { id: 'fish', name: 'Fisher', blurb: 'Fishes at a spot, banks or drops the catch.', ops: /^(net|small net|big net|bait|lure|cage|harpoon)/i, kind: 'npc', icon: '🎣' },
-        { id: 'fight', name: 'Fighter', blurb: 'Fights monsters. Stops when health gets low.', ops: /^attack/i, kind: 'npc', icon: '⚔️' }
+        { id: 'wc', name: 'Woodcutter', blurb: 'Chops trees, banks or drops the logs.', ops: /^chop/i, kind: 'loc', icon: 'axe', skill: 8 },
+        { id: 'mine', name: 'Miner', blurb: 'Mines rocks, banks or drops the ore.', ops: /^mine/i, kind: 'loc', icon: 'pick', skill: 14 },
+        { id: 'fish', name: 'Fisher', blurb: 'Fishes at a spot, banks or drops the catch.', ops: /^(net|small net|big net|bait|lure|cage|harpoon)/i, kind: 'npc', icon: 'fish', skill: 10 },
+        { id: 'fight', name: 'Fighter', blurb: 'Fights monsters. Stops when health gets low.', ops: /^attack/i, kind: 'npc', icon: 'sword', skill: 0 }
     ];
     const PHASES = { working: 'Working', waiting: 'Waiting for respawn', to_bank: 'Walking to the bank', banking: 'Banking', returning: 'Walking back', break: 'On a break' };
     const SAVE_KEY = 'singleplayer.bot';
@@ -41,6 +41,16 @@
         return h ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}` : `${m}:${String(sec).padStart(2, '0')}`;
     };
     const fmtNum = n => (n >= 100000 ? `${Math.round(n / 1000)}k` : n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
+
+    // pixel icons come from the HUD (hud.js); without it, a plain dot
+    const iconEl = (name, skill) => {
+        const span = el('span', 'bot-icon');
+        const real = skill !== undefined && window.hudSkillIcon && window.hudSkillIcon(skill);
+        if (real) span.append(real);
+        else if (window.hudIcon) span.append(window.hudIcon(name));
+        else span.textContent = '•';
+        return span;
+    };
 
     // ---- elements
     const root = el('div', 'bot');
@@ -104,7 +114,7 @@
         for (const s of SCRIPTS) {
             const b = el('button', 'bot-script');
             b.type = 'button';
-            b.append(el('span', 'bot-icon', s.icon));
+            b.append(iconEl(s.icon, s.skill));
             const t = el('span', 'bot-script-text');
             t.append(el('b', '', s.name), el('small', '', s.blurb));
             b.append(t);
@@ -256,18 +266,43 @@
         showList();
     };
 
-    // ---- the paint
-    const stopBtn = el('button', 'bot-stop', 'Stop');
-    stopBtn.type = 'button';
-    stopBtn.onclick = () => send({ type: 'stop' });
-    const paintBody = el('div', 'bot-paint-body');
-    paint.append(paintBody, stopBtn);
+    // the HUD's Tasks sheet lists the scripts and opens their setup here
+    const api = {
+        scripts: SCRIPTS,
+        running: false,
+        get current() {
+            return current;
+        },
+        setup(id) {
+            const s = SCRIPTS.find(x => x.id === id);
+            if (!s || running) return;
+            sheet.hidden = false;
+            showSetup(s);
+        }
+    };
+    window.hudBot = api;
 
+    // ---- the paint
+    // one line while running (icon, script, time, Stop); tap the line for XP per hour and the rest
+    const stopBtn = el('button', 'bot-stop');
+    stopBtn.type = 'button';
+    stopBtn.setAttribute('aria-label', 'Stop script');
+    stopBtn.onclick = e => {
+        e.stopPropagation();
+        send({ type: 'stop' });
+    };
+    const paintTop = el('div', 'bot-paint-top');
+    const paintBody = el('div', 'bot-paint-body');
+    paintBody.hidden = true;
+    paint.append(paintTop, paintBody);
+    paint.addEventListener('click', () => (paintBody.hidden = !paintBody.hidden));
+
+    let current = null;
     function renderPaint(st) {
-        paintBody.replaceChildren();
-        const top = el('div', 'bot-paint-top');
-        top.append(el('b', '', st.label), el('span', '', fmtTime(st.seconds || 0)));
-        paintBody.append(top);
+        const script = SCRIPTS.find(s => s.name === st.script) || SCRIPTS.find(s => st.label && s.ops.test(st.label)) || SCRIPTS[0];
+        current = script.name;
+        paintTop.replaceChildren(iconEl(script.icon, script.skill), el('b', '', script.name), el('span', '', fmtTime(st.seconds || 0)), stopBtn);
+        paintBody.replaceChildren(el('div', 'bot-target-name', st.label || ''));
         const phase = st.phase === 'break' && st.breakSeconds !== undefined ? `On a break (${fmtTime(st.breakSeconds)})` : PHASES[st.phase] || '';
         paintBody.append(el('div', 'bot-phase', phase));
         const rows = el('div', 'bot-rows');
@@ -295,6 +330,7 @@
         if (!st) return;
         if (st.running) {
             running = true;
+            api.running = true;
             starting = false;
             paint.hidden = false;
             openBtn.hidden = true;
@@ -302,8 +338,11 @@
         } else {
             if ((running || starting) && st.reason) showToast(`Script stopped: ${st.reason}`);
             running = false;
+            api.running = false;
             starting = false;
+            current = null;
             paint.hidden = true;
+            paintBody.hidden = true;
             openBtn.hidden = false;
         }
     });
@@ -317,16 +356,21 @@
             if (running) send({ type: 'status' });
             return;
         }
+        // under the status box, or under the town job strip when there is one; the HUD's Tasks tab replaces the Scripts button
         const status = document.querySelector('#hud .hud-status');
-        const r = status && status.offsetParent ? status.getBoundingClientRect() : null;
-        root.style.setProperty('--bot-top', `${r ? Math.round(r.bottom + 8) : 10}px`);
+        const job = document.querySelector('#hud .hud-strip');
+        const above = job && !job.hidden && job.offsetParent ? job : status;
+        const r = above && above.offsetParent ? above.getBoundingClientRect() : null;
+        root.classList.toggle('in-hud', !!(status && status.offsetParent));
+        root.style.setProperty('--bot-top', `${r ? Math.round(r.bottom + 6) : 10}px`);
         root.style.setProperty('--bot-left', `${r ? Math.round(r.left) : 10}px`);
+        if (r) root.style.setProperty('--bot-w', `${Math.round(Math.max(r.width, 190))}px`);
     }
 
     const mount = () => {
         document.body.append(root);
         layout();
-        setInterval(layout, 500);
+        setInterval(layout, 250);
     };
     if (document.body) mount();
     else document.addEventListener('DOMContentLoaded', mount);

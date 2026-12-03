@@ -1,23 +1,29 @@
 // Brackenford town jobs (see worldgen/scripts/townjobs.rs2). One active job per player.
+// The job varps are transmitted so the phone HUD can show the job (web/hud.js, Tasks).
 // 0 none, 1 gather, 2 slay, 3 deliver
 [tj_type]
 scope=perm
+transmit=yes
 
 // who gave the job: a key of the tj_npcs enum
 [tj_giver]
 scope=perm
+transmit=yes
 
 // what the job is about: a key of tj_gather_items, tj_slay_npcs or (deliver) tj_npcs
 [tj_target]
 scope=perm
+transmit=yes
 
 [tj_need]
 scope=perm
+transmit=yes
 
 // counted in npc_death, which runs without protected access
 [tj_done]
 protect=no
 scope=perm
+transmit=yes
 
 // jobs finished in a row without swapping
 [tj_streak]
