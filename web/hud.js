@@ -60,6 +60,32 @@
     const DOCK = [3, 4, 0, 5, 6]; // always visible; the rest live under "More"
     const MORE = [1, 2, 12, 11, 8, 9, 13, 10];
 
+    // skills in the game's order: name, short label for the badge, colour
+    const SKILLS = [
+        ['Attack', 'Att', '#c0392b'],
+        ['Defence', 'Def', '#5b7fd6'],
+        ['Strength', 'Str', '#2e9e5b'],
+        ['Hitpoints', 'HP', '#e0574f'],
+        ['Ranged', 'Rng', '#6b8e23'],
+        ['Prayer', 'Pray', '#e8e0b0'],
+        ['Magic', 'Mage', '#6c7bd8'],
+        ['Cooking', 'Cook', '#9b4fc0'],
+        ['Woodcutting', 'WC', '#8b6b3d'],
+        ['Fletching', 'Flet', '#2f8f8f'],
+        ['Fishing', 'Fish', '#5aa0d8'],
+        ['Firemaking', 'FM', '#f08a24'],
+        ['Crafting', 'Craft', '#a67c52'],
+        ['Smithing', 'Smith', '#8a8a8a'],
+        ['Mining', 'Mine', '#7a8c99'],
+        ['Herblore', 'Herb', '#3fa34d'],
+        ['Agility', 'Agil', '#4a6fa5'],
+        ['Thieving', 'Thie', '#7d4e8f'],
+        null,
+        null,
+        ['Runecraft', 'RC', '#d9b44a']
+    ];
+    const XP_KEY = 'hud.xpdrops';
+
     const COLORS = { red: '#ff6b6b', gre: '#7ee07e', blu: '#8fb3ff', yel: '#ffe066', cya: '#66e3ff', mag: '#ff7cff', whi: '#ffffff', bla: '#cfcfcf', lre: '#ffa060', dre: '#ff7070', dbl: '#8fb3ff', or1: '#ffc040', or2: '#ff9040', or3: '#ff6030', gr1: '#d0ff40', gr2: '#a0ff40', gr3: '#70ff40' };
 
     const isTouch = () => /Android|webOS|iPhone|iPad|iPod|BlackBerry|Windows Phone|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 0;
@@ -247,6 +273,45 @@
         const mapBox = el('div', { class: 'hud-map hud-glass' }, mirror(MAP), compass);
         hud.append(mapBox);
 
+        // XP drops (under the minimap) and level-up toasts, like RuneLite
+        const xpColumn = el('div', { class: 'hud-xp', 'aria-hidden': 'true' });
+        const levelToast = el('div', { class: 'hud-level hud-glass', role: 'status', 'aria-live': 'polite' });
+        hud.append(xpColumn, levelToast);
+        let xpDrops = load(XP_KEY, 'on') !== 'off';
+        const badge = i => {
+            const b = el('span', { class: 'hud-skill' }, SKILLS[i][1]);
+            b.style.background = SKILLS[i][2];
+            return b;
+        };
+        const showDrop = gains => {
+            if (!xpDrops) return;
+            const total = gains.reduce((n, g) => n + g.xp, 0);
+            const drop = el('div', { class: 'hud-drop' }, ...gains.map(g => badge(g.skill)), el('b', {}, '+' + total.toLocaleString()));
+            xpColumn.append(drop);
+            setTimeout(() => drop.remove(), 2200);
+        };
+        const levelQueue = [];
+        let levelBusy = false;
+        const nextLevel = () => {
+            const up = levelQueue.shift();
+            if (!up) {
+                levelBusy = false;
+                return;
+            }
+            levelBusy = true;
+            levelToast.textContent = '';
+            levelToast.append(badge(up.skill), el('div', {}, el('b', {}, 'Level up!'), el('span', {}, `${SKILLS[up.skill][0]} is now level ${up.level}`)));
+            levelToast.classList.add('show');
+            setTimeout(() => {
+                levelToast.classList.remove('show');
+                setTimeout(nextLevel, 400);
+            }, 3500);
+        };
+        const showLevel = (skill, level) => {
+            levelQueue.push({ skill, level });
+            if (!levelBusy) nextLevel();
+        };
+
         // side panel: a copy of the classic panel, or the tile inventory
         const panelMirror = mirror(SIDE);
         const grid = el('div', { class: 'hud-inv-grid' });
@@ -304,11 +369,19 @@
                 showLighting();
             });
         }
+        const xpButton = el('button', {}, '');
+        const showXpSetting = () => (xpButton.textContent = xpDrops ? 'XP drops: on' : 'XP drops: off');
+        xpButton.addEventListener('click', () => {
+            xpDrops = !xpDrops;
+            store(XP_KEY, xpDrops ? 'on' : 'off');
+            showXpSetting();
+        });
+        showXpSetting();
         const more = el(
             'div',
             { class: 'hud-more hud-glass', hidden: '' },
             el('div', { class: 'hud-more-grid' }, ...MORE.map(id => el('div', { class: 'hud-more-item' }, tabButton(id), el('span', {}, tab(id).name)))),
-            el('div', { class: 'hud-more-links' }, viewButton, lightingButton, el('button', { onclick: fullscreen }, 'Fullscreen'), el('button', { onclick: () => setLayout('classic') }, 'Classic layout'))
+            el('div', { class: 'hud-more-links' }, viewButton, xpButton, lightingButton, el('button', { onclick: fullscreen }, 'Fullscreen'), el('button', { onclick: () => setLayout('classic') }, 'Classic layout'))
         );
         hud.append(more);
 
@@ -562,6 +635,10 @@
         let lastSide = -1;
         let lastChatInterface = false;
         let frameNo = 0;
+        let lastExp = null;
+        let lastLv = null;
+        let ingameSince = 0;
+        let wasIn = false;
         const setRing = (b, value, max) => {
             const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
             b.bar.setAttribute('stroke-dasharray', `${pct} 100`);
@@ -578,6 +655,11 @@
                 client.hudPatched = true;
             }
             hud.classList.toggle('ingame', !!client.ingame);
+            if (client.ingame && !wasIn) {
+                ingameSince = performance.now();
+                lastExp = null;
+            }
+            wasIn = !!client.ingame;
             if (!client.ingame) {
                 if (panelTab !== null) showPanel(null);
                 if (chatOpen) setChat(false);
@@ -645,6 +727,28 @@
                     else renderRecent();
                 }
                 lastMessage = msg;
+            }
+
+            // XP drops and level-ups (wait a moment after logging in, while the stats arrive)
+            const exp = client.skillExperience;
+            const baseLv = client.skillBaseLevel;
+            if (exp && baseLv) {
+                if (!lastExp || performance.now() - ingameSince < 3000) {
+                    lastExp = SKILLS.map((_, i) => exp[i] ?? 0);
+                    lastLv = SKILLS.map((_, i) => baseLv[i] ?? 1);
+                } else {
+                    const gains = [];
+                    for (let i = 0; i < SKILLS.length; i++) {
+                        if (!SKILLS[i]) continue;
+                        const xp = exp[i] ?? 0;
+                        if (xp > lastExp[i]) gains.push({ skill: i, xp: xp - lastExp[i] });
+                        lastExp[i] = xp;
+                        const lv = baseLv[i] ?? 1;
+                        if (lv > lastLv[i]) showLevel(i, lv);
+                        lastLv[i] = lv;
+                    }
+                    if (gains.length) showDrop(gains);
+                }
             }
 
             // orbs

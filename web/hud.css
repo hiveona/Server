@@ -604,3 +604,102 @@ html.hud-on #hide-message {
     bottom: var(--b);
     max-height: calc(100% - 2 * var(--b));
 }
+
+/* XP drops and level-up toasts */
+.hud-xp {
+    position: absolute;
+    right: calc(var(--r) + 6px);
+    top: calc(10px + clamp(92px, 29vh, 124px) + 12px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+    pointer-events: none !important;
+}
+
+.hud-drop {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+    animation: hud-rise 2.2s ease-out forwards;
+}
+
+@keyframes hud-rise {
+    0% {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    12% {
+        opacity: 1;
+        transform: translateY(0);
+    }
+    70% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 0;
+        transform: translateY(-34px);
+    }
+}
+
+.hud-skill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 700;
+    color: #fff;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.6);
+    box-sizing: border-box;
+}
+
+.hud-level {
+    position: absolute;
+    left: 50%;
+    top: 12px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-radius: 16px;
+    transform: translate(-50%, -140%);
+    opacity: 0;
+    transition: transform 0.35s ease, opacity 0.35s ease;
+    pointer-events: none !important;
+    border-color: rgba(255, 210, 90, 0.6);
+}
+
+.hud-level.show {
+    transform: translate(-50%, 0);
+    opacity: 1;
+}
+
+.hud-level .hud-skill {
+    min-width: 34px;
+    height: 28px;
+    font-size: 12px;
+    border-radius: 9px;
+}
+
+.hud-level div {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+.hud-level b {
+    color: var(--accent);
+    font-size: 14px;
+}
+
+.hud-level span:not(.hud-skill) {
+    font-size: 13px;
+}
