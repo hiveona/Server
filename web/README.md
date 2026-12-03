@@ -24,8 +24,10 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
 - `fx.js` draws the game through a cheap WebGL shader (one texture read per pixel): color grading, vignette,
   day/night. It only redraws when the game has drawn a new frame
 - `hud.js` / `hud.css` are the mobile HUD: the 3D view fills the screen (or fits it, from More) with a
-  modern glass HUD on top: ring orbs, a round minimap with a compass arrow, an icon dock, a 7x4 tile
-  inventory (item pictures lifted off the classic panel) and a chat list. Other panels and dialogues are live
+  modern glass HUD on top: one status box (hitpoints, prayer, run), a round minimap with a compass arrow, a labelled
+  tab bar (Bag, Gear, Skills, Menu; a switch on top of the panel picks Equipment/Combat or Stats/Prayer/Magic), a 7x4
+  tile inventory (item pictures lifted off the classic panel) and a chat list. The tab bar runs along the bottom in
+  portrait and down the right edge in landscape. Other panels and dialogues are live
   copies of the classic layout. Taps go back to the client, hold = right-click. Phones get it by default;
   "Classic layout" in the More menu switches back. Portrait works too: the game fills the screen and the
   controls float along the bottom; the options menu becomes a bottom sheet. The minimap shows your arrow, a

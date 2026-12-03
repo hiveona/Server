@@ -511,6 +511,7 @@
             moreOpen = force ?? !moreOpen;
             more.hidden = !moreOpen;
             moreButton.classList.toggle('on', moreOpen);
+            hud.classList.toggle('more-open', moreOpen);
         };
 
         const showPanel = which => {

@@ -264,7 +264,17 @@ html.hud-on #hide-message {
     border-color: rgba(255, 210, 90, 0.6);
 }
 
-#hud.panel-open:not(.portrait) .hud-mapwrap {
+/* landscape: the minimap sits left of the tab rail, and makes way for an open panel or Menu */
+#hud:not(.portrait) .hud-mapwrap {
+    right: calc(var(--rail) + 6px);
+}
+
+#hud:not(.portrait) .hud-xp {
+    right: calc(var(--rail) + 12px);
+}
+
+#hud.panel-open:not(.portrait) .hud-mapwrap,
+#hud.more-open:not(.portrait) .hud-mapwrap {
     display: none;
 }
 
