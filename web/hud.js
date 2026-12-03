@@ -469,6 +469,19 @@
                 showLighting();
             });
         }
+        // the renderer picker (GPU beta), also in the hidden controls row
+        const rendererSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^Renderer/.test(o.text)));
+        const rendererButton = el('button', { hidden: '' });
+        const showRenderer = () => (rendererButton.textContent = rendererSelect.options[rendererSelect.selectedIndex].text);
+        if (rendererSelect) {
+            rendererButton.hidden = false;
+            showRenderer();
+            rendererButton.addEventListener('click', () => {
+                rendererSelect.selectedIndex = (rendererSelect.selectedIndex + 1) % rendererSelect.options.length;
+                rendererSelect.dispatchEvent(new Event('change'));
+                showRenderer();
+            });
+        }
         const xpButton = el('button', {}, '');
         const showXpSetting = () => (xpButton.textContent = xpDrops ? 'XP drops: on' : 'XP drops: off');
         xpButton.addEventListener('click', () => {
@@ -481,7 +494,7 @@
             'div',
             { class: 'hud-more hud-glass', hidden: '' },
             el('div', { class: 'hud-more-tabs' }, ...MORE.map(id => el('button', { class: 'hud-more-row', 'data-tab': id, onclick: () => openTab(id) }, icon(tab(id).icon), el('span', {}, tab(id).name)))),
-            el('div', { class: 'hud-more-links' }, viewButton, xpButton, lightingButton, el('button', { onclick: fullscreen }, 'Fullscreen'), el('button', { onclick: () => setLayout('classic') }, 'Classic layout'))
+            el('div', { class: 'hud-more-links' }, viewButton, xpButton, lightingButton, rendererButton, el('button', { onclick: fullscreen }, 'Fullscreen'), el('button', { onclick: () => setLayout('classic') }, 'Classic layout'))
         );
         hud.append(more);
 
