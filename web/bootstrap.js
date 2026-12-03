@@ -105,3 +105,62 @@
         return realFetch(input, init);
     };
 })();
+
+// --- auto login: remember the last player and log straight back in ---
+(() => {
+    const KEY = 'singleplayer.username';
+    const PASSWORD = 'singleplayer'; // the single-player world does not check passwords
+    let tries = 0;
+
+    const timer = setInterval(() => {
+        const c = window.gameClient;
+        if (!c || ++tries > 600) return tries > 600 && clearInterval(timer);
+        if (!c.imageTitlebox || !c.fontBold12 || c.ingame) return;
+        clearInterval(timer);
+
+        // remember whoever logs in successfully
+        const tryLogin = c.tryLogin.bind(c);
+        c.tryLogin = async (user, pass, reconnect) => {
+            await tryLogin(user, pass, reconnect);
+            if (c.ingame) {
+                try {
+                    localStorage.setItem(KEY, user);
+                } catch {
+                    /* storage unavailable */
+                }
+            }
+        };
+
+        let saved = null;
+        try {
+            saved = localStorage.getItem(KEY);
+        } catch {
+            /* storage unavailable */
+        }
+        if (saved) {
+            c.usernameInput = saved;
+            c.titleScreenState = 2;
+            c.tryLogin(saved, PASSWORD, false);
+        }
+    }, 250);
+
+    // "Switch player" link: forget the saved name and go back to the title screen
+    window.addEventListener('DOMContentLoaded', () => {
+        const controls = document.getElementById('controls');
+        if (!controls) return;
+        const link = document.createElement('a');
+        link.href = '#';
+        link.className = 'green';
+        link.textContent = 'Switch player';
+        link.onclick = e => {
+            e.preventDefault();
+            try {
+                localStorage.removeItem(KEY);
+            } catch {
+                /* storage unavailable */
+            }
+            location.reload();
+        };
+        controls.append(' | ', link);
+    });
+})();

@@ -164,7 +164,7 @@ fs.cpSync('public/client', path.join(OUT, 'client'), { recursive: true });
 
 const page = await ejs.renderFile('view/client.ejs', { nodeid: 10, lowmem: 0, members: true, per_deployment_token: '' });
 const bootstrap = fs.readFileSync('web/bootstrap.js', 'utf8');
-const html = page.replace('</head>', '    <link rel="manifest" href="manifest.webmanifest">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n</head>').replace(/<script type="module">/, `<script>\n${bootstrap}\n</script>\n    <script type="module">`);
+const html = page.replace('new Client(', 'window.gameClient = new Client(').replace('</head>', '    <link rel="manifest" href="manifest.webmanifest">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n</head>').replace(/<script type="module">/, `<script>\n${bootstrap}\n</script>\n    <script type="module">`);
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync('web/manifest.webmanifest', path.join(OUT, 'manifest.webmanifest'));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
