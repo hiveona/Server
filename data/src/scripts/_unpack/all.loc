@@ -4734,7 +4734,7 @@ model=model_loc_887
 ambient=20
 active=yes
 retex1s=painting2
-retex1d=elfpainting
+retex1d=painting1
 
 [painting2_king]
 name=Portrait
@@ -4759,7 +4759,7 @@ model=model_loc_890
 ambient=20
 active=yes
 retex1s=painting2
-retex1d=elfpainting
+retex1d=painting1
 
 [painting3_king]
 name=Painting
@@ -4784,7 +4784,7 @@ model=model_loc_893
 ambient=20
 active=yes
 retex1s=painting2
-retex1d=elfpainting
+retex1d=painting1
 
 [starchart]
 name=Star chart
@@ -9259,7 +9259,7 @@ model=model_loc_3
 sharelight=yes
 occlude=yes
 retex1s=wall
-retex1d=elfwall
+retex1d=wall
 recol2s=6342
 recol2d=12650
 

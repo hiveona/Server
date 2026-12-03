@@ -32,17 +32,17 @@ val=11,Ned
 [tj_npc_places]
 inputtype=int
 outputtype=string
-val=1,Corwin at his axe shop in Thornby
-val=2,Dorran at the Brackenford smithy
-val=3,Old Tam at the tackle shop in Gullhaven
-val=4,Greta at the Brackenford smithy
-val=5,Rosalind at the outfitter's in Thornby
-val=6,Marta at the Bracken Arms in Brackenford
-val=7,Elwyn at the bowyer's in Thornby
-val=8,Isolde at the rune shop in Thornby
-val=9,Mervyn at the rune shop in Thornby
-val=10,the shopkeeper at the Brackenford general store
-val=11,Ned at Ned's Provisions in Gullhaven
+val=1,Corwin at his axe shop at Thornby Retail Park
+val=2,Dorran at the Bracken Heights smithy
+val=3,Old Tam at the tackle shop at Gullhaven Docks
+val=4,Greta at the Bracken Heights smithy
+val=5,Rosalind at the outfitter's at Thornby Retail Park
+val=6,Marta at the Bracken Arms in Bracken Heights
+val=7,Elwyn at the bowyer's at Thornby Retail Park
+val=8,Isolde at the rune shop at Thornby Retail Park
+val=9,Mervyn at the rune shop at Thornby Retail Park
+val=10,the shopkeeper at the Bracken Heights general store
+val=11,Ned at Ned's Provisions at Gullhaven Docks
 
 // which village each of them lives in; deliveries stay inside the giver's village.
 // 1 Brackenford, 2 Gullhaven, 3 Thornby (VILLAGES in tools/worldgen/Generate.ts).

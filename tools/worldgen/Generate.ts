@@ -30,7 +30,8 @@ const argSeed = process.argv.indexOf('--seed');
 const SEED = argSeed > -1 ? Number(process.argv[argSeed + 1]) : Math.floor(Math.random() * 1e9);
 
 // floors (map files store floor id + 1)
-const FLOOR = { water: 6, road: 22, pebbles: 12, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27 };
+// modern reskin: roads are asphalt, village paving is concrete sidewalk, flat roofs are tar (data/src/scripts/floors/overlay.flo)
+const FLOOR = { water: 6, road: 79, pebbles: 80, tarroof: 81, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27 };
 const UNDER = { grass: 48, muddygrass: 49, vmuddygrass: 50, lightgrass: 51, sandygrass: 52, swamp: 53, swamp2: 54, lightrock: 55, darkrock: 56, sand: 68, mud: 63, mud2: 64, seabed: 65 };
 
 // locs
@@ -345,12 +346,12 @@ const ROADS: P[][] = [
 ];
 // places: the regions' hearts, how dangerous each is (0 safe .. 1 deadly) and how far it reaches
 const PLACES: { name: string; at: P; danger: number }[] = [
-    { name: 'Brackenford', at: [0, 22], danger: 0 },
+    { name: 'Bracken Heights', at: [0, 22], danger: 0 },
     { name: 'the crossroads', at: [0, -20], danger: 0.06 },
-    { name: 'Thornby', at: [-82, 6], danger: 0.1 },
+    { name: 'Thornby Retail Park', at: [-82, 6], danger: 0.1 },
     { name: 'Bracken farms', at: [-44, -48], danger: 0.12 },
     { name: 'Stonering Hill', at: [-58, 24], danger: 0.22 },
-    { name: 'Gullhaven', at: [-14, -84], danger: 0.12 },
+    { name: 'Gullhaven Docks', at: [-14, -84], danger: 0.12 },
     { name: 'Gullhaven bay', at: [10, -120], danger: 0.3 },
     { name: 'Thornwood', at: [-112, 12], danger: 0.42 },
     { name: 'Deep Thornwood', at: [-152, 40], danger: 0.58 },
@@ -508,7 +509,16 @@ for (const road of ROADS) {
 // widen the bridges along the road a little so they reach dry land on both banks
 for (let pass = 0; pass < 2; pass++) {
     const add: P[] = [];
-    for (let x = 1; x < N - 1; x++) for (let z = 1; z < N - 1; z++) if (isBridge[x][z]) for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as P[]) if (fresh[x + ox][z + oz] && (onRoad[x - ox]?.[z - oz] || isBridge[x - ox][z - oz])) add.push([x + ox, z + oz]);
+    for (let x = 1; x < N - 1; x++)
+        for (let z = 1; z < N - 1; z++)
+            if (isBridge[x][z])
+                for (const [ox, oz] of [
+                    [1, 0],
+                    [-1, 0],
+                    [0, 1],
+                    [0, -1]
+                ] as P[])
+                    if (fresh[x + ox][z + oz] && (onRoad[x - ox]?.[z - oz] || isBridge[x - ox][z - oz])) add.push([x + ox, z + oz]);
     for (const [x, z] of add) isBridge[x][z] = true;
 }
 
@@ -590,22 +600,26 @@ const BLD = {
     candles: 202,
     jobboard: 3387 // bf_jobboard (data/src/scripts/worldgen/configs/brackenford.loc)
 };
-type Style = { wall: number; roof: number; edge: number; chimney: number; window: number; floor: number };
+type Style = { wall: number; roof: number; edge: number; chimney: number; window: number; floor: number; flat?: boolean; storeys?: number };
+// modern walls (data/src/scripts/worldgen/configs/modern.loc): the plain wall model with modern textures
+const MWALL = { brick: 3388, stucco: 3389, concrete: 3390, siding: 3391 };
+const SLATE = { roof: 1925, edge: 1791, chimney: 1928 }; // grey slate reads as asphalt shingles
 const STYLE: Record<string, Style> = {
-    // grey stone with slate
-    stone: { wall: 1902, roof: 1925, edge: 1791, chimney: 1928, window: 1821, floor: FLOOR.wood },
-    // whitewashed brick with red tiles
-    plaster: { wall: 1904, roof: 1924, edge: 1790, chimney: 1927, window: 1822, floor: FLOOR.wood },
-    // timber frame with thatch
-    timber: { wall: 1602, roof: 1926, edge: 1792, chimney: 1929, window: 1838, floor: FLOOR.wood },
-    // stone workshop with a plank roof
-    workshop: { wall: 1902, roof: 1933, edge: 1793, chimney: 1928, window: 1821, floor: FLOOR.oldbrick }
+    // two-storey concrete block with a flat tar roof (banks, offices)
+    stone: { wall: MWALL.concrete, ...SLATE, window: 1821, floor: FLOOR.wood, flat: true, storeys: 2 },
+    // painted stucco house with a shingle roof
+    plaster: { wall: MWALL.stucco, ...SLATE, window: 1822, floor: FLOOR.wood },
+    // clapboard-sided house with a shingle roof
+    timber: { wall: MWALL.siding, ...SLATE, window: 1821, floor: FLOOR.wood },
+    // two-storey red brick with a flat tar roof (shops, workshops)
+    workshop: { wall: MWALL.brick, ...SLATE, window: 1821, floor: FLOOR.oldbrick, flat: true, storeys: 2 }
 };
 type Side = 'n' | 'e' | 's' | 'w';
 const WALL_ANGLE: Record<Side, number> = { w: 0, n: 1, e: 2, s: 3 };
 const OUTSIDE: Record<Side, [number, number]> = { w: [-1, 0], n: [0, 1], e: [1, 0], s: [0, -1] };
 const roofed: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false)); // level 0 tiles under a roof
 const roofSpace: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false)); // level 1 tiles holding roof
+const upperTiles = new Map<string, string>(); // `level x z` -> tile parts above level 0 (flat roofs)
 const doorways: { x: number; z: number; side: Side }[] = [];
 
 // a building on tiles x0..x1, z0..z1 (relative to the town centre). Doors are [side, offset along the side]
@@ -625,31 +639,43 @@ function building(dx0: number, dz0: number, dx1: number, dz1: number, style: Sty
     const doorAt = new Set(doors.map(([side, o]) => `${side}${o}`));
     // walls: L-pieces on the corners, straight pieces along the sides
     const side = (x: number, z: number): Side | null => (x === x0 ? 'w' : x === x1 ? 'e' : z === z0 ? 's' : z === z1 ? 'n' : null);
-    for (let x = x0; x <= x1; x++) {
-        for (let z = z0; z <= z1; z++) {
-            const s = side(x, z);
-            if (!s) continue;
-            const cornerAngle = x === x0 && z === z1 ? 0 : x === x1 && z === z1 ? 1 : x === x1 && z === z0 ? 2 : x === x0 && z === z0 ? 3 : -1;
-            if (cornerAngle >= 0) {
-                locs.push({ x, z, id: style.wall, shape: 2, angle: cornerAngle });
-                continue;
-            }
-            const offset = s === 'n' || s === 's' ? x - x0 : z - z0;
-            if (doorAt.has(`${s}${offset}`)) {
-                locs.push({ x, z, id: BLD.door, shape: 0, angle: WALL_ANGLE[s] });
-                doorways.push({ x, z, side: s });
-                continue;
-            }
-            locs.push({ x, z, id: style.wall, shape: 0, angle: WALL_ANGLE[s] });
-            // windows every few tiles, never next to a door
-            const len = s === 'n' || s === 's' ? x1 - x0 : z1 - z0;
-            const nearDoor = doorAt.has(`${s}${offset - 1}`) || doorAt.has(`${s}${offset + 1}`);
-            if (offset % 3 === 2 && offset < len - 1 && !nearDoor) {
-                const [ox, oz] = OUTSIDE[s];
-                locs.push({ x, z, id: style.window, shape: 5, angle: WALL_ANGLE[s] });
-                locs.push({ x: x + ox, z: z + oz, id: style.window, shape: 4, angle: (WALL_ANGLE[s] + 2) % 4 });
+    const storeys = style.flat ? (style.storeys ?? 1) : 1;
+    for (let level = 0; level < storeys; level++)
+        for (let x = x0; x <= x1; x++) {
+            for (let z = z0; z <= z1; z++) {
+                const s = side(x, z);
+                if (!s) continue;
+                const cornerAngle = x === x0 && z === z1 ? 0 : x === x1 && z === z1 ? 1 : x === x1 && z === z0 ? 2 : x === x0 && z === z0 ? 3 : -1;
+                if (cornerAngle >= 0) {
+                    locs.push({ x, z, id: style.wall, shape: 2, angle: cornerAngle, level });
+                    continue;
+                }
+                const offset = s === 'n' || s === 's' ? x - x0 : z - z0;
+                if (level === 0 && doorAt.has(`${s}${offset}`)) {
+                    locs.push({ x, z, id: BLD.door, shape: 0, angle: WALL_ANGLE[s] });
+                    doorways.push({ x, z, side: s });
+                    continue;
+                }
+                locs.push({ x, z, id: style.wall, shape: 0, angle: WALL_ANGLE[s], level });
+                // windows every few tiles, never next to a door
+                const len = s === 'n' || s === 's' ? x1 - x0 : z1 - z0;
+                const nearDoor = level === 0 && (doorAt.has(`${s}${offset - 1}`) || doorAt.has(`${s}${offset + 1}`));
+                if (offset % 3 === 2 && offset < len - 1 && !nearDoor) {
+                    const [ox, oz] = OUTSIDE[s];
+                    locs.push({ x, z, id: style.window, shape: 5, angle: WALL_ANGLE[s], level });
+                    locs.push({ x: x + ox, z: z + oz, id: style.window, shape: 4, angle: (WALL_ANGLE[s] + 2) % 4, level });
+                }
             }
         }
+    // modern flat roof: a tar floor laid over the walls on the level above the top storey
+    if (style.flat) {
+        for (let x = x0; x <= x1; x++) {
+            for (let z = z0; z <= z1; z++) {
+                upperTiles.set(`${storeys} ${x} ${z}`, `o${FLOOR.tarroof} f16`);
+                roofSpace[x][z] = true;
+            }
+        }
+        return;
     }
     // the roof sits on level 1: edge, slope, flat top, slope, edge, across the shorter side
     const ridge = opts.ridge ?? (x1 - x0 >= z1 - z0 ? 'x' : 'z');
@@ -760,11 +786,15 @@ const folk = (v: P, n: number) => {
         [-2, 16],
         [0, 24]
     ]);
-    lane(v, [
-        [1, 3],
-        [-6, 6],
-        [-12, 10]
-    ], 0);
+    lane(
+        v,
+        [
+            [1, 3],
+            [-6, 6],
+            [-12, 10]
+        ],
+        0
+    );
     green(v, -9, -3, 4);
     // the bank, east of the street, booths facing the door
     vb(v, 4, -2, 12, 5, STYLE.stone, [['w', 3]], { floor: FLOOR.marble, ridge: 'z' });
@@ -772,7 +802,7 @@ const folk = (v: P, n: number) => {
         vp(v, 9, dz, LOC.bankbooth, 1); // angle 1: the counter faces west, bankers behind it to the east
         if (dz % 2 === 0) vn(v, 10, dz, NPC.banker);
     }
-    vpoi(v, 'bank', 8, 1, 'Brackenford bank');
+    vpoi(v, 'bank', 8, 1, 'Harbour Trust bank');
     vp(v, 3, 0, BLD.torch);
     // the Bracken Arms, west of the street, turned end-on
     vb(v, -15, -14, -6, -8, STYLE.plaster, [['e', 3]]);
@@ -834,11 +864,15 @@ const folk = (v: P, n: number) => {
         [-8, -12],
         [-20, -10]
     ]);
-    lane(v, [
-        [-1, -8],
-        [8, -12],
-        [18, -8]
-    ], 0);
+    lane(
+        v,
+        [
+            [-1, -8],
+            [8, -12],
+            [18, -8]
+        ],
+        0
+    );
     green(v, 9, 2, 3);
     // Old Tam's tackle shop by the water
     vb(v, -15, -7, -9, -2, STYLE.workshop, [['s', 3]], { floor: FLOOR.wood });
@@ -889,11 +923,15 @@ const folk = (v: P, n: number) => {
         [-18, 3],
         [-26, 6]
     ]);
-    lane(v, [
-        [2, 2],
-        [0, -6],
-        [-3, -12]
-    ], 0);
+    lane(
+        v,
+        [
+            [2, 2],
+            [0, -6],
+            [-3, -12]
+        ],
+        0
+    );
     green(v, -4, -9, 4);
     // Elwyn the bowyer and Rosalind the outfitter, north of the lane
     vb(v, -13, 6, -7, 11, STYLE.timber, [['s', 3]]);
@@ -1033,7 +1071,13 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
     clearSite(kx + 8, kz + 8, 14);
     ruin(kx, kz, kx + 16, kz + 16, LM.castleWall, 0.7, FLOOR.oldbrick);
     ruin(kx + 5, kz + 5, kx + 11, kz + 11, LM.castleWall, 0.6);
-    for (const [px, pz] of [[2, 2], [14, 2], [2, 14], [14, 14]] as P[]) scatter(kx + px, kz + pz, pick([LM.pillar, LM.brokenPillar]));
+    for (const [px, pz] of [
+        [2, 2],
+        [14, 2],
+        [2, 14],
+        [14, 14]
+    ] as P[])
+        scatter(kx + px, kz + pz, pick([LM.pillar, LM.brokenPillar]));
     for (let i = 0; i < 6; i++) putNpc(C + kx + 2 + ((i * 5) % 13), C + kz + 3 + ((i * 7) % 11), i < 2 ? NPC.greaterDemon : i < 4 ? NPC.lesserDemon : NPC.blackKnight);
 }
 
@@ -1336,7 +1380,17 @@ for (let sx = 0; sx < SQUARES; sx++) {
                 lines.push(`0 ${lx} ${lz}: ${parts.join(' ')}`);
             }
         }
-        for (let lx = 0; lx < 64; lx++) for (let lz = 0; lz < 64; lz++) if (roofSpace[sx * 64 + lx][sz * 64 + lz]) lines.push(`1 ${lx} ${lz}: f16`);
+        for (let level = 1; level <= 3; level++) {
+            for (let lx = 0; lx < 64; lx++) {
+                for (let lz = 0; lz < 64; lz++) {
+                    const x = sx * 64 + lx;
+                    const z = sz * 64 + lz;
+                    const upper = upperTiles.get(`${level} ${x} ${z}`);
+                    if (upper) lines.push(`${level} ${lx} ${lz}: ${upper}`);
+                    else if (level === 1 && roofSpace[x][z]) lines.push(`1 ${lx} ${lz}: f16`);
+                }
+            }
+        }
         const inSquare = (p: { x: number; z: number }) => p.x >= sx * 64 && p.x < sx * 64 + 64 && p.z >= sz * 64 && p.z < sz * 64 + 64;
         lines.push('==== LOC ====');
         for (const l of locs.filter(inSquare)) lines.push(`${l.level ?? 0} ${l.x - sx * 64} ${l.z - sz * 64}: ${l.id} ${l.shape} ${l.angle}`);
@@ -1362,7 +1416,6 @@ fs.writeFileSync(
         ''
     ].join('\n')
 );
-
 
 // ---------------------------------------------------------------- world map for the HUD
 // a top-down picture of the island (north up) and a coarse grid of area types, so the HUD can
@@ -1453,10 +1506,11 @@ let cells = '';
 for (let cz = 0; cz < N / CELL; cz++) {
     for (let cx = 0; cx < N / CELL; cx++) {
         const counts: Record<string, number> = {};
-        for (let dx = 0; dx < CELL; dx++) for (let dz = 0; dz < CELL; dz++) {
-            const c = CODE[biome(cx * CELL + dx, cz * CELL + dz)];
-            counts[c] = (counts[c] ?? 0) + 1;
-        }
+        for (let dx = 0; dx < CELL; dx++)
+            for (let dz = 0; dz < CELL; dz++) {
+                const c = CODE[biome(cx * CELL + dx, cz * CELL + dz)];
+                counts[c] = (counts[c] ?? 0) + 1;
+            }
         const land = Object.entries(counts).filter(([c]) => c !== 's');
         cells += land.length && land.reduce((n, [, v]) => n + v, 0) > 12 ? land.sort((a, b) => b[1] - a[1])[0][0] : 's';
     }
@@ -1477,7 +1531,10 @@ function clusters<T extends { x: number; z: number }>(items: T[], radius: number
         return { x: mid.x, z: mid.z, members: g };
     });
 }
-for (const c of clusters(npcs.filter(n => FISH.includes(n.id)), 6)) {
+for (const c of clusters(
+    npcs.filter(n => FISH.includes(n.id)),
+    6
+)) {
     const sea = c.members.some(n => n.id !== NPC.freshfish);
     pois.push({ kind: 'fishing', x: c.x, z: c.z, name: sea ? 'Sea fishing' : 'River fishing' });
 }
@@ -1493,13 +1550,16 @@ const ORE_NAME: Record<number, string> = {
     [LOC.adamant]: 'adamant',
     [LOC.rune]: 'rune'
 };
-for (const c of clusters(locs.filter(l => ORES.includes(l.id)), 5)) {
+for (const c of clusters(
+    locs.filter(l => ORES.includes(l.id)),
+    5
+)) {
     if (c.members.length < 3) continue; // a lone rock or two is not a mine
     const ores = ORES.filter(id => c.members.some(l => l.id === id)).map(id => ORE_NAME[id]);
     pois.push({ kind: 'mine', x: c.x, z: c.z, name: 'Rocks: ' + ores.join(', ') });
 }
 // village names sit just north of each village on the world map
-const VILLAGE_NAMES = ['Brackenford', 'Gullhaven', 'Thornby'];
+const VILLAGE_NAMES = ['Bracken Heights', 'Gullhaven Docks', 'Thornby Retail Park'];
 const labels = VILLAGES.map(([vx, vz], i) => ({ x: ORIGIN_MX * 64 + C + vx, z: ORIGIN_MZ * 64 + C + vz + 20, name: VILLAGE_NAMES[i] }));
 fs.writeFileSync(
     path.join(WEB_DIR, 'island.json'),

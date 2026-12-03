@@ -1,0 +1,29 @@
+// Modern-day walls for the reskinned island (placed by tools/worldgen/Generate.ts).
+// They reuse the plain 2004 wall model and swap its stone texture for a modern one.
+[m_brickwall]
+model=model_loc_3
+sharelight=yes
+occlude=yes
+retex1s=wall
+retex1d=m_brick
+
+[m_stuccowall]
+model=model_loc_3
+sharelight=yes
+occlude=yes
+retex1s=wall
+retex1d=m_stucco
+
+[m_concretewall]
+model=model_loc_3
+sharelight=yes
+occlude=yes
+retex1s=wall
+retex1d=m_concrete
+
+[m_sidingwall]
+model=model_loc_3
+sharelight=yes
+occlude=yes
+retex1s=wall
+retex1d=m_siding

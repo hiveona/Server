@@ -740,7 +740,7 @@
             const dx = t.x - island.town[0];
             const dz = t.z - island.town[1];
             const d = Math.hypot(dx, dz);
-            if (d < island.townRadius + 4) return 'Brackenford';
+            if (d < island.townRadius + 4) return 'Bracken Heights';
             const cols = island.size / island.cell;
             const code = island.areas[Math.floor(lz / island.cell) * cols + Math.floor(lx / island.cell)];
             const kind = AREA[code] || 'wilds';

@@ -198,3 +198,16 @@ colour=0xC4AC4E
 [duel_arena]
 overlay=yes
 colour=0xB79767
+
+// modern reskin floors (see tools/worldgen/Generate.ts)
+[asphalt]
+overlay=yes
+colour=0x3E3F44
+
+[sidewalk]
+overlay=yes
+texture=m_sidewalk
+
+[tarroof]
+overlay=yes
+colour=0x4A4743

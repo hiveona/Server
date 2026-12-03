@@ -72,10 +72,15 @@ world map and area names the phone HUD shows.
   `data/src/scripts/worldgen/configs/brackenford.npc`
 - Landmarks: standing stones on Stonering Hill, the woodcutter's lodge, the Cragmouth forge past the pass,
   the Fenmarsh ruins and graveyard, and the Hollow Keep
-- Country roads are dirt tracks and village lanes are cobbles; their staircase edges are cut into diagonal half tiles
-  and the grass along them is trodden muddy, so paths blend into the ground
-- Buildings are stamped from the cache's generic kit (stone, whitewashed and timber walls; slate, tile,
-  thatch and plank roofs) by `building(...)`, so moving or adding one is a one-line change
+- Modern-day reskin (the `modern` branch): the villages are Bracken Heights (downtown), Gullhaven Docks and
+  Thornby Retail Park. Roads are asphalt and village lanes are concrete sidewalk (`asphalt`, `sidewalk` and `tarroof`
+  in `data/src/scripts/floors/overlay.flo`). Walls are the plain cache wall retextured as brick, stucco, concrete or
+  clapboard siding (`data/src/scripts/worldgen/configs/modern.loc`); the five textures (`m_*.png`) take slots
+  that only elf and mummy content used. Shops and offices are two storeys with a flat tar roof (a floor
+  laid on the level above, so it hides like any roof when you step inside); houses keep shingle roofs
+- Road edges are cut into diagonal half tiles and the grass along them is trodden muddy, so paths blend into the ground
+- Buildings are stamped by `building(...)` from a style (wall, window, roof, `flat`, `storeys`), so moving or adding
+  one is a one-line change
 - Scenery: grass tufts, flowers, ferns, bushes, mushrooms, stumps, boulders and lily pads, by area
 - Everyone who logs in outside the island (new characters, old saves) is moved to Brackenford; new
   characters skip the tutorial and get a starter kit. Dying respawns you there

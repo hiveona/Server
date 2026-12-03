@@ -1,7 +1,7 @@
 // Brackenford shopkeepers: talk for their shop or a town job (see townjobs.rs2). Trade still opens the shop directly.
 
 [opnpc1,bf_shopkeeper]
-~townjob_talk(10, "Welcome to the Brackenford store! A bit of everything, as they say.");
+~townjob_talk(10, "Welcome to the Bracken Heights store! A bit of everything, as they say.");
 
 [opnpc1,bf_corwin]
 ~townjob_talk(1, "Need a good axe? Every one of these was ground on my own wheel.");

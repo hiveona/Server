@@ -2,7 +2,7 @@
 
 [bf_shopkeeper]
 name=Shopkeeper
-desc=Keeps the Brackenford store stocked.
+desc=Keeps the Bracken Heights store stocked.
 vislevel=hide
 walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
 readyanim=human_ready
@@ -31,7 +31,7 @@ param=owned_shop,generalshop1
 param=shop_sell_multiplier,1300
 param=shop_buy_multiplier,400
 param=shop_delta,30
-param=shop_title,Brackenford General Store
+param=shop_title,Bracken Heights General Store
 moverestrict=indoors
 wanderrange=1
 

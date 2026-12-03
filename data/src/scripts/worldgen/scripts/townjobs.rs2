@@ -145,7 +145,7 @@ mes("You hand over the parcel.");
 
 [proc,townjob_board]
 if (%tj_type = ^tj_none) {
-    ~mesbox("Notes are pinned all over the board, asking for logs, ore, fish, a strong arm or a quick pair of legs. Every job pays.|Jobs finished for Brackenford: <tostring(%tj_favour)>");
+    ~mesbox("Notes are pinned all over the board, asking for logs, ore, fish, a strong arm or a quick pair of legs. Every job pays.|Jobs finished for Bracken Heights: <tostring(%tj_favour)>");
     def_int $option = ~p_choice2("Take a note at random.", 1, "Leave the board alone.", 2);
     if ($option = 2) {
         return;
@@ -324,7 +324,7 @@ if (modulo(%tj_streak, 5) = 0) {
     ~townjob_give($bonus, 1);
     mes("<col=7f0000>That's <tostring(%tj_streak)> jobs in a row! You get a bonus: <oc_name($bonus)>.</col>");
 }
-mes("Jobs finished for Brackenford: <tostring(%tj_favour)>.");
+mes("Jobs finished for Bracken Heights: <tostring(%tj_favour)>.");
 
 [proc,townjob_give](namedobj $obj, int $count)
 if (inv_itemspace(inv, $obj, $count, inv_size(inv)) = true) {
