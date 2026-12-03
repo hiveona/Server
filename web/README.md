@@ -52,20 +52,28 @@ not use) plus `data/src/scripts/worldgen/configs/worldgen.constant`. Then `npm r
 Leave out `--seed` for a random one. It also writes `web/worldmap/island.png` and `island.json`, the
 world map and area names the phone HUD shows.
 
-- Terrain: sea with smooth diagonal shores, winding rivers (with bridges) and lakes; beaches, meadows,
-  forests, swamps, hills and mountains with patchy ground and gentle bumps
+- Layout: the island of Wenmoor is designed, not a random blob. The coast lobes and bays, the
+  Greyspine Mountains (with a pass), the rivers (Bracken, Fen, Thorn, and Mirrormere lake), the roads and
+  the regions are all set at the top of the terrain section of `Generate.ts`; the seed only adds the
+  wiggles, bumps and where each tree and rock goes. Regions: Thornwood (forest, west), Bracken farms and
+  Gullhaven bay (south), Fenmarsh (swamp, east), the Greyspine (north) and the Hollow Keep (a headland
+  reached by a causeway, north-east)
+- Difficulty comes from the region (`PLACES`): trees, ores and monsters are easy round the villages and farms
+  and get harder through the forest, the marsh and the mountains, hardest at the Hollow Keep
+- Three small villages instead of one town, each a winding lane with a green and a well:
+  Brackenford (start; bank, the Bracken Arms inn with a range, general store, smithy with furnace and
+  anvils, chapel), Gullhaven (tackle shop, Ned's provisions, harbour bank booths, a jetty) and Thornby
+  (bowyer, outfitter, axes, runes and staves). Shopkeepers are in
+  `data/src/scripts/worldgen/configs/brackenford.npc`
+- Landmarks: standing stones on Stonering Hill, the woodcutter's lodge, the Cragmouth forge past the pass,
+  the Fenmarsh ruins and graveyard, and the Hollow Keep
+- Country roads are dirt tracks and village lanes are cobbles; their staircase edges are cut into diagonal half tiles
+  and the grass along them is trodden muddy, so paths blend into the ground
+- Buildings are stamped from the cache's generic kit (stone, whitewashed and timber walls; slate, tile,
+  thatch and plank roofs) by `building(...)`, so moving or adding one is a one-line change
 - Scenery: grass tufts, flowers, ferns, bushes, mushrooms, stumps, boulders and lily pads, by area
-- Trees grow in clumped forests and line the rivers; ores, trees and monsters suit their surroundings and get
-  better the further you go from the town in the middle; fishing spots on the coast, rivers and lakes
-- Brackenford, the starter town in the middle: a cobbled square with a well, streets out in four
-  directions and real buildings stamped from the cache's generic building kit (stone, whitewashed
-  and timber walls; slate, tile, thatch and plank roofs). The bank, the Bracken Arms inn (range), the
-  general store, a smithy (furnace and anvils), an outfitter, a bowyer, a rune shop, a tackle shop, a
-  chapel with an altar and eight cottages. The shopkeepers are the island's own characters
-  (`data/src/scripts/worldgen/configs/brackenford.npc`). The layout is in the `building(...)` calls in
-  `Generate.ts`, so moving or adding a building is a one-line change
-- Everyone who logs in outside the island (new characters, old saves) is moved to the town; new
-  characters skip the tutorial and get a starter kit. Dying respawns you in the town
+- Everyone who logs in outside the island (new characters, old saves) is moved to Brackenford; new
+  characters skip the tutorial and get a starter kit. Dying respawns you there
   (`data/src/scripts/worldgen/scripts/worldgen.rs2`, `login.rs2`, `death.rs2`)
 - The web build only packs the island's map squares (`WEB_ISLAND_ONLY=false npm run build:web` keeps the
   whole 2004 world). That is ~300 NPCs instead of ~6,000 for the world thread to run, and a smaller download

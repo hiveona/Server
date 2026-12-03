@@ -39,3 +39,7 @@
 [opnpc1,bf_rosalind]
 ~chatnpc("<p,happy>Fancy a new look? I have just the thing.");
 ~openshop_activenpc;
+
+[opnpc1,bf_nell]
+~chatnpc("<p,happy>Fresh off the boats this morning! What'll it be?");
+~openshop_activenpc;
