@@ -28,6 +28,7 @@ const WEB_ENV: Record<string, string> = {
     NODE_XPRATE: process.env.WEB_XPRATE ?? '1',
     NODE_PRODUCTION: 'false', // false = you get admin/dev commands (::tele, ::give, ...)
     NODE_DEBUG: 'false',
+    NODE_IDLE_LOGOUT: 'false', // no 90-second idle logout; the tab stays awake in the background (bootstrap.js)
     NODE_PROFILE: 'main',
     NODE_MAX_PLAYERS: '16',
     LOGIN_SERVER: 'false',

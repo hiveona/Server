@@ -1,4 +1,4 @@
-/* global window, document, location, Worker, BUILD, BUILD_LABEL */
+/* global window, document, location, Worker, MediaMetadata, BUILD, BUILD_LABEL */
 // Single-player bootstrap: starts the game world in a Web Worker and points the
 // unmodified game client at it instead of a real server.
 (() => {
@@ -261,4 +261,61 @@
         tag.textContent = 'build ' + BUILD_LABEL;
         controls.append(' | ', tag);
     });
+})();
+
+// --- stay awake in the background ---
+// Android freezes a browser tab soon after you switch apps or lock the screen, and the whole
+// world (it runs in this tab) stops with it. A tab that is playing sound is left running, so
+// after the first tap we loop a sound nobody can hear: a 30 Hz hum at -60 dB. Phone speakers
+// can't reproduce 30 Hz at all, but Chrome still counts the tab as playing audio (its cut-off
+// for "silent" is about -72 dB). Playing media also keeps Chrome's media notification up,
+// which stops Android from closing the browser while the screen is off.
+(() => {
+    const RATE = 8000;
+    const SECONDS = 2; // a whole number of 30 Hz cycles, so the loop has no click
+    const samples = RATE * SECONDS;
+    const wav = new DataView(new ArrayBuffer(44 + samples * 2));
+    const text = (at, s) => [...s].forEach((ch, i) => wav.setUint8(at + i, ch.charCodeAt(0)));
+    text(0, 'RIFF');
+    wav.setUint32(4, 36 + samples * 2, true);
+    text(8, 'WAVEfmt ');
+    wav.setUint32(16, 16, true);
+    wav.setUint16(20, 1, true); // PCM
+    wav.setUint16(22, 1, true); // mono
+    wav.setUint32(24, RATE, true);
+    wav.setUint32(28, RATE * 2, true);
+    wav.setUint16(32, 2, true);
+    wav.setUint16(34, 16, true);
+    text(36, 'data');
+    wav.setUint32(40, samples * 2, true);
+    for (let i = 0; i < samples; i++) {
+        wav.setInt16(44 + i * 2, Math.round(33 * Math.sin((2 * Math.PI * 30 * i) / RATE)), true); // 33/32768 = -60 dB
+    }
+
+    const audio = document.createElement('audio');
+    audio.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+    audio.loop = true;
+    audio.preload = 'auto';
+    audio.setAttribute('playsinline', '');
+    window.keepAwakeAudio = audio; // for checking from the console
+
+    if ('mediaSession' in navigator) {
+        try {
+            navigator.mediaSession.metadata = new MediaMetadata({ title: 'Lost City', artist: 'Your game keeps running in the background' });
+        } catch {
+            /* old browser */
+        }
+    }
+
+    // Browsers only allow sound after a tap, so (re)start on every tap until it plays. This also
+    // brings it back after another app took the sound over or it was paused from the notification.
+    const start = () => {
+        if (!audio.paused) return;
+        const p = audio.play();
+        if (p && p.catch) p.catch(() => {});
+    };
+    for (const type of ['pointerdown', 'touchend', 'keydown']) {
+        window.addEventListener(type, start, { capture: true, passive: true });
+    }
+    document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && start());
 })();
