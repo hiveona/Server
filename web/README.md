@@ -23,28 +23,30 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   the client's cache URLs to static files
 - `fx.js` draws the game through a cheap WebGL shader (one texture read per pixel): color grading, vignette,
   day/night. It only redraws when the game has drawn a new frame
-- Renderer: GPU (beta), in More (phones) or the controls row (desktop). The 3D world is then drawn by WebGL2 at the
+- Renderer: GPU (beta), in Menu > Options (phones) or the controls row (desktop). The 3D world is then drawn by WebGL2 at the
   screen's real resolution (`webclient/src/graphics/GpuWorld.ts`). The client still walks the scene each frame to decide
   what's visible and what's under your finger, but stops painting pixels; it records each tile and model instead,
   and fills its 3D view with magenta. `fx.js` draws the recorded world with a depth buffer, textures and distance fog,
   then lays the client's picture over it with the magenta cut out (names, hitsplats, the interface).
   'Renderer: classic' is the default and keeps the 2004 software picture
-- `bot.js` / `bot.css` are bot scripts: a Scripts button under the status box opens a list (Woodcutter, Miner, Fisher,
-  Fighter). Pick a target from what's nearby, set roam size, bank/drop/stop when the bag is full, stop rules and breaks,
-  and the character plays it on its own while a small overlay shows runtime, XP/hr and items/hr. The work runs inside the
-  world (`src/engine/AutoPlay.ts`), driving the same interactions a tap would, so all skill rules apply. Tapping to walk
-  or act stops it, and idle logout is off while a script runs
-- `hud.js` / `hud.css` are the mobile HUD, styled as pixel-art stonework (carved-stone panels, gold Pixelify Sans lettering
-  from `fonts/`, 12x12 pixel icons, no blur): the 3D view fills the screen (or fits it, from More) with a
-  HUD on top: one status box (hitpoints, prayer, run), a round minimap with a compass arrow, a labelled
-  tab bar (Bag, Gear, Skills, Menu; a switch on top of the panel picks Equipment/Combat or Stats/Prayer/Magic), a 7x4
-  tile inventory (item pictures lifted off the classic panel) and a chat list. The tab bar runs along the bottom in
-  portrait and down the right edge in landscape. Other panels and dialogues are live
-  copies of the classic layout. Taps go back to the client, hold = right-click. Phones get it by default;
-  "Classic layout" in the More menu switches back. Portrait works too: the game fills the screen and the
-  controls float along the bottom; the options menu becomes a bottom sheet. The minimap shows your arrow, a
-  compass N on its rim, the area name, and a button for the island's world map. Other tabs (prayer, magic,
-  stats, equipment...) are the classic panels with their stone background removed
+- `bot.js` / `bot.css` are bot scripts (Woodcutter, Miner, Fisher, Fighter), picked from the HUD's Tasks tab. Pick a
+  target from what's nearby, set roam size, bank/drop/stop when the bag is full, stop rules and breaks, and the character
+  plays it on its own while a one-line strip under the status box shows the script, its runtime and a Stop button (tap the
+  strip for XP/hr and items/hr). The work runs inside the world (`src/engine/AutoPlay.ts`), driving the same interactions
+  a tap would, so all skill rules apply. Tapping to walk or act stops it, and idle logout is off while a script runs
+- `hud.js` / `hud.css` are the game's only interface ("Clean frame"), styled as pixel-art stonework (carved-stone panels,
+  gold Pixelify Sans lettering from `fonts/`, 12x12 pixel icons). Only three thin bars (hitpoints, prayer, run energy; tap
+  the energy bar to run), a small button-free round minimap (tap it for the world map, which holds zoom, minimap zoom and
+  face-north) and two thumb buttons in the bottom-right corner stay on top of the 3D view, which always fills the screen.
+  Bag opens the 7x4 tile inventory lifted off the classic panel; Menu fans out Gear (Equipment/Combat), Skills
+  (Stats/Prayer/Magic), Tasks (the town job and the bot scripts), Map, Options, Music and the chat log. Options and Music
+  are HUD sheets too: brightness, music and effect volume, renderer and fullscreen; now playing, area music or my pick,
+  and the track list. They press the classic tabs' buttons through the client (Client.hudAction, Client.hudComs). Every panel is the same stone card: above the thumb
+  buttons in portrait, beside them in landscape. An active town job shows as a strip with its
+  progress under the status box (the job varps are transmitted for this). Game messages are a few lines of text that fade.
+  XP drops and level-ups use the game's own skill icons, cut out of the Stats tab once after login and kept in
+  localStorage. Lighting is fixed to HD daylight. Taps go back to the client, hold = right-click; taps on or just beside
+  the HUD never reach the world
 - One character per phone: each browser keeps its own save and logs straight in (no login screen).
   Loading and logging out show a simple cover with "Tap to play" instead
 - Saves happen on logout, every 30 seconds, and when the tab is hidden

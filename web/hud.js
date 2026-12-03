@@ -1,4 +1,4 @@
-/* global window, document, location, requestAnimationFrame, MouseEvent, KeyboardEvent, HTMLInputElement, HTMLCanvasElement */
+/* global window, document, requestAnimationFrame, MouseEvent, KeyboardEvent, HTMLInputElement, HTMLCanvasElement */
 // Mobile HUD for the single-player web build.
 //
 // The game client always draws its classic 789x532 layout onto #canvas. In mobile mode this
@@ -15,7 +15,7 @@
     const MAP = { x: 598, y: 26, w: 120, h: 120 }; // just the map circle, without the old frame
     const COMPASS = { x: 557, y: 5, w: 36, h: 36 };
     const CHAT = { x: 8, y: 352, w: 505, h: 120 };
-    const LAYOUT_KEY = 'hud.layout';
+    const LAYOUT_KEY = 'hud.layout'; // old settings, cleared on start
     const VIEW_KEY = 'hud.view';
     const PORTRAIT_FILL = 1; // share of a portrait screen the 3D view covers (all of it; the HUD floats on top)
 
@@ -65,10 +65,11 @@
     const GROUPS = [
         { key: 'bag', name: 'Bag', icon: 'inventory', tabs: [3] },
         { key: 'gear', name: 'Gear', icon: 'equipment', tabs: [4, 0], labels: ['Equipment', 'Combat'] },
-        { key: 'skills', name: 'Skills', icon: 'stats', tabs: [1, 5, 6], labels: ['Stats', 'Prayer', 'Magic'] }
+        { key: 'skills', name: 'Skills', icon: 'stats', tabs: [1, 5, 6], labels: ['Stats', 'Prayer', 'Magic'] },
+        { key: 'tasks', name: 'Tasks', icon: 'tasks', tabs: [] } // scripts and town jobs: drawn by the HUD, not a game tab
     ];
     const groupOf = id => GROUPS.find(g => g.tabs.includes(id));
-    const MORE = [12, 11, 13]; // under Menu
+    const MORE = [11, 13]; // under Menu: Options and Music (run is the energy bar on the status box)
 
     // skills in the game's order: name, short label for the badge, colour
     const SKILLS = [
@@ -116,7 +117,6 @@
         gr3: '#70ff40'
     };
 
-    const isTouch = () => /Android|webOS|iPhone|iPad|iPod|BlackBerry|Windows Phone|Mobile/i.test(navigator.userAgent) || navigator.maxTouchPoints > 0;
     const load = (key, fallback) => {
         try {
             return localStorage.getItem(key) ?? fallback;
@@ -132,16 +132,18 @@
         }
     };
 
-    let layout = load(LAYOUT_KEY, null);
-    if (layout !== 'mobile' && layout !== 'classic') layout = isTouch() ? 'mobile' : 'classic';
-    window.__hudLayout = layout; // the page's own phone fitting stays out of the way of the HUD
-    const setLayout = value => {
-        store(LAYOUT_KEY, value);
-        location.reload();
-    };
+    // the phone layout is the only layout
+    window.__hudLayout = 'mobile'; // the page's own phone fitting stays out of the way of the HUD
+    try {
+        localStorage.removeItem(LAYOUT_KEY);
+        localStorage.removeItem(VIEW_KEY);
+        localStorage.removeItem(XP_KEY);
+    } catch {
+        /* storage unavailable */
+    }
 
     // phones need a 1:1 viewport for the HUD to size correctly
-    if (layout === 'mobile') {
+    {
         const meta = document.querySelector('meta[name=viewport]');
         if (meta) meta.content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover';
         document.documentElement.classList.add('hud-on');
@@ -170,6 +172,12 @@
         map: ['............', '.##..##..##.', '.#.##..##.#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#..#..#..#.', '.#.##..##.#.', '.##..##..##.', '............', '............'],
         close: ['##........##', '###......###', '.###....###.', '..###..###..', '...######...', '....####....', '....####....', '...######...', '..###..###..', '.###....###.', '###......###', '##........##'],
         options: ['....####....', '.#.######.#.', '.##########.', '..###..###..', '.###....###.', '.###....###.', '..###..###..', '.##########.', '.#.######.#.', '....####....', '............', '............'],
+        tasks: ['..########..', '.#........#.', '.#.######.#.', '.#........#.', '.#.######.#.', '.#........#.', '.#.####...#.', '.#........#.', '.#.#####..#.', '.#........#.', '..########..', '............'],
+        axe: ['..####......', '.######.....', '.#######....', '..#######...', '...####.#...', '.......#....', '......#.....', '.....#......', '....#.......', '...#........', '..#.........', '............'],
+        pick: ['..######....', '.#......#...', '#...##...#..', '....##......', '....##......', '....##......', '....##......', '....##......', '....##......', '....##......', '....##......', '............'],
+        fish: ['............', '............', '.......##...', '..#..######.', '..##########', '..#######.##', '..##########', '..#..######.', '.......##...', '............', '............', '............'],
+        sword: ['..........##', '.........###', '........###.', '.......###..', '......###...', '.##..###....', '..#####.....', '...###......', '..#####.....', '.##..##.....', '##..........', '............'],
+        chat: ['............', '.##########.', '#..........#', '#..........#', '#..........#', '#..........#', '.#########..', '..##........', '..#.........', '............', '............', '............'],
         music: ['.....#######', '.....#######', '.....#.....#', '.....#.....#', '.....#.....#', '.....#.....#', '.....#...###', '.....#..####', '...###..###.', '..####......', '..###.......', '............']
     };
 
@@ -226,22 +234,14 @@
         return s;
     };
 
-    window.addEventListener('DOMContentLoaded', () => {
-        if (layout === 'classic') {
-            // desktop: offer the mobile layout from the controls row
-            const controls = document.getElementById('controls');
-            if (controls) controls.append(' | ', el('a', { href: '#', class: 'green', onclick: e => (e.preventDefault(), setLayout('mobile')) }, 'Mobile layout'));
-            return;
-        }
-        start();
-    });
+    window.addEventListener('DOMContentLoaded', start);
 
     function start() {
         const game = document.getElementById('canvas');
         const box = document.getElementById('game');
         const mirrors = [];
         let client = null;
-        let viewMode = load(VIEW_KEY, 'fill') === 'fit' ? 'fit' : 'fill';
+        const viewMode = 'fill'; // the game always fills the screen
         let windowOpen = false;
 
         // ---------- sending input to the client ----------
@@ -334,11 +334,6 @@
             };
             node.addEventListener('pointerdown', e => {
                 e.preventDefault();
-                // the minimap walks where you tap it, so a slightly missed tap on one of its rim buttons does nothing
-                if (node.closest('.hud-map') && nearHud(e.clientX, e.clientY, '.hud-mapwrap button')) {
-                    start = null;
-                    return;
-                }
                 node.setPointerCapture?.(e.pointerId);
                 countDraws();
                 start = { x: e.clientX, y: e.clientY, p: point(e), d: draws };
@@ -366,6 +361,7 @@
         };
 
         // ---------- build the HUD ----------
+        window.hudIcon = icon; // bot.js draws its icons with the same pixel set
         const hud = el('div', { id: 'hud' });
 
         // The client has its own phone keyboard: a hidden text box it focuses for amount prompts
@@ -403,32 +399,37 @@
             navigator.vibrate?.(10);
         });
 
-        // minimap: a clean circle with your arrow, a compass "N" on the rim, the area name and a world map button
-        const northBadge = el('button', { class: 'hud-north', 'aria-label': 'Compass: tap to face north' }, 'N');
-        touchable(northBadge, { x: COMPASS.x + 18, y: COMPASS.y + 18, w: 1, h: 1 });
+        // minimap: a clean circle with your arrow and a compass "N" on the rim, nothing else to tap by mistake.
+        // Tapping it opens the world map, which holds the zoom and compass buttons.
+        const northBadge = el('span', { class: 'hud-north', 'aria-hidden': 'true' }, 'N');
         const youArrow = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
         youArrow.setAttribute('viewBox', '0 0 24 24');
         youArrow.setAttribute('aria-hidden', 'true');
         youArrow.classList.add('hud-you');
         youArrow.innerHTML = '<path d="M12 3l7 17-7-4-7 4z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/>';
         const mmLayer = el('div', { class: 'hud-mm-icons', 'aria-hidden': 'true' });
-        const mapBox = el('div', { class: 'hud-map hud-glass' }, mirror(MAP), mmLayer, el('div', { class: 'hud-map-shade', 'aria-hidden': 'true' }), youArrow, northBadge);
+        const mapBox = el(
+            'button',
+            { class: 'hud-map hud-glass', 'aria-label': 'Open the world map', onclick: () => setWorldMap(true) },
+            mirror(MAP, { interactive: false }),
+            mmLayer,
+            el('div', { class: 'hud-map-shade', 'aria-hidden': 'true' }),
+            youArrow,
+            northBadge
+        );
         const areaLabel = el('div', { class: 'hud-area hud-glass', hidden: '' }, '');
-        const worldButton = el('button', { class: 'hud-map-btn hud-glass', 'aria-label': 'World map', onclick: () => setWorldMap(!worldOpen) }, icon('map'));
         // minimap zoom: the client draws the ground smaller, so you see further around you
         const MM_ZOOMS = [1, 1.5, 2];
         let mmZoom = MM_ZOOMS.indexOf(Number(load('hud.minimapZoom', 1)));
         if (mmZoom < 0) mmZoom = 0;
-        const mmIn = el('button', { class: 'hud-mm-zoom in hud-glass', 'aria-label': 'Minimap: zoom in', onclick: () => setMmZoom(mmZoom - 1) }, '+');
-        const mmOut = el('button', { class: 'hud-mm-zoom out hud-glass', 'aria-label': 'Minimap: see further', onclick: () => setMmZoom(mmZoom + 1) }, '−');
+        const mmZoomButton = el('button', { class: 'hud-wm-chip hud-wm-mini', 'aria-label': 'Minimap zoom', onclick: () => setMmZoom((mmZoom + 1) % MM_ZOOMS.length) }, '');
         const setMmZoom = i => {
             mmZoom = Math.max(0, Math.min(MM_ZOOMS.length - 1, i));
             store('hud.minimapZoom', String(MM_ZOOMS[mmZoom]));
-            mmIn.disabled = mmZoom === 0;
-            mmOut.disabled = mmZoom === MM_ZOOMS.length - 1;
+            mmZoomButton.textContent = 'Minimap ' + ['near', 'mid', 'far'][mmZoom];
         };
         setMmZoom(mmZoom);
-        hud.append(el('div', { class: 'hud-mapwrap' }, mapBox, areaLabel, worldButton, mmIn, mmOut));
+        hud.append(el('div', { class: 'hud-mapwrap' }, mapBox, areaLabel));
 
         // minimap symbols, placed with the same maths the client uses for its own map dots
         const mmIcons = new Map();
@@ -509,6 +510,7 @@
                     zoomBtn('Zoom out', '−', () => zoomBy(1 / 1.6)),
                     zoomBtn('Zoom in', '+', () => zoomBy(1.6)),
                     zoomBtn('Centre on me', '◎', () => centreOnMe()),
+                    zoomBtn('Face north', 'N', () => click(COMPASS.x + 18, COMPASS.y + 18)),
                     el('button', { class: 'hud-wm-close', 'aria-label': 'Close map', onclick: () => setWorldMap(false) }, icon('close'))
                 )
             ),
@@ -564,6 +566,7 @@
                 });
                 wmLegend.append(chip);
             }
+            wmLegend.append(mmZoomButton); // the minimap's own zoom lives here now, off the minimap
         };
         let tipFor = null;
         const showTip = (p, node) => {
@@ -715,7 +718,6 @@
         const setWorldMap = open => {
             worldOpen = open;
             worldMap.hidden = !open;
-            worldButton.classList.toggle('on', open);
             hud.classList.toggle('world-open', open);
             if (open) {
                 wm.ready = false; // open on where you are
@@ -749,12 +751,86 @@
             return `${side} ${kind}`;
         };
 
+        // ---------- skill icons, cut out of the game's own Stats tab ----------
+        // The Stats tab draws each skill's icon in a 3x7 grid. The first time after login the HUD opens Stats for a
+        // few frames (without showing a panel), lifts each icon off its stone background and keeps it, so XP drops,
+        // level-ups, the Tasks sheet and the strips show the game's real icons.
+        const ICON_KEY = 'hud.skillIcons.v1';
+        const STAT_CELLS = { 0: [0, 0], 3: [1, 0], 14: [2, 0], 2: [0, 1], 16: [1, 1], 13: [2, 1], 1: [0, 2], 15: [1, 2], 10: [2, 2], 4: [0, 3], 17: [1, 3], 7: [2, 3], 5: [0, 4], 12: [1, 4], 11: [2, 4], 6: [0, 5], 9: [1, 5], 8: [2, 5], 20: [0, 6] };
+        let skillIcons = null;
+        try {
+            skillIcons = JSON.parse(load(ICON_KEY, 'null'));
+        } catch {
+            skillIcons = null;
+        }
+        const skillIcon = i => {
+            const url = skillIcons?.[i];
+            return url ? el('img', { class: 'hud-skill-icon', src: url, alt: '', draggable: 'false' }) : null;
+        };
+        window.hudSkillIcon = skillIcon; // bot.js uses them too
+        const captureSkillIcons = () => {
+            const ctx = source().getContext('2d', { willReadFrequently: true });
+            if (!ctx) return false;
+            const icons = {};
+            const W = 25;
+            const H = 27;
+            for (const [i, [col, row]] of Object.entries(STAT_CELLS)) {
+                const img = ctx.getImageData(SIDE.x + 4 + 63 * col, SIDE.y + 4 + 31 * row, W, H);
+                const d = img.data;
+                // flood the stone background away from the edges; the icons' dark outlines stop it
+                const stone = k => {
+                    const mx = Math.max(d[k], d[k + 1], d[k + 2]);
+                    return d[k + 3] && mx - Math.min(d[k], d[k + 1], d[k + 2]) < 26 && mx >= 50 && mx <= 150;
+                };
+                const stack = [];
+                for (let x = 0; x < W; x++) stack.push(x, 0, x, H - 1);
+                for (let y = 0; y < H; y++) stack.push(0, y, W - 1, y);
+                while (stack.length) {
+                    const y = stack.pop();
+                    const x = stack.pop();
+                    if (x < 0 || y < 0 || x >= W || y >= H) continue;
+                    const k = (y * W + x) * 4;
+                    if (!stone(k)) continue;
+                    d[k + 3] = 0;
+                    stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
+                }
+                let solid = 0;
+                for (let k = 3; k < d.length; k += 4) if (d[k]) solid++;
+                if (solid < 30) return false; // not drawn yet
+                const cv = el('canvas');
+                cv.width = W;
+                cv.height = H;
+                cv.getContext('2d').putImageData(img, 0, 0);
+                icons[i] = cv.toDataURL();
+            }
+            skillIcons = icons;
+            store(ICON_KEY, JSON.stringify(icons));
+            return true;
+        };
+        let iconGrab = null;
+        const grabSkillIcons = () => {
+            if (skillIcons || !client?.ingame || windowOpen || client.tabInterfaceId?.[1] === -1) return;
+            if (!iconGrab) {
+                if (performance.now() - ingameSince < 2500 || panelTab !== null) return;
+                iconGrab = { back: client.selectedTab, since: draws, tries: 0 };
+                click(tab(1).x, tab(1).y);
+                return;
+            }
+            if (draws - iconGrab.since < 4) return;
+            if (client.selectedTab === 1 && captureSkillIcons()) {
+                const back = tab(iconGrab.back);
+                if (back && panelTab === null) click(back.x, back.y);
+                iconGrab = null;
+            } else if (++iconGrab.tries > 120) iconGrab = null;
+        };
         // XP drops (under the minimap) and level-up toasts, like RuneLite
         const xpColumn = el('div', { class: 'hud-xp', 'aria-hidden': 'true' });
         const levelToast = el('div', { class: 'hud-level hud-glass', role: 'status', 'aria-live': 'polite' });
         hud.append(xpColumn, levelToast);
-        let xpDrops = load(XP_KEY, 'on') !== 'off';
+        const xpDrops = true; // always on
         const badge = i => {
+            const img = skillIcon(i);
+            if (img) return el('span', { class: 'hud-skill has-icon', title: SKILLS[i][0] }, img);
             const b = el('span', { class: 'hud-skill' }, SKILLS[i][1]);
             b.style.background = SKILLS[i][2];
             return b;
@@ -829,80 +905,483 @@
             g.tabs.forEach((t, i) => seg.append(el('button', { role: 'tab', 'data-tab': t, onclick: () => openTab(t, true) }, g.labels[i])));
         };
 
-        const groupButton = g => el('button', { class: 'hud-tab', 'aria-label': g.name, 'data-group': g.key, onclick: () => openGroup(g.key) }, icon(g.icon), el('span', {}, g.name));
-        const moreButton = el('button', { class: 'hud-tab hud-more-btn', 'aria-label': 'Menu', onclick: () => toggleMore() }, icon('menu'), el('span', {}, 'Menu'));
-        hud.append(el('nav', { class: 'hud-dock hud-glass', 'aria-label': 'Tabs' }, ...GROUPS.map(groupButton), moreButton));
+        const dockButtons = {};
+        const groupButton = g => (dockButtons[g.key] = el('button', { class: 'hud-tab', 'aria-label': g.name, 'data-group': g.key, onclick: () => openGroup(g.key) }, icon(g.icon), el('span', {}, g.name)));
+        // Corner layout: no tab bar, just two thumb buttons. Bag opens the bag; Menu fans out everything else.
+        const moreButton = el('button', { class: 'hud-tab hud-more-btn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => toggleMore() }, icon('menu'), el('span', {}, 'Menu'));
+        hud.append(el('nav', { class: 'hud-dock', 'aria-label': 'Bag and menu' }, moreButton, groupButton(GROUPS[0])));
 
         // "More" sheet
         const fullscreen = () => {
             const d = document.documentElement;
             if (document.fullscreenElement) document.exitFullscreen?.();
             else (d.requestFullscreen || d.webkitRequestFullscreen)?.call(d);
-            toggleMore(false);
         };
-        const viewButton = el('button', {}, '');
-        const showViewMode = () => (viewButton.textContent = viewMode === 'fill' ? 'View: fill screen' : 'View: whole picture');
-        viewButton.addEventListener('click', () => {
-            viewMode = viewMode === 'fill' ? 'fit' : 'fill';
-            store(VIEW_KEY, viewMode);
-            showViewMode();
-            fit();
-        });
-        showViewMode();
         // the lighting picker (if this build has one) sits in the hidden controls row; cycle it from here
         const lightingSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /lighting/i.test(o.text)));
-        const lightingButton = el('button', { hidden: '' });
-        const showLighting = () => (lightingButton.textContent = lightingSelect.options[lightingSelect.selectedIndex].text.replace(/^HD \+ /, 'Lighting: '));
+        // lighting is fixed: HD light, always daytime (no day/night cycle, no picker)
         if (lightingSelect) {
-            lightingButton.hidden = false;
-            showLighting();
-            lightingButton.addEventListener('click', () => {
-                lightingSelect.selectedIndex = (lightingSelect.selectedIndex + 1) % lightingSelect.options.length;
+            const hd = [...lightingSelect.options].findIndex(o => o.value === 'hd');
+            if (hd >= 0 && lightingSelect.selectedIndex !== hd) {
+                lightingSelect.selectedIndex = hd;
                 lightingSelect.dispatchEvent(new Event('change'));
-                showLighting();
-            });
+            }
         }
         // the renderer picker (GPU beta), also in the hidden controls row
         const rendererSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^Renderer/.test(o.text)));
-        const rendererButton = el('button', { hidden: '' });
-        const showRenderer = () => (rendererButton.textContent = rendererSelect.options[rendererSelect.selectedIndex].text);
-        if (rendererSelect) {
-            rendererButton.hidden = false;
-            showRenderer();
-            rendererButton.addEventListener('click', () => {
-                rendererSelect.selectedIndex = (rendererSelect.selectedIndex + 1) % rendererSelect.options.length;
-                rendererSelect.dispatchEvent(new Event('change'));
-                showRenderer();
-            });
-        }
-        // view distance picker, also in the hidden controls row (web/fx.js)
+        // the view distance picker (web/fx.js), in the same hidden row; Options drives it
         const distanceSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^View distance/.test(o.text)));
-        const distanceButton = el('button', { hidden: '' });
-        const showDistance = () => (distanceButton.textContent = distanceSelect.options[distanceSelect.selectedIndex].text);
-        if (distanceSelect) {
-            distanceButton.hidden = false;
-            showDistance();
-            distanceButton.addEventListener('click', () => {
-                distanceSelect.selectedIndex = (distanceSelect.selectedIndex + 1) % distanceSelect.options.length;
-                distanceSelect.dispatchEvent(new Event('change'));
-                showDistance();
-            });
-        }
-        const xpButton = el('button', {}, '');
-        const showXpSetting = () => (xpButton.textContent = xpDrops ? 'XP drops: on' : 'XP drops: off');
-        xpButton.addEventListener('click', () => {
-            xpDrops = !xpDrops;
-            store(XP_KEY, xpDrops ? 'on' : 'off');
-            showXpSetting();
-        });
-        showXpSetting();
+        const fanRow = (attrs, ic, name, onclick) => el('button', { class: 'hud-fan-row', ...attrs, onclick }, el('span', {}, name), icon(ic));
         const more = el(
             'div',
-            { class: 'hud-more hud-glass', hidden: '' },
-            el('div', { class: 'hud-more-tabs' }, ...MORE.map(id => el('button', { class: 'hud-more-row', 'data-tab': id, onclick: () => openTab(id) }, icon(tab(id).icon), el('span', {}, tab(id).name)))),
-            el('div', { class: 'hud-more-links' }, viewButton, xpButton, lightingButton, rendererButton, distanceButton, el('button', { onclick: fullscreen }, 'Fullscreen'), el('button', { onclick: () => setLayout('classic') }, 'Classic layout'))
+            { class: 'hud-more', role: 'menu', hidden: '' },
+            ...GROUPS.slice(1).map(g => fanRow({ 'data-group': g.key }, g.icon, g.name, () => openGroup(g.key))),
+            fanRow({}, 'map', 'Map', () => (toggleMore(false), setWorldMap(true))),
+            ...MORE.map(id => fanRow({ 'data-tab': id }, tab(id).icon, tab(id).name, () => setTasks(true, id === 11 ? 'options' : 'music'))),
+            fanRow({}, 'chat', 'Chat log', () => (toggleMore(false), setChat(true)))
         );
         hud.append(more);
+
+        // ---------- Tasks: bot scripts and the town job, in one sheet ----------
+        // Town job state comes from transmitted varps (worldgen/configs/townjobs.varp); names mirror townjobs.enum.
+        const TJ = { type: 295, giver: 296, target: 297, need: 298, done: 299 };
+        const TJ_NPC = ['', 'Corwin', 'Dorran', 'Old Tam', 'Greta', 'Rosalind', 'Marta', 'Elwyn', 'Isolde', 'Mervyn', 'the shopkeeper', 'Ned'];
+        const TJ_GATHER = {
+            1: 'logs',
+            2: 'oak logs',
+            3: 'willow logs',
+            4: 'maple logs',
+            11: 'copper ore',
+            12: 'tin ore',
+            13: 'iron ore',
+            14: 'coal',
+            15: 'mithril ore',
+            21: 'raw shrimps',
+            22: 'raw sardines',
+            23: 'raw herring',
+            24: 'raw anchovies',
+            25: 'raw trout',
+            26: 'raw salmon',
+            27: 'raw lobsters'
+        };
+        const TJ_SLAY = ['', 'giant rats', 'goblins', 'giant spiders', 'zombies', 'scorpions', 'bears', 'skeletons', 'giants', 'hobgoblins', 'moss giants', 'wolves'];
+        const townJob = () => {
+            const v = client?.varps;
+            if (!v || !v[TJ.type]) return null;
+            const giver = TJ_NPC[v[TJ.giver]] || 'a shopkeeper';
+            const target = v[TJ.target];
+            const need = v[TJ.need];
+            if (v[TJ.type] === 1)
+                return {
+                    skill: target >= 21 ? 10 : target >= 11 ? 14 : 8,
+                    short: `Bring ${need} ${TJ_GATHER[target] || 'items'}`,
+                    long: `Bring ${need} ${TJ_GATHER[target] || 'items'} to ${giver}`,
+                    icon: target >= 21 ? 'fish' : target >= 11 ? 'pick' : 'axe'
+                };
+            if (v[TJ.type] === 2) return { short: `Defeat ${TJ_SLAY[target] || 'monsters'}`, long: `Defeat ${need} ${TJ_SLAY[target] || 'monsters'}, then see ${giver}`, done: Math.min(v[TJ.done], need), need, icon: 'sword', skill: 0 };
+            return { short: `Parcel for ${TJ_NPC[target] || 'someone'}`, long: `Take ${giver}'s parcel to ${TJ_NPC[target] || 'someone'}`, icon: 'inventory' };
+        };
+        const jobStrip = el(
+            'div',
+            { class: 'hud-strip hud-glass', hidden: '', onclick: () => openGroup('tasks') },
+            el('span', { class: 'hud-strip-icon' }),
+            el('b', {}, ''),
+            el('span', { class: 'hud-strip-count' }, ''),
+            el('i', { class: 'hud-strip-bar' }, el('i'))
+        );
+        hud.append(jobStrip);
+        let lastJob = '';
+        const updateJob = () => {
+            const job = townJob();
+            const key = job ? JSON.stringify(job) : '';
+            if (key === lastJob) return;
+            lastJob = key;
+            jobStrip.hidden = !job;
+            const st = hud.querySelector('.hud-status');
+            if (st) hud.style.setProperty('--strip-top', st.offsetTop + st.offsetHeight + 6 + 'px');
+            if (tasksOpen && sheetMode === 'tasks') renderTasks();
+            if (!job) return;
+            jobStrip.children[0].replaceChildren((job.skill !== undefined && skillIcon(job.skill)) || icon(job.icon));
+            jobStrip.children[1].textContent = job.short;
+            jobStrip.children[2].textContent = job.need ? `${job.done}/${job.need}` : '';
+            jobStrip.classList.toggle('has-bar', !!job.need);
+            if (job.need) jobStrip.children[3].firstChild.style.width = (100 * job.done) / job.need + '%';
+        };
+
+        const tasks = el('section', { class: 'hud-tasks hud-glass', 'aria-label': 'Tasks', hidden: '' });
+        hud.append(tasks);
+        let tasksOpen = false;
+        let sheetMode = 'tasks'; // 'tasks', 'options' or 'music': one sheet, three pages
+        let sheetKey = '';
+        const sheetHead = title => el('div', { class: 'hud-panel-head' }, el('h2', {}, title), el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => setTasks(false) }, icon('close')));
+        // a row of choices; value() is read live so a tap shows at once
+        const segRow = (label, choices, current, pick) =>
+            el(
+                'div',
+                { class: 'hud-opt' },
+                el('span', { class: 'hud-opt-label' }, label),
+                el(
+                    'div',
+                    { class: 'hud-opt-seg', role: 'radiogroup', 'aria-label': label },
+                    ...choices.map(([text, value]) => el('button', { role: 'radio', 'aria-checked': String(value === current), class: value === current ? 'on' : '', onclick: () => pick(value) }, text))
+                )
+            );
+        // Game options: the classic tab's buttons (options.if), pressed through the client so the server sees them
+        const VOL = ['Off', '1', '2', '3', 'Max']; // varp value 4 is off, 0 is loudest
+        const renderOptions = () => {
+            const v = client?.varps || [];
+            const press = id => (client?.hudAction(960, 0, 0, id), setTimeout(renderSheet, 60));
+            const rows = [
+                el('h3', {}, 'Screen'),
+                segRow(
+                    'Brightness',
+                    ['Dark', 'Normal', 'Bright', 'Max'].map((t, i) => [t, i + 1]),
+                    v[166],
+                    b => press(905 + 2 * (b - 1))
+                ),
+                el('h3', {}, 'Sound'),
+                segRow(
+                    'Music',
+                    VOL.map((t, i) => [t, 4 - i]),
+                    v[168],
+                    m => press(930 + (4 - m))
+                ),
+                segRow(
+                    'Effects',
+                    VOL.map((t, i) => [t, 4 - i]),
+                    v[169],
+                    m => press(941 + (4 - m))
+                )
+            ];
+            if (rendererSelect) {
+                const pickRenderer = i => {
+                    rendererSelect.selectedIndex = i;
+                    rendererSelect.dispatchEvent(new Event('change'));
+                    renderSheet();
+                };
+                rows.push(
+                    el('h3', {}, 'Graphics'),
+                    segRow(
+                        'Renderer',
+                        [...rendererSelect.options].map((o, i) => [o.text.replace(/^Renderer:?\s*/, ''), i]),
+                        rendererSelect.selectedIndex,
+                        pickRenderer
+                    )
+                );
+            }
+            if (distanceSelect) {
+                const pickDistance = i => {
+                    distanceSelect.selectedIndex = i;
+                    distanceSelect.dispatchEvent(new Event('change'));
+                    renderSheet();
+                };
+                if (!rendererSelect) rows.push(el('h3', {}, 'Graphics'));
+                rows.push(
+                    segRow(
+                        'View distance',
+                        [...distanceSelect.options].map((o, i) => [o.text.replace(/^View distance:?\s*/, ''), i]),
+                        distanceSelect.selectedIndex,
+                        pickDistance
+                    )
+                );
+            }
+            rows.push(el('button', { class: 'hud-opt-wide', onclick: () => (fullscreen(), setTimeout(renderSheet, 300)) }, document.fullscreenElement ? 'Leave fullscreen' : 'Go fullscreen'));
+            tasks.replaceChildren(sheetHead('Options'), ...rows);
+        };
+        // Music: the track list from the classic tab (music.if); unlocked tracks play when tapped
+        const MUSIC = { playing: 4439, auto: 6269, manual: 6270, mode: 18 };
+        const musicState = () => {
+            const root = client?.tabInterfaceId?.[13];
+            if (!client?.hudComs || root === undefined || root < 0) return null;
+            const coms = client.hudComs(root);
+            const text = coms.find(c => c.id === MUSIC.playing)?.text || '';
+            const playing = /^auto$/i.test(text) ? '' : text; // AUTO is the interface's placeholder before a tune starts
+            const tracks = coms.filter(c => c.button === 1 && c.text).map(c => ({ id: c.id, name: c.text, open: c.active }));
+            return { playing, auto: client.varps[MUSIC.mode] === 1, tracks };
+        };
+        let musicFilter = '';
+        const renderMusic = (state = musicState()) => {
+            if (!state) return tasks.replaceChildren(sheetHead('Music'), el('p', { class: 'hud-muted hud-task-empty' }, 'Music is not ready yet.'));
+            const open = state.tracks.filter(t => t.open).length;
+            const now = state.playing.toLowerCase();
+            const list = el('div', { class: 'hud-tracks' });
+            const fill = () =>
+                list.replaceChildren(
+                    ...state.tracks
+                        .filter(t => !musicFilter || t.name.toLowerCase().includes(musicFilter))
+                        .sort((a, b) => b.open - a.open)
+                        .map(t =>
+                            el(
+                                'button',
+                                { class: 'hud-track' + (t.name.toLowerCase() === now ? ' on' : ''), ...(t.open ? {} : { disabled: '' }), onclick: () => (client.hudAction(951, 0, 0, t.id), setTimeout(renderSheet, 200)) },
+                                t.name.toLowerCase() === now ? icon('music') : '',
+                                t.name
+                            )
+                        )
+                );
+            fill();
+            const search = el('input', { class: 'hud-track-search', type: 'search', placeholder: 'Find a track', value: musicFilter, 'aria-label': 'Find a track' });
+            search.addEventListener('input', () => ((musicFilter = search.value.trim().toLowerCase()), fill()));
+            tasks.replaceChildren(
+                sheetHead('Music'),
+                el('div', { class: 'hud-now' }, icon('music'), el('span', {}, el('small', {}, 'Now playing'), el('b', {}, state.playing || 'Nothing'))),
+                segRow(
+                    'Play',
+                    [
+                        ['Area music', true],
+                        ['My pick', false]
+                    ],
+                    state.auto,
+                    auto => (client.hudAction(960, 0, 0, auto ? MUSIC.auto : MUSIC.manual), setTimeout(renderSheet, 60))
+                ),
+                el('h3', {}, `Tracks · ${open} of ${state.tracks.length} unlocked`),
+                open ? search : el('p', { class: 'hud-muted hud-task-empty' }, 'No tracks unlocked yet. Exploring new areas unlocks their tunes.'),
+                list
+            );
+        };
+        // keep an open Options or Music sheet in step with the game (a new area tune, a volume set elsewhere)
+        const updateSheet = () => {
+            if (!tasksOpen || sheetMode === 'tasks' || document.activeElement?.classList.contains('hud-track-search')) return;
+            const v = client?.varps || [];
+            const st = sheetMode === 'music' ? musicState() : null;
+            const key =
+                sheetMode === 'music' ? st && JSON.stringify([st.playing, st.auto, st.tracks.filter(t => t.open).length]) : [v[166], v[168], v[169], rendererSelect?.selectedIndex, distanceSelect?.selectedIndex, !!document.fullscreenElement].join();
+            if (key !== sheetKey) renderSheet();
+        };
+        const renderSheet = () => {
+            const v = client?.varps || [];
+            if (sheetMode === 'options') {
+                sheetKey = [v[166], v[168], v[169], rendererSelect?.selectedIndex, distanceSelect?.selectedIndex, !!document.fullscreenElement].join();
+                return renderOptions();
+            }
+            if (sheetMode === 'music') {
+                const st = musicState();
+                sheetKey = st && JSON.stringify([st.playing, st.auto, st.tracks.filter(t => t.open).length]);
+                return renderMusic(st);
+            }
+            renderTasks();
+        };
+        const renderTasks = () => {
+            const job = townJob();
+            const bot = window.hudBot;
+            const row = (ic, title, sub, right, onclick, skill) =>
+                el('button', { class: 'hud-task', onclick }, el('span', { class: 'hud-task-icon' }, (skill !== undefined && skillIcon(skill)) || icon(ic)), el('span', { class: 'hud-task-text' }, el('b', {}, title), el('small', {}, sub)), right);
+            const scriptRow = sc => {
+                const state = bot.running ? (bot.current === sc.name ? 'Running' : '') : 'Set up';
+                const start = () => {
+                    if (bot.running) return;
+                    setTasks(false);
+                    bot.setup(sc.id);
+                };
+                return row(sc.icon, sc.name, sc.blurb, el('span', { class: 'hud-task-go' }, state), start, sc.skill);
+            };
+            const scriptRows = bot ? bot.scripts.map(scriptRow) : [el('p', { class: 'hud-muted hud-task-empty' }, 'Scripts are still loading.')];
+            tasks.replaceChildren(
+                sheetHead('Tasks'),
+                el('h3', {}, 'Town job'),
+                job
+                    ? row(job.icon, job.long, job.need ? `${job.done} of ${job.need} done` : 'Talk to them again when it is done', el('span', { class: 'hud-task-count' }, job.need ? `${job.done}/${job.need}` : ''), undefined, job.skill)
+                    : el('p', { class: 'hud-muted hud-task-empty' }, 'No job right now. Shopkeepers and the job board in Brackenford hand them out.'),
+                el('h3', {}, 'Scripts'),
+                ...scriptRows,
+                el('p', { class: 'hud-muted hud-task-empty' }, 'Stand near what you want to work on, then pick a script. Tapping to walk stops it.')
+            );
+        };
+        const setTasks = (open, mode = 'tasks') => {
+            tasksOpen = open;
+            if (open) sheetMode = mode;
+            tasks.hidden = !open;
+            tasks.setAttribute('aria-label', sheetMode === 'tasks' ? 'Tasks' : sheetMode === 'options' ? 'Options' : 'Music');
+            hud.classList.toggle('tasks-open', open);
+            dockButtons.tasks?.classList.toggle('on', open && sheetMode === 'tasks');
+            if (open) {
+                toggleMore(false);
+                showPanel(null);
+                musicFilter = '';
+                renderSheet();
+            }
+        };
+        window.addEventListener('sp-bot', () => tasksOpen && sheetMode === 'tasks' && renderTasks());
+
+        // ---------- bank: a phone bank drawn by the HUD over the classic window ----------
+        // Reads the bank and bag through the client (Client.hudInv) and acts like taps on the classic window would
+        // (Client.hudAction: the inventory's ops 1-5, and the item/note buttons), so all the server rules still apply.
+        const BANK = { main: 5292, inv: 5382, side: 2006, item: 5387, note: 5386, close: 5384, varp: 115 };
+        const OPS = [602, 596, 22, 892, 415]; // 1, 5, 10, All, X
+        const AMOUNTS = ['1', '5', '10', 'All', 'X'];
+        const BANK_TABS = [
+            { key: 'all', name: 'All', test: () => true },
+            { key: 'gather', name: 'Gathered', test: n => /\b(logs?|ore|coal|raw|clay|essence|bar|uncut|feather|bones|hide|wool|flax)\b/i.test(n) },
+            {
+                key: 'food',
+                name: 'Food',
+                test: n => /\b(bread|cake|pie|pizza|stew|meat|chicken|shrimps?|sardine|herring|anchovies|trout|salmon|tuna|lobster|swordfish|shark|cooked|potato|cabbage|onion|beer|wine|tea)\b/i.test(n) && !/^raw\b/i.test(n)
+            },
+            {
+                key: 'gear',
+                name: 'Gear',
+                test: n =>
+                    /\b(sword|scimitar|dagger|axe|mace|spear|bow|arrows?|bolts|shield|helm|helmet|platebody|platelegs|plateskirt|chainbody|boots|gloves|cape|amulet|ring|staff|hat|robe|coif|chaps|body|legs|pickaxe|harpoon|net|rod|hammer|chisel|knife|tinderbox)\b/i.test(
+                        n
+                    )
+            },
+            { key: 'runes', name: 'Runes', test: n => /\brune\b/i.test(n) && !/\b(sword|axe|helm|plate|chain|shield|mace|dagger|scimitar|spear|boots|pickaxe)\b/i.test(n) }
+        ];
+        let bankTab = load('hud.bankTab', 'all');
+        let bankAmount = Number(load('hud.bankAmount', 0)) || 0; // index into AMOUNTS
+        let bankQuery = '';
+        let bankOpen = false;
+        let bankSig = '';
+        const fmtCount = n => (n >= 10_000_000 ? Math.floor(n / 1_000_000) + 'M' : n >= 100_000 ? Math.floor(n / 1000) + 'K' : String(n));
+        const iconCache = new Map();
+        const itemIcon = (id, count) => {
+            const key = id + ':' + count;
+            let url = iconCache.get(key);
+            if (!url) {
+                const ic = client.hudIcon(id, count);
+                const cv = el('canvas');
+                cv.width = ic.width;
+                cv.height = ic.height;
+                const cx = cv.getContext('2d');
+                const img = cx.createImageData(ic.width, ic.height);
+                for (let i = 0; i < ic.pixels.length; i++) {
+                    const c = ic.pixels[i];
+                    if (!c) continue;
+                    img.data[i * 4] = (c >> 16) & 0xff;
+                    img.data[i * 4 + 1] = (c >> 8) & 0xff;
+                    img.data[i * 4 + 2] = c & 0xff;
+                    img.data[i * 4 + 3] = 255;
+                }
+                cx.putImageData(img, 0, 0);
+                url = cv.toDataURL();
+                if (iconCache.size > 400) iconCache.clear();
+                iconCache.set(key, url);
+            }
+            return el('img', { class: 'hud-item-icon', src: url, alt: '', draggable: 'false' });
+        };
+        const act = (action, item, com) => client?.hudAction?.(action, item.id, item.slot, com);
+        // tap = the chosen amount; hold = pick an amount for this item
+        const itemButton = (item, com, verb) => {
+            const b = el(
+                'button',
+                { class: 'hud-bank-slot', 'aria-label': `${verb} ${item.name}` },
+                itemIcon(item.id, item.count),
+                item.count > 1 ? el('span', { class: 'hud-bank-count' + (item.count >= 10_000_000 ? ' m' : item.count >= 100_000 ? ' k' : '') }, fmtCount(item.count)) : ''
+            );
+            let timer = null;
+            let held = false;
+            b.addEventListener('pointerdown', () => {
+                held = false;
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    held = true;
+                    navigator.vibrate?.(15);
+                    showAmountPicker(item, com, verb);
+                }, 380);
+            });
+            const cancel = () => clearTimeout(timer);
+            b.addEventListener('pointerleave', cancel);
+            b.addEventListener('pointercancel', cancel);
+            b.addEventListener('pointerup', () => {
+                clearTimeout(timer);
+                if (held) return;
+                act(OPS[bankAmount], item, com);
+                navigator.vibrate?.(8);
+            });
+            b.addEventListener('contextmenu', e => e.preventDefault());
+            return b;
+        };
+        const bankPicker = el('div', { class: 'hud-bank-picker', hidden: '' });
+        const showAmountPicker = (item, com, verb) => {
+            bankPicker.replaceChildren(
+                el(
+                    'div',
+                    { class: 'hud-bank-picker-card hud-glass' },
+                    el('b', {}, item.name),
+                    ...AMOUNTS.map((a, i) => el('button', { onclick: () => (act(OPS[i], item, com), (bankPicker.hidden = true)) }, `${verb} ${a}`)),
+                    el('button', { class: 'hud-bank-picker-x', onclick: () => (bankPicker.hidden = true) }, 'Cancel')
+                )
+            );
+            bankPicker.hidden = false;
+        };
+        bankPicker.addEventListener('pointerdown', e => e.target === bankPicker && (bankPicker.hidden = true));
+
+        const bankTitle = el('h2', {}, 'Bank of Wenmoor ', el('span', { class: 'hud-muted' }, ''));
+        const bankSearch = el('input', { type: 'search', class: 'hud-bank-search', placeholder: 'Search the bank', autocomplete: 'off', enterkeyhint: 'search', 'aria-label': 'Search the bank' });
+        bankSearch.addEventListener('input', () => {
+            bankQuery = bankSearch.value.trim().toLowerCase();
+            bankSig = '';
+        });
+        const noteSwitch = el(
+            'div',
+            { class: 'hud-seg hud-bank-note', role: 'radiogroup', 'aria-label': 'Withdraw as' },
+            el('button', { 'data-note': '0', onclick: () => client?.hudAction?.(960, 0, 0, BANK.item) }, 'Items'),
+            el('button', { 'data-note': '1', onclick: () => client?.hudAction?.(960, 0, 0, BANK.note) }, 'Notes')
+        );
+        const amountBar = el(
+            'div',
+            { class: 'hud-seg hud-bank-amount', role: 'radiogroup', 'aria-label': 'Amount per tap' },
+            ...AMOUNTS.map((a, i) => el('button', { 'data-i': String(i), onclick: () => ((bankAmount = i), store('hud.bankAmount', String(i)), (bankSig = '')) }, a))
+        );
+        const tabBar = el('div', { class: 'hud-bank-tabs', role: 'tablist' }, ...BANK_TABS.map(t => el('button', { 'data-tab': t.key, onclick: () => ((bankTab = t.key), store('hud.bankTab', t.key), (bankSig = '')) }, t.name)));
+        const bankGrid = el('div', { class: 'hud-bank-grid' });
+        const bagGrid = el('div', { class: 'hud-bank-grid bag' });
+        const depositAll = el('button', { class: 'hud-bank-deposit' }, 'Deposit all');
+        depositAll.addEventListener('click', async () => {
+            const items = client?.hudInv?.(BANK.side) || [];
+            const seen = new Set();
+            for (const it of items) {
+                if (seen.has(it.id)) continue;
+                seen.add(it.id);
+                await act(892, it, BANK.side);
+            }
+        });
+        const bankSheet = el(
+            'section',
+            { class: 'hud-bank hud-glass', 'aria-label': 'Bank', hidden: '' },
+            el('div', { class: 'hud-panel-head' }, bankTitle, el('button', { class: 'hud-sheet-x', 'aria-label': 'Close bank', onclick: () => client?.hudAction?.(947, 0, 0, BANK.close) }, icon('close'))),
+            bankSearch,
+            el('div', { class: 'hud-bank-tools' }, amountBar, noteSwitch),
+            tabBar,
+            el('div', { class: 'hud-bank-main' }, bankGrid),
+            el('div', { class: 'hud-bank-bag' }, el('div', { class: 'hud-bank-bagbar' }, el('h3', {}, 'Your bag'), depositAll, el('button', { class: 'hud-bank-done', onclick: () => client?.hudAction?.(947, 0, 0, BANK.close) }, 'Close')), bagGrid),
+            bankPicker
+        );
+        hud.append(bankSheet);
+        const updateBank = () => {
+            const open = !!client?.hudInv && client.viewportInterfaceId === BANK.main;
+            if (open !== bankOpen) {
+                bankOpen = open;
+                bankSheet.hidden = !open;
+                bankPicker.hidden = true;
+                hud.classList.toggle('bank-open', open);
+                document.documentElement.classList.toggle('bank-open', open);
+                bankSig = '';
+                if (!open) {
+                    bankSearch.value = '';
+                    bankQuery = '';
+                    bankSearch.blur();
+                }
+            }
+            if (!open) return;
+            const bank = client.hudInv(BANK.inv) || [];
+            const bag = client.hudInv(BANK.side) || [];
+            const note = client.varps?.[BANK.varp] === 1;
+            const sig = JSON.stringify([bank.map(i => [i.id, i.count]), bag.map(i => [i.slot, i.id, i.count]), note, bankTab, bankAmount, bankQuery]);
+            if (sig === bankSig) return;
+            bankSig = sig;
+            const tabTest = (BANK_TABS.find(t => t.key === bankTab) || BANK_TABS[0]).test;
+            const shownItems = bank.filter(i => tabTest(i.name) && (!bankQuery || i.name.toLowerCase().includes(bankQuery)));
+            bankTitle.lastChild.textContent = `${bank.length} items`;
+            bankGrid.replaceChildren(...shownItems.map(i => itemButton(i, BANK.inv, 'Withdraw')));
+            if (!shownItems.length) bankGrid.append(el('p', { class: 'hud-muted hud-bank-empty' }, bank.length ? 'Nothing here matches.' : 'Your bank is empty. Tap items in your bag to put them in.'));
+            bagGrid.replaceChildren(...bag.map(i => itemButton(i, BANK.side, 'Deposit')));
+            if (!bag.length) bagGrid.append(el('p', { class: 'hud-muted hud-bank-empty' }, 'Your bag is empty.'));
+            depositAll.disabled = !bag.length;
+            for (const b of noteSwitch.children) b.classList.toggle('on', (b.dataset.note === '1') === note);
+            for (const b of amountBar.children) b.classList.toggle('on', Number(b.dataset.i) === bankAmount);
+            for (const b of tabBar.children) b.classList.toggle('on', b.dataset.tab === bankTab);
+        };
 
         // chat (single-player): no chat button or message box. Recent game messages float at the bottom,
         // and the panel only pops up for NPC dialogues and amount prompts
@@ -944,10 +1423,10 @@
         // edge (or on a message box, which lets taps through), and the browser's "ghost" mouse click that follows a
         // touch, which lands on the game when the HUD element under the finger closed itself on touch.
         const GUARD_PX = 14;
-        const GUARDED = '.hud-status, .hud-mapwrap button, .hud-dock, .hud-panel, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
+        const GUARDED = '#hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
         function nearHud(x, y, selector = GUARDED) {
-            for (const n of hud.querySelectorAll(selector)) {
-                if (n.offsetParent === null || n.closest('[hidden]')) continue;
+            for (const n of document.querySelectorAll(selector)) {
+                if (!n.getClientRects().length || n.closest('[hidden]')) continue; // (fixed elements have no offsetParent)
                 const r = n.getBoundingClientRect();
                 if (!r.width || !r.height) continue;
                 if (x >= r.left - GUARD_PX && x <= r.right + GUARD_PX && y >= r.top - GUARD_PX && y <= r.bottom + GUARD_PX) return true;
@@ -1015,8 +1494,10 @@
 
         const toggleMore = force => {
             moreOpen = force ?? !moreOpen;
+            if (moreOpen) setTasks(false);
             more.hidden = !moreOpen;
             moreButton.classList.toggle('on', moreOpen);
+            moreButton.setAttribute('aria-expanded', String(moreOpen));
             hud.classList.toggle('more-open', moreOpen);
         };
 
@@ -1032,6 +1513,7 @@
 
         function openTab(id, keepOpen = false) {
             toggleMore(false);
+            setTasks(false);
             if (!client || client.tabInterfaceId[id] === -1) return;
             if (panelTab === id && client.selectedTab === id) return keepOpen ? undefined : showPanel(null);
             const t = tab(id);
@@ -1046,6 +1528,8 @@
         function openGroup(key) {
             const g = GROUPS.find(x => x.key === key);
             if (!client || !g) return;
+            if (key === 'tasks') return setTasks(!(tasksOpen && sheetMode === 'tasks'));
+            setTasks(false);
             if (typeof panelTab === 'number' && g.tabs.includes(panelTab) && client.selectedTab === panelTab) return showPanel(null);
             const open = g.tabs.filter(t => client.tabInterfaceId[t] !== -1);
             if (!open.length) return;
@@ -1337,6 +1821,7 @@
                 hud.classList.toggle('window-open', win);
                 fit();
             }
+            updateBank();
 
             // which side panel view
             const side = client.sidebarInterfaceId ?? -1;
@@ -1375,19 +1860,28 @@
             }
 
             // tab buttons: enabled, selected, flashing (tutorial)
-            for (const b of hud.querySelectorAll('.hud-seg [data-tab], .hud-more-row[data-tab]')) {
+            for (const b of hud.querySelectorAll('.hud-seg [data-tab], .hud-fan-row[data-tab]')) {
                 const id = +b.dataset.tab;
                 b.disabled = client.tabInterfaceId[id] === -1;
                 b.classList.toggle('on', panelTab === id && client.selectedTab === id);
                 b.classList.toggle('flash', client.flashingTab === id);
             }
-            for (const b of hud.querySelectorAll('.hud-tab[data-group]')) {
+            for (const b of hud.querySelectorAll('.hud-tab[data-group], .hud-fan-row[data-group]')) {
                 const g = GROUPS.find(x => x.key === b.dataset.group);
+                if (!g.tabs.length) {
+                    b.classList.toggle('on', tasksOpen && sheetMode === 'tasks');
+                    continue;
+                }
                 b.disabled = g.tabs.every(t => client.tabInterfaceId[t] === -1);
                 b.classList.toggle('on', g.tabs.includes(panelTab) && client.selectedTab === panelTab);
                 b.classList.toggle('flash', g.tabs.includes(client.flashingTab));
             }
-            moreButton.classList.toggle('flash', MORE.includes(client.flashingTab));
+            moreButton.classList.toggle('flash', MORE.includes(client.flashingTab) || GROUPS.slice(1).some(g => g.tabs.includes(client.flashingTab)));
+            // Menu lights up for anything it opened: its fan, a Gear or Skills panel, Tasks, Options or Music
+            moreButton.classList.toggle('on', moreOpen || tasksOpen || (typeof panelTab === 'number' && !GROUPS[0].tabs.includes(panelTab)));
+            updateJob();
+            updateSheet();
+            grabSkillIcons();
 
             // side interfaces the game opens itself (shop, bank inventory...) show the panel
             if (side !== lastSide) {
