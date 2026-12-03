@@ -1,11 +1,11 @@
-/* global window, document, location, Worker */
+/* global window, document, location, Worker, BUILD, BUILD_LABEL */
 // Single-player bootstrap: starts the game world in a Web Worker and points the
 // unmodified game client at it instead of a real server.
 (() => {
     const base = new URL('./', location.href);
 
     // --- start the world ---
-    const world = new Worker(new URL('game/world.js', base), { type: 'module' });
+    const world = new Worker(new URL('game/world.js?v=' + BUILD, base), { type: 'module' });
     let ready = false;
     const waiting = [];
     const sockets = new Map();
@@ -96,10 +96,10 @@
             const name = input.slice(1).split('?')[0];
             if (name.endsWith('.mid')) {
                 const song = name.substring(0, name.lastIndexOf('_')) + '.mid';
-                return realFetch(new URL('cache/songs/' + song, base), init);
+                return realFetch(new URL('cache/songs/' + song + '?v=' + BUILD, base), init);
             }
             const archive = ARCHIVES.find(a => name.startsWith(a));
-            if (archive) return realFetch(new URL('cache/' + archive, base), init);
+            if (archive) return realFetch(new URL('cache/' + archive + '?v=' + BUILD, base), init);
             return realFetch(new URL(name, base), init);
         }
         return realFetch(input, init);
@@ -161,6 +161,9 @@
             }
             location.reload();
         };
-        controls.append(' | ', link);
+        const tag = document.createElement('span');
+        tag.style.color = '#888';
+        tag.textContent = 'build ' + BUILD_LABEL;
+        controls.append(' | ', link, ' | ', tag);
     });
 })();

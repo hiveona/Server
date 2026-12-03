@@ -14,6 +14,9 @@ import ejs from 'ejs';
 import Packet from '#/io/Packet.js';
 
 const ROOT = process.cwd();
+// Every build gets an id; it is added to file URLs so phones never run a stale copy.
+const BUILD = process.env.WEB_BUILD ?? String(Date.now());
+const BUILD_LABEL = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: process.env.TZ_LABEL ?? 'America/Cancun' });
 const OUT = path.join(ROOT, 'dist/web');
 const GAME = path.join(OUT, 'game');
 
@@ -75,6 +78,12 @@ const browserPlugin: esbuild.Plugin = {
             return { contents: src, loader: 'js' };
         });
 
+        // load the helper threads with the build id so they are never stale
+        build.onLoad({ filter: /src[\\/]engine[\\/]World\.ts$/ }, async args => {
+            const src = await fs.promises.readFile(args.path, 'utf8');
+            return { contents: src.replace(/'(Login|Friend|Logger)Thread\.js'/g, `'$1Thread.js?v=${BUILD}'`), loader: 'ts' };
+        });
+
         // bzip2 wasm: always take the browser path
         build.onLoad({ filter: /bzip2-wasm[\\/]bzip2-wasm\.js$/ }, async args => {
             const src = await fs.promises.readFile(args.path, 'utf8');
@@ -104,7 +113,7 @@ for (const [name, entry] of Object.entries(entries)) {
         inject: [shim('globals.ts')],
         banner: { js: `globalThis.__WEB_ENV__ = ${JSON.stringify(WEB_ENV)};` },
         define: {
-            __VFS_PACK__: name === 'world' ? JSON.stringify('game.pack.gz') : 'null'
+            __VFS_PACK__: name === 'world' ? JSON.stringify(`game.pack.gz?v=${BUILD}`) : 'null'
         },
         plugins: [browserPlugin]
     });
@@ -163,8 +172,8 @@ fs.cpSync('public/client', path.join(OUT, 'client'), { recursive: true });
 // ---- 4. the page ----
 
 const page = await ejs.renderFile('view/client.ejs', { nodeid: 10, lowmem: 0, members: true, per_deployment_token: '' });
-const bootstrap = fs.readFileSync('web/bootstrap.js', 'utf8');
-const html = page.replace('new Client(', 'window.gameClient = new Client(').replace('</head>', '    <link rel="manifest" href="manifest.webmanifest">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n</head>').replace(/<script type="module">/, `<script>\n${bootstrap}\n</script>\n    <script type="module">`);
+const bootstrap = `const BUILD = ${JSON.stringify(BUILD)}, BUILD_LABEL = ${JSON.stringify(BUILD_LABEL)};\n` + fs.readFileSync('web/bootstrap.js', 'utf8');
+const html = page.replace("from './client/client.js'", `from './client/client.js?v=${BUILD}'`).replace('new Client(', 'window.gameClient = new Client(').replace('</head>', '    <link rel="manifest" href="manifest.webmanifest">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n</head>').replace(/<script type="module">/, `<script>\n${bootstrap}\n</script>\n    <script type="module">`);
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync('web/manifest.webmanifest', path.join(OUT, 'manifest.webmanifest'));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
