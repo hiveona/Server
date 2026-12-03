@@ -26,7 +26,10 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   modern glass HUD on top: ring orbs, a round minimap with a compass arrow, an icon dock, a 7x4 tile
   inventory (item pictures lifted off the classic panel) and a chat list. Other panels and dialogues are live
   copies of the classic layout. Taps go back to the client, hold = right-click. Phones get it by default;
-  "Classic layout" in the More menu switches back
+  "Classic layout" in the More menu switches back. Portrait works too: the game fills the screen and the
+  controls float along the bottom; the options menu becomes a bottom sheet. The minimap shows your arrow, a
+  compass N on its rim, the area name, and a button for the island's world map. Other tabs (prayer, magic,
+  stats, equipment...) are the classic panels with their stone background removed
 - One character per phone: each browser keeps its own save and logs straight in (no login screen).
   Loading and logging out show a simple cover with "Tap to play" instead
 - Saves happen on logout, every 30 seconds, and when the tab is hidden
@@ -36,7 +39,8 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
 The single-player world is a generated island, not the 2004 map. `npm run worldgen -- --seed 1234`
 writes it into map squares 20-25 x 30-35 (`data/src/maps/m2*_3*.jm2`, which the original world does
 not use) plus `data/src/scripts/worldgen/configs/worldgen.constant`. Then `npm run build && npm run build:web`.
-Leave out `--seed` for a random one.
+Leave out `--seed` for a random one. It also writes `web/worldmap/island.png` and `island.json`, the
+world map and area names the phone HUD shows.
 
 - Terrain: sea with smooth diagonal shores, winding rivers (with bridges) and lakes; beaches, meadows,
   forests, swamps, hills and mountains with patchy ground and gentle bumps

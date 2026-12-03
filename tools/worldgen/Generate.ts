@@ -13,6 +13,7 @@
 // and lakes; and a town with a bank, shops, a furnace, anvils and a range.
 import fs from 'fs';
 import path from 'path';
+import zlib from 'zlib';
 
 // ---------------------------------------------------------------- settings
 export const ORIGIN_MX = 20; // first map square (x)
@@ -22,6 +23,7 @@ const N = SQUARES * 64;
 const C = N / 2;
 const MAPS_DIR = 'data/src/maps';
 const CONST_FILE = 'data/src/scripts/worldgen/configs/worldgen.constant';
+const WEB_DIR = 'web/worldmap'; // the world map image and area names for the phone HUD
 
 const argSeed = process.argv.indexOf('--seed');
 const SEED = argSeed > -1 ? Number(process.argv[argSeed + 1]) : Math.floor(Math.random() * 1e9);
@@ -691,6 +693,103 @@ fs.writeFileSync(
         ''
     ].join('\n')
 );
+
+
+// ---------------------------------------------------------------- world map for the HUD
+// a top-down picture of the island (north up) and a coarse grid of area types, so the HUD can
+// show a world map and name the area you are in
+function writePng(file: string, w: number, h: number, rgb: Uint8Array) {
+    const crcTable = Array.from({ length: 256 }, (_, n) => {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+        return c >>> 0;
+    });
+    const crc = (buf: Buffer) => {
+        let c = 0xffffffff;
+        for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+        return (c ^ 0xffffffff) >>> 0;
+    };
+    const chunk = (type: string, data: Buffer) => {
+        const len = Buffer.alloc(4);
+        len.writeUInt32BE(data.length);
+        const td = Buffer.concat([Buffer.from(type), data]);
+        const c = Buffer.alloc(4);
+        c.writeUInt32BE(crc(td));
+        return Buffer.concat([len, td, c]);
+    };
+    const ihdr = Buffer.alloc(13);
+    ihdr.writeUInt32BE(w, 0);
+    ihdr.writeUInt32BE(h, 4);
+    ihdr[8] = 8;
+    ihdr[9] = 2; // rgb
+    const raw = Buffer.alloc((w * 3 + 1) * h);
+    for (let y = 0; y < h; y++) {
+        raw[y * (w * 3 + 1)] = 0;
+        Buffer.from(rgb.buffer, rgb.byteOffset + y * w * 3, w * 3).copy(raw, y * (w * 3 + 1) + 1);
+    }
+    fs.writeFileSync(file, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]));
+}
+
+const treeTiles = new Set<number>();
+const oreTiles = new Set<number>();
+for (const l of locs) {
+    if (TREES.includes(l.id)) {
+        const size = SIZE[l.id] ?? 1;
+        for (let dx = 0; dx < size; dx++) for (let dz = 0; dz < size; dz++) treeTiles.add((l.x + dx) * N + l.z + dz);
+    } else if (ORES.includes(l.id)) oreTiles.add(l.x * N + l.z);
+}
+const BIOME_COLOUR: Record<Biome, [number, number, number]> = {
+    sea: [30, 62, 112],
+    beach: [222, 204, 150],
+    grass: [104, 156, 74],
+    forest: [70, 122, 54],
+    swamp: [86, 102, 64],
+    hills: [146, 152, 92],
+    mountain: [138, 136, 128],
+    town: [196, 182, 142]
+};
+const pixels = new Uint8Array(N * N * 3);
+for (let x = 0; x < N; x++) {
+    for (let z = 0; z < N; z++) {
+        const b = biome(x, z);
+        let [r, g, bl] = BIOME_COLOUR[b];
+        if (isBridge[x][z]) [r, g, bl] = [132, 92, 52];
+        else if (fresh[x][z]) [r, g, bl] = [58, 118, 178];
+        else if (b === 'sea' && elev[x][z] > -0.06) [r, g, bl] = [44, 92, 150];
+        else if (overlay[x][z]) [r, g, bl] = [150, 132, 104];
+        else if (treeTiles.has(x * N + z)) [r, g, bl] = [38, 84, 34];
+        else if (oreTiles.has(x * N + z)) [r, g, bl] = [226, 146, 48];
+        if (b === 'mountain' && elev[x][z] > 0.75 && !oreTiles.has(x * N + z)) [r, g, bl] = [112, 110, 104];
+        // light from the north-west
+        if (b !== 'sea' && x > 0 && z < N - 1) {
+            const shade = 1 + (elev[x - 1][z + 1] - elev[x][z]) * -6 + (patchNoise(x, z) - 0.5) * 0.08;
+            r *= shade;
+            g *= shade;
+            bl *= shade;
+        }
+        const i = ((N - 1 - z) * N + x) * 3;
+        pixels[i] = Math.max(0, Math.min(255, r));
+        pixels[i + 1] = Math.max(0, Math.min(255, g));
+        pixels[i + 2] = Math.max(0, Math.min(255, bl));
+    }
+}
+fs.mkdirSync(WEB_DIR, { recursive: true });
+writePng(path.join(WEB_DIR, 'island.png'), N, N, pixels);
+const CELL = 8;
+const CODE: Record<Biome, string> = { sea: 's', beach: 'b', grass: 'g', forest: 'f', swamp: 'w', hills: 'h', mountain: 'm', town: 't' };
+let cells = '';
+for (let cz = 0; cz < N / CELL; cz++) {
+    for (let cx = 0; cx < N / CELL; cx++) {
+        const counts: Record<string, number> = {};
+        for (let dx = 0; dx < CELL; dx++) for (let dz = 0; dz < CELL; dz++) {
+            const c = CODE[biome(cx * CELL + dx, cz * CELL + dz)];
+            counts[c] = (counts[c] ?? 0) + 1;
+        }
+        const land = Object.entries(counts).filter(([c]) => c !== 's');
+        cells += land.length && land.reduce((n, [, v]) => n + v, 0) > 12 ? land.sort((a, b) => b[1] - a[1])[0][0] : 's';
+    }
+}
+fs.writeFileSync(path.join(WEB_DIR, 'island.json'), JSON.stringify({ seed: SEED, originX: ORIGIN_MX * 64, originZ: ORIGIN_MZ * 64, size: N, cell: CELL, town: [ORIGIN_MX * 64 + C, ORIGIN_MZ * 64 + C], townRadius: TOWN_R, areas: cells }) + '\n');
 
 const count = (ids: number[]) => locs.filter(l => ids.includes(l.id)).length;
 const freshTiles = fresh.flat().filter(Boolean).length;

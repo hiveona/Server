@@ -159,26 +159,84 @@ html.hud-on #hide-message {
     color: var(--accent);
 }
 
-/* minimap */
-.hud-map {
+/* minimap: clean circle, your arrow in the middle, N on the rim, area name below, world map button */
+.hud-mapwrap {
+    --map: clamp(96px, 29vh, 124px);
     position: absolute;
     right: var(--r);
-    top: 10px;
-    width: clamp(92px, 29vh, 124px);
-    height: clamp(92px, 29vh, 124px);
-    padding: 4px;
+    top: 12px;
+    width: var(--map);
+    height: calc(var(--map) + 14px);
+}
+
+.hud-map {
+    position: relative;
+    width: var(--map);
+    height: var(--map);
+    padding: 3px;
     box-sizing: border-box;
     border-radius: 50%;
 }
 
 .hud-map > .hud-mirror {
     border-radius: 50%;
+    image-rendering: pixelated;
 }
 
-.hud-compass {
+.hud-map-shade {
     position: absolute;
-    left: -4px;
-    top: -2px;
+    inset: 3px;
+    border-radius: 50%;
+    box-shadow: inset 0 0 14px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+}
+
+#hud .hud-you {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 16px;
+    height: 16px;
+    transform: translate(-50%, -55%);
+    pointer-events: none;
+}
+
+#hud .hud-north {
+    --north: 0deg;
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(16, 18, 22, 0.9);
+    color: #ff6b6b;
+    font-size: 11px;
+    font-weight: 800;
+    transform: rotate(var(--north)) translateY(calc(var(--map) / -2 + 1px)) rotate(calc(-1 * var(--north)));
+}
+
+.hud-area {
+    position: absolute;
+    left: 50%;
+    top: calc(var(--map) - 12px);
+    transform: translateX(-50%);
+    white-space: nowrap;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(16, 18, 22, 0.78);
+    pointer-events: none !important;
+}
+
+#hud .hud-map-btn {
+    position: absolute;
+    left: -42px;
+    top: 4px;
     width: 34px;
     height: 34px;
     padding: 0;
@@ -188,13 +246,107 @@ html.hud-on #hide-message {
     justify-content: center;
 }
 
-#hud .hud-compass svg {
-    width: 18px;
-    height: 18px;
+#hud .hud-map-btn svg {
+    width: 17px;
+    height: 17px;
 }
 
-#hud.panel-open .hud-map {
+#hud .hud-map-btn.on {
+    color: var(--accent);
+    border-color: rgba(255, 210, 90, 0.6);
+}
+
+#hud.panel-open:not(.portrait) .hud-mapwrap {
     display: none;
+}
+
+/* world map */
+.hud-worldmap {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: min(440px, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+    overflow: auto;
+    padding: 14px;
+    box-sizing: border-box;
+    border-radius: 22px;
+    background: rgba(16, 18, 22, 0.8);
+    z-index: 5;
+}
+
+.hud-wm-close {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.hud-wm-frame {
+    position: relative;
+    width: 100%;
+    max-width: min(400px, calc(100vh - 150px));
+    margin: 0 auto;
+    aspect-ratio: 1;
+    border-radius: 14px;
+    overflow: hidden;
+}
+
+.hud-wm-frame img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+}
+
+.hud-wm-you {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    margin: -6px 0 0 -6px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(255, 210, 90, 0.9), 0 0 12px rgba(255, 210, 90, 0.8);
+}
+
+.hud-wm-you span {
+    position: absolute;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(16, 18, 22, 0.85);
+}
+
+.hud-wm-legend {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px 10px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.hud-wm-legend i {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    margin-right: 6px;
+}
+
+.hud-worldmap p {
+    margin: 8px 0 0;
+    font-size: 12px;
 }
 
 /* dock */
@@ -575,23 +727,6 @@ html.hud-on #hide-message {
     background: rgba(255, 210, 90, 0.18);
 }
 
-/* portrait hint */
-.hud-rotate {
-    display: none;
-    position: absolute;
-    left: 50%;
-    top: calc(var(--view-bottom) + 8px);
-    transform: translateX(-50%);
-    padding: 6px 12px;
-    border-radius: 999px;
-    font-size: 12px;
-    white-space: nowrap;
-    pointer-events: none !important;
-}
-
-#hud.portrait .hud-rotate {
-    display: block;
-}
 
 /* while a big game window is open (bank, shop, character design) keep its edges clear */
 #hud.window-open .hud-dock,
@@ -609,7 +744,7 @@ html.hud-on #hide-message {
 .hud-xp {
     position: absolute;
     right: calc(var(--r) + 6px);
-    top: calc(10px + clamp(92px, 29vh, 124px) + 12px);
+    top: calc(12px + clamp(96px, 29vh, 124px) + 22px);
     display: flex;
     flex-direction: column;
     align-items: flex-end;
@@ -702,4 +837,113 @@ html.hud-on #hide-message {
 
 .hud-level span:not(.hud-skill) {
     font-size: 13px;
+}
+
+/* portrait: the game fills the screen, controls float along the bottom */
+#hud.portrait .hud-mapwrap {
+    --map: 104px;
+}
+
+#hud.portrait .hud-xp {
+    top: calc(12px + 104px + 22px);
+}
+
+#hud.portrait .hud-dock {
+    left: var(--l);
+    right: var(--r);
+    justify-content: space-between;
+}
+
+#hud.portrait .hud-dock .hud-tab {
+    flex: 1;
+    width: auto;
+}
+
+#hud.portrait .hud-chatbar {
+    right: var(--r);
+    bottom: calc(var(--b) + var(--dock-h) + 8px);
+}
+
+#hud.portrait .hud-chat-btn {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+}
+
+#hud.portrait .hud-recent {
+    flex: 1;
+    max-width: none;
+}
+
+#hud.portrait .hud-panel {
+    right: 50%;
+    transform: translateX(50%);
+    bottom: calc(var(--b) + var(--dock-h) + 8px);
+    max-height: calc(100% - var(--b) - var(--dock-h) - 160px);
+}
+
+#hud.portrait .hud-panel.tiles {
+    left: var(--l);
+    right: var(--r);
+    transform: none;
+    width: auto;
+}
+
+#hud.portrait .hud-more {
+    left: var(--l);
+    right: var(--r);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#hud.portrait .hud-chat {
+    left: var(--l);
+    right: var(--r);
+    width: auto;
+    min-width: 0;
+    bottom: calc(var(--b) + var(--dock-h) + 8px);
+    max-height: 55%;
+}
+
+#hud.portrait .hud-log {
+    max-height: none;
+}
+
+/* the options menu becomes a bottom sheet */
+#hud.portrait .hud-menu-layer {
+    background: rgba(0, 0, 0, 0.4);
+}
+
+#hud.portrait .hud-menu {
+    left: 0 !important;
+    right: 0;
+    top: auto !important;
+    bottom: 0;
+    max-width: none;
+    width: auto;
+    padding: 12px 12px calc(var(--b) + 12px);
+    border-radius: 24px 24px 0 0;
+    gap: 6px;
+}
+
+#hud.portrait .hud-menu::before {
+    content: '';
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.3);
+    align-self: center;
+    margin-bottom: 6px;
+}
+
+#hud.portrait .hud-menu button {
+    min-height: 52px;
+    font-size: 16px;
+}
+
+/* with a big game window open in portrait, the window sits on top and the panel below */
+#hud.portrait.window-open .hud-panel {
+    top: calc(var(--view-bottom) + 8px);
+    bottom: auto;
 }
