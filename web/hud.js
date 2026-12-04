@@ -928,7 +928,7 @@
                 lightingSelect.dispatchEvent(new Event('change'));
             }
         }
-        // the renderer picker (GPU beta), also in the hidden controls row
+        // the renderer picker (GPU by default), also in the hidden controls row
         const rendererSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^Renderer/.test(o.text)));
         // the view distance picker (web/fx.js), in the same hidden row; Options drives it
         const distanceSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^View distance/.test(o.text)));
