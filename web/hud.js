@@ -843,6 +843,60 @@
             xpColumn.append(drop);
             setTimeout(() => drop.remove(), 2200);
         };
+        // items you gain: a line per item (icon, +count, name; no box) ("+5 Logs"), bottom left; the same item again adds to its pill,
+        // so auto-play stays one line per item instead of a stream
+        const lootColumn = el('div', { class: 'hud-loot', 'aria-live': 'polite' });
+        hud.append(lootColumn);
+        const lootPills = new Map();
+        const showLoot = (id, name, count) => {
+            let pill = lootPills.get(id);
+            if (pill) {
+                pill.count += count;
+                pill.num.textContent = '+' + pill.count.toLocaleString();
+                pill.classList.remove('bump');
+                void pill.offsetWidth; // restart the bump
+                pill.classList.add('bump');
+            } else {
+                if (lootPills.size >= 4) {
+                    const [oldId, old] = lootPills.entries().next().value;
+                    old.remove();
+                    lootPills.delete(oldId);
+                }
+                const num = el('b', {}, '+' + count.toLocaleString());
+                pill = el('div', { class: 'hud-loot-pill' }, itemIcon(id, count), num, el('span', {}, name));
+                pill.count = count;
+                pill.num = num;
+                lootPills.set(id, pill);
+                lootColumn.append(pill);
+            }
+            clearTimeout(pill.timer);
+            pill.timer = setTimeout(() => {
+                pill.classList.add('out');
+                setTimeout(() => {
+                    pill.remove();
+                    if (lootPills.get(id) === pill) lootPills.delete(id);
+                }, 350);
+            }, 2800);
+        };
+        let lastBag = null;
+        const watchBag = () => {
+            const items = client.hudInv?.(3214); // inventory:inv
+            if (!items) return;
+            const counts = new Map();
+            for (const i of items) {
+                const c = counts.get(i.id) || { name: i.name, n: 0 };
+                c.n += i.count;
+                counts.set(i.id, c);
+            }
+            // moving things in and out of the bank or a shop isn't "getting" them
+            if (lastBag && !bankOpen && !shopOpen && performance.now() - ingameSince > 3000) {
+                for (const [id, c] of counts) {
+                    const before = lastBag.get(id)?.n || 0;
+                    if (c.n > before) showLoot(id, c.name, c.n - before);
+                }
+            }
+            lastBag = counts;
+        };
         const levelQueue = [];
         let levelBusy = false;
         const nextLevel = () => {
@@ -874,6 +928,7 @@
         touchable(panelMirror, SIDE);
         const grid = el('div', { class: 'hud-inv-grid' });
         const slots = [];
+        let lastUsingSlot = -1;
         for (let i = 0; i < 28; i++) {
             const col = i % 4;
             const row = (i / 4) | 0;
@@ -1367,8 +1422,8 @@
                 bankOpen = open;
                 bankSheet.hidden = !open;
                 bankPicker.hidden = true;
-                hud.classList.toggle('bank-open', open);
-                document.documentElement.classList.toggle('bank-open', open);
+                hud.classList.toggle('bank-open', bankOpen || shopOpen);
+                document.documentElement.classList.toggle('bank-open', bankOpen || shopOpen);
                 bankSig = '';
                 if (!open) {
                     bankSearch.value = '';
@@ -1394,6 +1449,141 @@
             for (const b of noteSwitch.children) b.classList.toggle('on', (b.dataset.note === '1') === note);
             for (const b of amountBar.children) b.classList.toggle('on', Number(b.dataset.i) === bankAmount);
             for (const b of tabBar.children) b.classList.toggle('on', b.dataset.tab === bankTab);
+        };
+
+        // ---------- shop: the same phone screen as the bank ----------
+        // Tap an item to see its price (the shop's own Value op, read back from the game message), then Buy or Sell.
+        const SHOP = { main: 3824, inv: 3900, title: 3901, side: 3822, sideInv: 3823 };
+        const SHOP_OPS = { value: 602, 1: 596, 5: 22, 10: 892 };
+        let shopOpen = false;
+        let shopSig = '';
+        let shopPick = null; // { item, com }
+        let shopPrice = '';
+        const shopTitle = el('h2', {}, 'Shop ', el('span', { class: 'hud-muted' }, ''));
+        const shopGrid = el('div', { class: 'hud-bank-grid' });
+        const shopBag = el('div', { class: 'hud-bank-grid bag' });
+        const shopBar = el('div', { class: 'hud-shop-bar' });
+        const closeShop = () => client?.hudAction?.(947, 0, 0, SHOP.main);
+        const shopTile = (item, com) => {
+            const on = shopPick && shopPick.com === com && shopPick.item.slot === item.slot;
+            const b = el(
+                'button',
+                { class: 'hud-bank-slot' + (on ? ' picked' : ''), 'aria-label': item.name, 'aria-pressed': String(!!on) },
+                itemIcon(item.id, item.count),
+                item.count > 1 || com === SHOP.inv ? el('span', { class: 'hud-bank-count' }, fmtCount(item.count)) : ''
+            );
+            b.addEventListener('click', () => {
+                shopPick = { item, com };
+                shopPrice = '';
+                lastShopMsg = client.messageText?.[0];
+                act(SHOP_OPS.value, item, com); // the game answers in the chat: "Logs: currently costs 4 coins."
+                shopSig = '';
+            });
+            return b;
+        };
+        let lastShopMsg = null;
+        const shopSheet = el(
+            'section',
+            { class: 'hud-bank hud-shop hud-glass', 'aria-label': 'Shop', hidden: '' },
+            el('div', { class: 'hud-panel-head' }, shopTitle, el('button', { class: 'hud-sheet-x', 'aria-label': 'Close shop', onclick: closeShop }, icon('close'))),
+            el('div', { class: 'hud-bank-main' }, shopGrid),
+            shopBar,
+            el('div', { class: 'hud-bank-bag' }, el('div', { class: 'hud-bank-bagbar' }, el('h3', {}, 'Your bag'), el('button', { class: 'hud-bank-done', onclick: closeShop }, 'Close')), shopBag)
+        );
+        hud.append(shopSheet);
+        const updateShop = () => {
+            const open = !!client?.hudInv && client.viewportInterfaceId === SHOP.main;
+            if (open !== shopOpen) {
+                shopOpen = open;
+                shopSheet.hidden = !open;
+                shopPick = null;
+                shopPrice = '';
+                shopSig = '';
+                hud.classList.toggle('bank-open', bankOpen || shopOpen);
+                document.documentElement.classList.toggle('bank-open', bankOpen || shopOpen);
+            }
+            if (!open) return;
+            const msg = client.messageText?.[0];
+            if (shopPick && msg && msg !== lastShopMsg && /costs|coins?|gp\b/i.test(msg)) {
+                lastShopMsg = msg;
+                shopPrice = msg.replace(/@[a-z0-9]{3}@/g, '').replace(/^[^:]*:\s*/, ''); // "Pot: currently costs 1gp." -> "currently costs 1gp."
+                shopPrice = shopPrice.charAt(0).toUpperCase() + shopPrice.slice(1);
+            }
+            const stock = client.hudInv(SHOP.inv) || [];
+            const bag = client.hudInv(SHOP.sideInv) || [];
+            // the picked item may have moved or run out
+            if (shopPick) {
+                const list = shopPick.com === SHOP.inv ? stock : bag;
+                const now = list.find(i => i.slot === shopPick.item.slot && i.id === shopPick.item.id);
+                if (now) shopPick.item = now;
+                else shopPick = null;
+            }
+            const sig = JSON.stringify([stock.map(i => [i.id, i.count]), bag.map(i => [i.slot, i.id, i.count]), shopPick && [shopPick.com, shopPick.item.slot], shopPrice]);
+            if (sig === shopSig) return;
+            shopSig = sig;
+            const title = (client.hudComs?.(SHOP.main) || []).find(c => c.id === SHOP.title)?.text || 'Shop';
+            const coins = bag.filter(i => i.name === 'Coins').reduce((n, i) => n + i.count, 0);
+            shopTitle.firstChild.textContent = title + ' ';
+            shopTitle.lastChild.textContent = `${coins.toLocaleString()} coins`;
+            shopGrid.replaceChildren(...stock.map(i => shopTile(i, SHOP.inv)));
+            if (!stock.length) shopGrid.append(el('p', { class: 'hud-muted hud-bank-empty' }, 'Sold out.'));
+            shopBag.replaceChildren(...bag.map(i => shopTile(i, SHOP.sideInv)));
+            if (!bag.length) shopBag.append(el('p', { class: 'hud-muted hud-bank-empty' }, 'Your bag is empty.'));
+            if (!shopPick) {
+                shopBar.replaceChildren(el('p', { class: 'hud-muted' }, 'Tap an item to see its price, then buy or sell.'));
+                return;
+            }
+            const buying = shopPick.com === SHOP.inv;
+            const verb = buying ? 'Buy' : 'Sell';
+            const pick = shopPick;
+            shopBar.replaceChildren(
+                el('div', { class: 'hud-shop-pick' }, itemIcon(pick.item.id, 1), el('span', {}, el('b', {}, pick.item.name), el('small', {}, shopPrice || 'Checking the price...'))),
+                el('div', { class: 'hud-shop-buy' }, ...[1, 5, 10].map(n => el('button', { onclick: () => (act(SHOP_OPS[n], pick.item, pick.com), navigator.vibrate?.(8)) }, `${verb} ${n}`)))
+            );
+        };
+
+        // ---------- talking to people, and "what would you like to make?" ----------
+        // Dialogues live in the chatbox (client.chatInterfaceId). The HUD reads their parts (Client.hudComs) and
+        // draws a card: who is talking, what they say, big answer buttons, item tiles for make-menus, and
+        // tap anywhere to continue. Buttons press the classic ones (OK 951, continue 44), so scripts run as before.
+        const talk = el('section', { class: 'hud-talk hud-glass', 'aria-label': 'Conversation', 'aria-live': 'polite', hidden: '' });
+        hud.append(talk);
+        let talkSig = '';
+        const TITLE_COLOUR = 0x800000;
+        const updateTalk = () => {
+            const id = client?.chatInterfaceId ?? -1;
+            const coms = id !== -1 && client.hudComs ? client.hudComs(id).filter(c => !c.hidden) : [];
+            const texts = coms.filter(c => c.type === 4 && c.text && c.text.trim());
+            const usable = texts.length > 0;
+            talk.hidden = !usable;
+            hud.classList.toggle('talk-open', usable);
+            if (!usable) {
+                talkSig = '';
+                return;
+            }
+            const sig = JSON.stringify([id, coms.map(c => [c.id, c.text, c.obj])]);
+            if (sig === talkSig) return;
+            talkSig = sig;
+            const cont = coms.find(c => c.button === 6);
+            const options = texts.filter(c => c.button === 1);
+            const objs = coms.filter(c => c.type === 6 && c.obj >= 0);
+            const title = texts.find(c => c.colour === TITLE_COLOUR && c.button !== 1);
+            const lines = texts.filter(c => c !== title && c.button !== 1 && c.button !== 6);
+            const press = (action, comId) => client.hudAction(action, 0, 0, comId);
+            const parts = [];
+            if (title) parts.push(el('h2', { class: 'hud-talk-who' }, colored(title.text)));
+            if (lines.length) parts.push(el('div', { class: 'hud-talk-text' }, ...lines.map(l => el('p', {}, colored(l.text)))));
+            if (objs.length) {
+                // make-menus: one tile per product, labelled with the text button under it
+                const labels = options.slice(0, objs.length);
+                parts.push(el('div', { class: 'hud-talk-objs' }, ...objs.map((o, i) => el('button', { class: 'hud-talk-obj', onclick: () => press(951, o.id) }, itemIcon(o.obj, 1), el('span', {}, colored(labels[i]?.text || 'Make'))))));
+                options.splice(0, objs.length);
+            }
+            if (options.length) parts.push(el('div', { class: 'hud-talk-options' }, ...options.map(o => el('button', { onclick: () => press(951, o.id) }, colored(o.text)))));
+            if (cont) parts.push(el('div', { class: 'hud-talk-next' }, 'Tap to continue'));
+            talk.replaceChildren(...parts);
+            talk.classList.toggle('continue', !!cont && !options.length && !objs.length);
+            talk.onclick = cont && !options.length && !objs.length ? () => (press(44, cont.id), navigator.vibrate?.(6)) : null;
         };
 
         // chat (single-player): no chat button or message box. Recent game messages float at the bottom,
@@ -1436,7 +1626,7 @@
         // edge (or on a message box, which lets taps through), and the browser's "ghost" mouse click that follows a
         // touch, which lands on the game when the HUD element under the finger closed itself on touch.
         const GUARD_PX = 14;
-        const GUARDED = '#hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
+        const GUARDED = '.hud-talk, #hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
         function nearHud(x, y, selector = GUARDED) {
             for (const n of document.querySelectorAll(selector)) {
                 if (!n.getClientRects().length || n.closest('[hidden]')) continue; // (fixed elements have no offsetParent)
@@ -1572,6 +1762,36 @@
                 }
             }
             return out;
+        };
+
+        // what a tap would do ("Chop down Tree", "Use Logs with..."), as the classic top-left text; the client's own copy
+        // is switched off because a portrait view crops that corner. It sits under the health bars and any strips.
+        const tooltip = el('div', { class: 'hud-tooltip', 'aria-live': 'polite', hidden: '' });
+        hud.append(tooltip);
+        let lastTip = '';
+        const updateTooltip = () => {
+            client.hudTooltip = true;
+            const c = client;
+            let tip = '';
+            if (!c.menuVisible && (c.menuSize >= 2 || c.objSelected === 1 || c.spellSelected === 1)) {
+                if (c.objSelected === 1 && c.menuSize < 2) tip = 'Use ' + c.objSelectedName + ' with...';
+                else if (c.spellSelected === 1 && c.menuSize < 2) tip = c.spellCaption + '...';
+                else tip = c.menuOption[c.menuSize - 1] || '';
+                if (c.menuSize > 2) tip += '@whi@ / ' + (c.menuSize - 2) + ' more options';
+            }
+            if (/^(Walk here|Cancel)$/.test(tip)) tip = ''; // nothing worth reading
+            if (tip !== lastTip) {
+                lastTip = tip;
+                tooltip.replaceChildren(colored(tip));
+                tooltip.hidden = !tip;
+            }
+            if (!tip) return;
+            let top = 0;
+            for (const n of document.querySelectorAll('#hud .hud-status, #hud .hud-strip, .bot-paint')) {
+                if (n.hidden || !n.getClientRects().length) continue; // the bot strip is position: fixed
+                top = Math.max(top, n.getBoundingClientRect().bottom);
+            }
+            tooltip.style.top = Math.round(top + 6) + 'px';
         };
 
         // chat lines from the client's message history (index 0 is the newest)
@@ -1835,6 +2055,8 @@
                 fit();
             }
             updateBank();
+            updateShop();
+            updateTalk();
 
             // which side panel view
             const side = client.sidebarInterfaceId ?? -1;
@@ -1849,6 +2071,13 @@
             }
             // (not while a menu is open: the game draws its own small menu over the panel)
             if (tiles && !client.menuVisible && frameNo % 3 === 0) updateInventory();
+            updateTooltip();
+            // the item picked with "Use" gets a white outline, like the classic panel draws it
+            const usingSlot = client.objSelected === 1 && client.objSelectedInterface === 3214 ? client.objSelectedSlot : -1; // 3214 = inventory:inv
+            if (usingSlot !== lastUsingSlot) {
+                lastUsingSlot = usingSlot;
+                slots.forEach((t, i) => t.tile.classList.toggle('using', i === usingSlot));
+            }
             if (!tiles && panelTab !== null && !client.menuVisible && frameNo % 3 === 0) updatePanel();
 
             if (client.minimapScale !== MM_ZOOMS[mmZoom]) client.minimapScale = MM_ZOOMS[mmZoom];
@@ -1894,6 +2123,7 @@
             moreButton.classList.toggle('on', moreOpen || tasksOpen || (typeof panelTab === 'number' && !GROUPS[0].tabs.includes(panelTab)));
             updateJob();
             updateSheet();
+            if (frameNo % 6 === 0) watchBag();
             grabSkillIcons();
 
             // side interfaces the game opens itself (shop, bank inventory...) show the panel
@@ -1906,7 +2136,7 @@
 
             // dialogues and number prompts live in the chatbox, so open chat for them
             // (tutorial hints are 'sticky' and stay up for minutes, so those only badge the chat button)
-            const chatInterface = client.chatInterfaceId !== -1 || client.chatbackInputOpen || client.showSocialInput;
+            const chatInterface = (client.chatInterfaceId !== -1 && talk.hidden) || client.chatbackInputOpen || client.showSocialInput; // the talk card shows dialogues itself
             chatBtn.classList.toggle('badge', !chatOpen && client.stickyChatInterfaceId !== -1);
             if (chatInterface && !lastChatInterface && !chatOpen) setChat(true);
             if (!chatInterface && lastChatInterface && chatOpen && !chatDismissed) setChat(false);
