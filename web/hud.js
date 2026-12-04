@@ -446,7 +446,8 @@
             const meX = (me.x >> 7) + client.sceneBaseTileX;
             const meZ = (me.z >> 7) + client.sceneBaseTileZ;
             const placed = [];
-            const gap = (13 * MAP.w) / Math.max(1, mmLayer.clientWidth); // symbols don't overlap on screen
+            const scale = MAP.w / Math.max(1, mmLayer.clientWidth);
+            const gap = 17 * scale; // symbols (16px badges) don't overlap on screen
             for (const p of island.pois || []) {
                 let node = mmIcons.get(p);
                 const near = shown(p.kind) && Math.abs(p.x - meX) < reach && Math.abs(p.z - meZ) < reach;
@@ -459,7 +460,7 @@
                 const dy = ((p.z - client.sceneBaseTileZ) * 128 + 64 - me.z) / 32;
                 const x = (dy * sin + dx * cos) / zoom;
                 const y = (dy * cos - dx * sin) / zoom;
-                const show = Math.hypot(x, y) < MM_RADIUS && !placed.some(q => Math.abs(q.x - x) < gap && Math.abs(q.y - y) < gap);
+                const show = Math.hypot(x, y) < MM_RADIUS - 8 * scale && !placed.some(q => Math.abs(q.x - x) < gap && Math.abs(q.y - y) < gap);
                 if (!node) {
                     node = mapIcon(p.kind);
                     mmIcons.set(p, node);
