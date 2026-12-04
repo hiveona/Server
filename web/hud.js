@@ -1460,11 +1460,16 @@
                 }
                 const level = base[i] ?? 1;
                 total += level;
+                // a tiny bar along the bottom of the tile: progress to the next level
+                const xp = exp[i] ?? 0;
+                const bar = el('i', {});
+                bar.style.width = (level >= 99 ? 100 : Math.max(0, Math.min(100, ((xp - XP_AT[level]) / (XP_AT[level + 1] - XP_AT[level])) * 100))) + '%';
                 const tile = el(
                     'button',
                     { class: 'hud-skilltile', 'aria-label': SKILLS[i][0], onclick: () => ((skillPicked = skillPicked === i && i === 6 ? 'spells' : i), skillPicked === 'spells' ? ((skillPicked = null), openGroup('spells')) : renderSkills()) },
                     el('span', { class: 'hud-skilltile-icon' }, skillIcon(i) || icon('stats')),
-                    el('span', { class: 'hud-skilltile-lv' }, el('b', {}, String(now[i] ?? level)), '/', el('b', {}, String(level)))
+                    el('span', { class: 'hud-skilltile-lv' }, el('b', {}, String(now[i] ?? level)), '/', el('b', {}, String(level))),
+                    el('span', { class: 'hud-skilltile-bar' }, bar)
                 );
                 if (skillPicked === i) tile.classList.add('on');
                 return tile;
