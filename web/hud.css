@@ -2932,6 +2932,7 @@ html.bank-open .bot {
 }
 
 #hud .hud-skilltile {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -2944,6 +2945,23 @@ html.bank-open .bot {
     color: #ffff00;
     font: inherit;
     text-shadow: 1px 1px 0 #000;
+}
+
+/* tiny progress-to-next-level bar along the bottom of each tile */
+.hud-skilltile-bar {
+    position: absolute;
+    left: 5px;
+    right: 5px;
+    bottom: 4px;
+    height: 3px;
+    background: rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+}
+
+.hud-skilltile-bar i {
+    display: block;
+    height: 100%;
+    background: #1fbf2f;
 }
 
 #hud .hud-skilltile.on {
