@@ -141,35 +141,126 @@
     }
 
     // a cover over the game whenever it is not in the world (loading, logged out, errors)
+    const css = document.createElement('style');
+    css.textContent = `
+#sp-cover{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
+  padding:24px 22px max(28px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:hidden;text-align:center;
+  color:#f3ead7;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  background:linear-gradient(180deg,#141a33 0%,#2b2f55 34%,#7a5a72 58%,#d9925e 74%,#2a2a22 74.2%,#16170f 100%);
+  transition:opacity .45s ease}
+#sp-cover.sp-gone{opacity:0;pointer-events:none}
+#sp-cover svg.sp-land{position:absolute;left:0;right:0;bottom:0;width:100%;height:46%;pointer-events:none}
+#sp-cover .sp-stars{position:absolute;inset:0 0 50% 0;pointer-events:none;
+  background-image:radial-gradient(1.4px 1.4px at 12% 18%,#fff8 50%,transparent 51%),radial-gradient(1.2px 1.2px at 32% 8%,#fff6 50%,transparent 51%),
+  radial-gradient(1.6px 1.6px at 58% 22%,#fff9 50%,transparent 51%),radial-gradient(1.2px 1.2px at 74% 12%,#fff7 50%,transparent 51%),
+  radial-gradient(1.3px 1.3px at 88% 30%,#fff6 50%,transparent 51%),radial-gradient(1.1px 1.1px at 44% 34%,#fff5 50%,transparent 51%),
+  radial-gradient(1.2px 1.2px at 6% 40%,#fff5 50%,transparent 51%);animation:sp-twinkle 5s ease-in-out infinite alternate}
+@keyframes sp-twinkle{from{opacity:.55}to{opacity:1}}
+#sp-cover .sp-head{position:absolute;left:0;right:0;top:max(16vh,60px);display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 20px}
+#sp-cover .sp-title{font:700 clamp(46px,15vw,84px)/1 Georgia,"Times New Roman",serif;letter-spacing:.04em;color:#f7dfa0;
+  text-shadow:0 2px 0 #6b4a1c,0 6px 24px #0009}
+#sp-cover .sp-tag{font-size:14px;letter-spacing:.32em;text-transform:uppercase;color:#e9d2b0cc}
+#sp-cover .sp-panel{position:relative;width:min(100%,380px);display:flex;flex-direction:column;align-items:center;gap:12px;
+  padding:18px 18px 16px;border-radius:18px;background:#120f0bcc;border:1px solid #f5c54233;box-shadow:0 10px 40px #0008;
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+#sp-cover .sp-status{font-weight:600}
+#sp-cover .sp-bar{width:100%;height:8px;border-radius:99px;background:#ffffff1a;overflow:hidden}
+#sp-cover .sp-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#c9892e,#f5c542);transition:width .4s ease}
+#sp-cover .sp-tip{font-size:13px;color:#c9bda5;min-height:2.8em}
+#sp-cover .sp-detail{font-size:12px;color:#ff9f8a;word-break:break-word}
+#sp-cover .sp-detail:empty{display:none}
+#sp-cover button{min-width:160px;min-height:50px;padding:0 22px;border-radius:14px;border:1px solid #f5c542;
+  background:linear-gradient(#7a5b2a,#4f3a1b);color:#ffe7a8;font:inherit;font-weight:700;letter-spacing:.02em;cursor:pointer}
+#sp-cover button.sp-quiet{background:#1f1a12;border-color:#f5c54266;color:#e9d2b0}
+#sp-cover .sp-help{display:none;gap:10px;flex-wrap:wrap;justify-content:center}
+@media (orientation:landscape) and (max-height:500px){#sp-cover .sp-head{top:8vh}#sp-cover .sp-title{font-size:clamp(40px,9vh,64px)}}
+`;
     const cover = document.createElement('div');
     cover.id = 'sp-cover';
-    cover.style.cssText =
-        'position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;box-sizing:border-box;' +
-        'background:#000;color:#f3ead7;font:16px/1.4 system-ui,-apple-system,sans-serif;text-align:center';
-    const title = document.createElement('div');
-    title.textContent = 'Lost City';
-    title.style.cssText = 'font-size:28px;font-weight:700;color:#f5c542';
+    // an original moorland silhouette: rolling hills, a lone tree and a cottage with a lit window
+    cover.innerHTML = `
+<div class="sp-stars"></div>
+<svg class="sp-land" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 120 C60 90 120 104 170 92 C230 78 300 100 400 82 V300 H0Z" fill="#3a3b45"/>
+  <path d="M0 160 C70 130 140 150 210 136 C280 122 340 146 400 128 V300 H0Z" fill="#2a2d27"/>
+  <path d="M0 205 C90 180 170 198 250 186 C320 176 360 190 400 182 V300 H0Z" fill="#1b1d16"/>
+  <g fill="#1b1d16"><rect x="292" y="150" width="34" height="26"/><path d="M286 152 L309 132 L332 152Z"/><rect x="318" y="134" width="5" height="12"/></g>
+  <rect x="300" y="158" width="7" height="7" fill="#f5c542"/>
+  <g fill="#2a2d27"><rect x="72" y="118" width="4" height="26"/><circle cx="74" cy="112" r="13"/><circle cx="64" cy="118" r="8"/><circle cx="84" cy="119" r="9"/></g>
+</svg>
+<div class="sp-head"><div class="sp-title">Wenmoor</div><div class="sp-tag">An island adventure</div></div>`;
+    const panel = document.createElement('div');
+    panel.className = 'sp-panel';
     const status = document.createElement('div');
+    status.className = 'sp-status';
     status.textContent = 'Loading…';
+    const bar = document.createElement('div');
+    bar.className = 'sp-bar';
+    const fill = document.createElement('div');
+    fill.className = 'sp-fill';
+    bar.append(fill);
+    const tip = document.createElement('div');
+    tip.className = 'sp-tip';
     const detail = document.createElement('div');
-    detail.style.cssText = 'font-size:13px;color:#c9bda5;max-width:520px;word-break:break-word';
-    const buttonCss = 'min-width:150px;min-height:48px;border-radius:12px;border:1px solid #f5c542;background:#5a4524;color:#f5c542;font:inherit;font-weight:700;cursor:pointer';
+    detail.className = 'sp-detail';
     const play = document.createElement('button');
     play.textContent = 'Tap to play';
     play.hidden = true;
-    play.style.cssText = buttonCss;
     const reload = document.createElement('button');
     reload.textContent = 'Reload';
-    reload.style.cssText = buttonCss;
     reload.onclick = () => location.reload();
     const reveal = document.createElement('button');
     reveal.textContent = 'Show game screen';
-    reveal.style.cssText = buttonCss.replace('#5a4524', '#2a2116');
+    reveal.className = 'sp-quiet';
     const help = document.createElement('div');
-    help.style.cssText = 'display:none;gap:10px;flex-wrap:wrap;justify-content:center';
+    help.className = 'sp-help';
     help.append(reload, reveal);
-    cover.append(title, status, detail, play, help);
+    panel.append(status, bar, tip, detail, play, help);
+    cover.append(panel);
+    window.addEventListener('DOMContentLoaded', () => document.head.append(css));
     window.addEventListener('DOMContentLoaded', () => document.body.append(cover));
+
+    const TIPS = [
+        'Your game saves on this phone as you play.',
+        'Hold on anything to see all its options.',
+        'Pinch to zoom, drag to turn the camera.',
+        'The world keeps running while the screen is off.',
+        'Turn up View distance in the menu to see further.'
+    ];
+    let tipIndex = Math.floor(Math.random() * TIPS.length);
+    tip.textContent = TIPS[tipIndex];
+    setInterval(() => {
+        tipIndex = (tipIndex + 1) % TIPS.length;
+        tip.textContent = TIPS[tipIndex];
+    }, 5000);
+
+    // the bar moves through each loading stage and creeps forward while a stage takes its time
+    let shown = 0;
+    const progress = (from, to, secsInStage, expected) => {
+        const p = from + (to - from) * (1 - Math.exp(-secsInStage / expected));
+        shown = Math.max(shown, p);
+        fill.style.width = (shown * 100).toFixed(1) + '%';
+    };
+    let stage = '';
+    let stageStart = Date.now();
+    const enterStage = name => {
+        if (stage !== name) {
+            stage = name;
+            stageStart = Date.now();
+        }
+        return (Date.now() - stageStart) / 1000;
+    };
+    const showCover = () => {
+        cover.style.display = 'flex';
+        cover.classList.remove('sp-gone');
+    };
+    const hideCover = () => {
+        if (cover.classList.contains('sp-gone')) return;
+        cover.classList.add('sp-gone');
+        setTimeout(() => {
+            if (cover.classList.contains('sp-gone')) cover.style.display = 'none';
+        }, 500);
+    };
 
     // show what goes wrong instead of loading forever
     const errors = [];
@@ -184,7 +275,7 @@
     let hidden = false; // "Show game screen": stop covering the game for this visit
     reveal.onclick = () => {
         hidden = true;
-        cover.style.display = 'none';
+        hideCover();
     };
 
     let busy = false;
@@ -225,30 +316,53 @@
 
     const started = Date.now();
     let wasIngame = false;
+    let readyTicks = 0;
     setInterval(() => {
         const c = window.gameClient;
+        // only lift the cover once the game has really drawn the world for a moment;
+        // lifting it the instant the login finished showed the old title screen underneath
+        const drawing = !!(c?.ingame && c.sceneState === 2 && c.areaViewport && !c.flameActive);
+        readyTicks = drawing ? readyTicks + 1 : 0;
         if (c?.ingame) {
-            cover.style.display = 'none';
             wasIngame = true;
+            if (readyTicks >= 3) {
+                fill.style.width = '100%';
+                hideCover();
+                return;
+            }
+            status.textContent = 'Entering Wenmoor…';
+            progress(0.9, 0.99, enterStage('enter'), 1.5);
+            if (!hidden) showCover();
             return;
         }
-        if (!hidden) cover.style.display = 'flex';
+        if (!hidden) showCover();
         const secs = Math.round((Date.now() - started) / 1000);
         if (secs >= 40) help.style.display = 'flex';
         if (!c) {
             status.textContent = `Loading the game… ${secs}s`;
+            progress(0, 0.15, enterStage('page'), 3);
             return;
         }
-        if (busy) return;
+        if (busy) {
+            progress(0.75, 0.9, enterStage('login'), 2);
+            return;
+        }
         if (wasIngame) {
             // logged out (or the connection dropped): wait for a tap instead of the login screen
             wasIngame = false;
-            status.textContent = 'Logged out — your progress is saved.';
+            status.textContent = 'Logged out. Your progress is saved.';
             play.textContent = 'Tap to play';
             play.hidden = false;
+            shown = 0;
+            fill.style.width = '0%';
         } else if (play.hidden) {
-            if (!(c.imageTitlebox && c.fontBold12)) status.textContent = `Loading game files… ${secs}s`;
-            else if (!window.singlePlayerWorldUp) status.textContent = `Starting the world… ${secs}s`;
+            if (!(c.imageTitlebox && c.fontBold12)) {
+                status.textContent = `Loading game files… ${secs}s`;
+                progress(0.15, 0.5, enterStage('files'), 6);
+            } else if (!window.singlePlayerWorldUp) {
+                status.textContent = `Starting the world… ${secs}s`;
+                progress(0.5, 0.75, enterStage('world'), 6);
+            }
             if (c.imageTitlebox && c.fontBold12 && window.singlePlayerWorldUp) login(); // all ready: go straight in
         }
     }, 250);
@@ -301,7 +415,7 @@
 
     if ('mediaSession' in navigator) {
         try {
-            navigator.mediaSession.metadata = new MediaMetadata({ title: 'Lost City', artist: 'Your game keeps running in the background' });
+            navigator.mediaSession.metadata = new MediaMetadata({ title: 'Wenmoor', artist: 'Your game keeps running in the background' });
         } catch {
             /* old browser */
         }
