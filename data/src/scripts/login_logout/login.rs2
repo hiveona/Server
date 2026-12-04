@@ -52,14 +52,6 @@ if(inzone(movecoord(^grandtree_jail_coord, 0, 0, -2), movecoord(^grandtree_jail_
 if (~in_generated_world(coord) = false) {
     ~worldgen_arrive;
 }
-// characters made before the fix above were left at the tutorial's first step: finish it for them
-if (~in_generated_world(coord) = true & %tutorial < ^tutorial_complete) {
-    %tutorial = ^tutorial_complete;
-}
-if (%tutorial < ^tutorial_complete & ~in_tutorial_island(coord) = true) {
-    ~update_bas;
-    @start_tutorial;
-}
 ~initalltabs;
 ~update_all(inv_getobj(worn, ^wearpos_rhand));
 cam_reset;

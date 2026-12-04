@@ -43,7 +43,7 @@ if(~is_quest_chest = true) {
     ~displaymessage(^dm_default);
     return;
 }
-if (random(^findsomethingnice_chance) = 0 & ~in_tutorial_island(coord) = false) {
+if (random(^findsomethingnice_chance) = 0) {
     mes("You search the chest..."); // guess
     p_delay(2);
     ~findsomethingnice;

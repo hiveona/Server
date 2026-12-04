@@ -54,9 +54,6 @@ if (~inzone_coord_pair_table(gnomeball_zones, coord) = true) {
 if (~inzone_coord_pair_table(trawler_game_zones, $coord) = true | ~inzone_coord_pair_table(trawler_wreck_zones, $coord) = true) { // allowed on boat in pre-game https://youtu.be/7-gUR40Nr8M
     return(false);
 }
-if (~in_tutorial_island($coord) = true) {
-    return(false);
-}
 return(true);
 
 [proc,macro_event_allowed]()(boolean)

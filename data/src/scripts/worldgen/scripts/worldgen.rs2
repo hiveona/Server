@@ -1,6 +1,6 @@
 // The single-player build lives on a generated island (see tools/worldgen/Generate.ts).
 // Anyone who logs in outside it - a new character, or a save from the old world - is brought
-// to the island town. New characters skip the tutorial and get a starter kit instead.
+// to the island town. New characters start here with a random look and a starter kit.
 [proc,in_generated_world](coord $coord)(boolean)
 if (inzone(^worldgen_min, ^worldgen_max, $coord) = true) {
     return (true);
@@ -9,10 +9,10 @@ return (false);
 
 [proc,worldgen_arrive]
 def_boolean $new = false;
-if (%tutorial < ^tutorial_complete) {
+if (%wm_started = 0) {
     $new = true;
 }
-%tutorial = ^tutorial_complete;
+%wm_started = 1;
 p_telejump(^worldgen_spawn);
 if ($new = true) {
     inv_add(inv, bronze_axe, 1);
@@ -24,6 +24,4 @@ if ($new = true) {
     inv_add(inv, bread, 2);
     inv_add(inv, coins, 25);
     mes("Welcome to the island. Explore, gather and fight - it gets tougher the further you go.");
-    if_openmain(player_kit);
-    allowdesign(true);
 }
