@@ -77,6 +77,7 @@ export type PartyMember = {
     script: string | null;
     phase: string | null;
     stopped: string | null;
+    resume: string | null; // the script to start again when the game is reopened
 };
 
 class PartyManager {
@@ -84,6 +85,8 @@ class PartyManager {
     private commands: any[] = [];
     private fresh = new Set<string>(); // made just now: give them their own look
     onReply: ((data: any) => void) | null = null;
+    // scripts that were running when the game was closed, started again once each character is in
+    private pending = new Map<string, { id: string; since: number }>();
 
     private get bankType(): number {
         return InvType.getId('bank');
@@ -112,6 +115,7 @@ class PartyManager {
     }
 
     tick(): void {
+        this.resumeScripts();
         const list = this.commands.splice(0);
         for (const cmd of list) {
             try {
@@ -131,6 +135,7 @@ class PartyManager {
                 if (!World.getPlayerByUsername(name)) World.loginHeadless(name);
             }
             for (const p of World.players) this.shareBank(p);
+            this.resume(cmd.scripts);
             this.list();
         } else if (cmd?.type === 'list') {
             this.list();
@@ -140,6 +145,30 @@ class PartyManager {
             this.create(String(cmd.name ?? ''));
         } else if (cmd?.type === 'remove') {
             this.remove(toSafeName(String(cmd.name ?? '')));
+        }
+    }
+
+    // { name: scriptId } the page saved while they ran: start them again once each character is in
+    private resume(scripts: unknown): void {
+        if (!scripts || typeof scripts !== 'object') return;
+        for (const [raw, id] of Object.entries(scripts as Record<string, unknown>)) {
+            const name = toSafeName(String(raw));
+            if (this.names.includes(name) && typeof id === 'string' && id) this.pending.set(name, { id, since: World.currentTick });
+        }
+    }
+
+    private resumeScripts(): void {
+        for (const [name, { id, since }] of this.pending) {
+            const p = World.getPlayerByUsername(name);
+            if (World.currentTick - since > 200) {
+                this.pending.delete(name); // never came in: give up
+                continue;
+            }
+            // wait a few ticks after logging in, for the login script to settle
+            if (!p || !p.isActive || World.currentTick - (this.loginTick.get(name) ?? World.currentTick) < 5) continue;
+            this.pending.delete(name);
+            if (AutoPlay.isRunning(p)) continue;
+            AutoPlay.startScript(p, id);
         }
     }
 
@@ -158,7 +187,8 @@ class PartyManager {
                 maxHp: p ? p.baseLevels[3] : 0,
                 script: run?.script ?? null,
                 phase: run?.phase ?? null,
-                stopped: p ? AutoPlay.lastReason(p) : null
+                stopped: p ? AutoPlay.lastReason(p) : null,
+                resume: this.pending.get(name)?.id ?? (p ? AutoPlay.resumeId(p) : null)
             };
         });
         this.onReply?.({ kind: 'party', members, max: MAX_PARTY });
@@ -204,7 +234,10 @@ class PartyManager {
 
     // ---- logging in
 
+    private loginTick = new Map<string, number>();
+
     onLogin(player: Player): void {
+        this.loginTick.set(player.username, World.currentTick);
         if (this.fresh.delete(player.username)) {
             // a new character gets its own colours so you can tell them apart
             const ranges = [12, 16, 16, 6, 8];

@@ -6,6 +6,7 @@
 // replies arrive as 'sp-party' events.
 (() => {
     const KEY = 'singleplayer.party';
+    const RUN_KEY = 'singleplayer.party.scripts'; // { name: script id } running when the game was last open
     const MAX = 3;
     const send = cmd => window.singlePlayerParty && window.singlePlayerParty(cmd);
     const el = (tag, cls, text) => {
@@ -32,6 +33,21 @@
             localStorage.setItem(KEY, JSON.stringify(names));
         } catch {
             /* private mode: the party is just this visit */
+        }
+    };
+    const loadRuns = () => {
+        try {
+            const v = JSON.parse(localStorage.getItem(RUN_KEY) || '{}');
+            return v && typeof v === 'object' ? v : {};
+        } catch {
+            return {};
+        }
+    };
+    const saveRuns = runs => {
+        try {
+            localStorage.setItem(RUN_KEY, JSON.stringify(runs));
+        } catch {
+            /* private mode */
         }
     };
     const safe = n =>
@@ -199,6 +215,9 @@
             if (key === lastKey && !switching) return;
             lastKey = key;
             members = r.members || [];
+            const runs = {};
+            for (const m of members) if (m.resume) runs[m.name] = m.resume;
+            saveRuns(runs);
             renderBar();
             if (!sheet.hidden && !(document.activeElement?.tagName === 'INPUT' && sheet.contains(document.activeElement))) renderSheet();
         } else if (r.kind === 'party-created' || r.kind === 'party-removed') {
@@ -229,7 +248,8 @@
             if (me && !names.includes(me)) names.unshift(me);
             names = [...new Set(names)].slice(0, MAX);
             saveNames(names);
-            send({ type: 'roster', names });
+            // and which scripts were running, so everyone picks up where they left off
+            send({ type: 'roster', names, scripts: loadRuns() });
             lastList = performance.now();
         }
         wasIngame = ingame;
