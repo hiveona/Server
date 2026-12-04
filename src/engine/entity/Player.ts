@@ -8,6 +8,7 @@ import FontType from '#/cache/config/FontType.js';
 import InvType from '#/cache/config/InvType.js';
 import LocType from '#/cache/config/LocType.js';
 import NpcType from '#/cache/config/NpcType.js';
+import CategoryType from '#/cache/config/CategoryType.js';
 import ObjType from '#/cache/config/ObjType.js';
 import { ParamHelper } from '#/cache/config/ParamHelper.js';
 import ParamType from '#/cache/config/ParamType.js';
@@ -1862,6 +1863,24 @@ export default class Player extends PathingEntity {
 
         this.syncMergedStats(true);
         this.combatLevel = this.getCombatLevel();
+
+        // bones were taken out of the game: clear any left in old saves (inventory, bank, noted)
+        const bones = CategoryType.getId('bones');
+        if (bones !== -1) {
+            for (const inv of this.invs.values()) {
+                for (let slot = 0; slot < inv.capacity; slot++) {
+                    const item = inv.get(slot);
+                    if (!item) {
+                        continue;
+                    }
+                    const type = ObjType.get(item.id);
+                    const real = type.certtemplate !== -1 ? ObjType.get(type.certlink) : type;
+                    if (real.category === bones) {
+                        inv.delete(slot);
+                    }
+                }
+            }
+        }
     }
 
     changeStat(stat: number) {
