@@ -1125,6 +1125,17 @@
             }
         };
 
+        // the skill guide's Find: open the map on a spot (absolute tile coords) with a pin, its name and Walk here
+        window.hudShowOnMap = (x, z, name) => {
+            if (!island) return;
+            setWorldMap(true);
+            wm.ready = true;
+            wm.scale = Math.max(3, Number(load('hud.mapScale', 3)) || 3);
+            wm.cx = x - island.originX + 0.5;
+            wm.cz = z - island.originZ + 0.5;
+            openTip({ x: x - island.originX + 0.5, z: z - island.originZ + 0.5, name, walkName: name, pin: true });
+        };
+
         // where you are, as island tile coordinates
         const playerTile = () => {
             const p = client?.localPlayer;
@@ -1656,27 +1667,26 @@
             renderTasks();
         };
         // ---------- Skills: the 12 skills with level and progress, drawn by the HUD ----------
-        const skillsKey = () => [...SKILLS.map((sk, i) => (sk ? client?.skillExperience?.[i] : '')), client?.skillLevel?.[3], client?.skillBaseLevel?.[3]].join();
+        const skillsKey = () => [...SKILLS.map((sk, i) => (sk ? client?.skillExperience?.[i] : '')), client?.skillLevel?.[3], client?.skillBaseLevel?.[3], guideFor].join();
         // the classic Stats tab look: a 3-column grid of stone tiles, icon and "level/level" in yellow, total level last.
         // Columns: fight, gather, make. Tap a tile for its xp and what the skill is for.
         const SKILL_GRID = [0, 8, 13, 1, 14, 12, 4, 10, 7, 6, 19, 'carpentry'];
-        let skillPicked = null;
+        let guideFor = null; // the skill whose guide is open (a stat, or 'carpentry'), else the grid shows
         const renderSkills = () => {
+            if (guideFor !== null) return renderGuide();
             const exp = client?.skillExperience || [];
             const base = client?.skillBaseLevel || [];
             const now = client?.skillLevel || [];
-            const notes = Object.fromEntries(SKILL_SHEET.flatMap(([, list]) => list.map(([i, note, soon]) => [i === null ? note.toLowerCase() : i, i === null ? soon : note])));
             let total = 0;
             const tiles = SKILL_GRID.map(i => {
                 if (typeof i === 'string') {
-                    const tile = el(
+                    // a skill still to come: no level yet
+                    return el(
                         'button',
-                        { class: 'hud-skilltile off', 'aria-label': i, onclick: () => ((skillPicked = i), renderSkills()) },
+                        { class: 'hud-skilltile off', 'aria-label': i, onclick: () => openGuide(i) },
                         el('span', { class: 'hud-skilltile-icon' }, newSkillIcon(i)),
-                        el('span', { class: 'hud-skilltile-lv' }, '-')
+                        el('span', { class: 'hud-skilltile-lv hud-skilltile-soon' }, 'Soon')
                     );
-                    if (skillPicked === i) tile.classList.add('on');
-                    return tile;
                 }
                 const level = base[i] ?? 1;
                 total += level;
@@ -1684,42 +1694,210 @@
                 const xp = exp[i] ?? 0;
                 const bar = el('i', {});
                 bar.style.width = (level >= 99 ? 100 : Math.max(0, Math.min(100, ((xp - XP_AT[level]) / (XP_AT[level + 1] - XP_AT[level])) * 100))) + '%';
-                const tile = el(
+                return el(
                     'button',
-                    { class: 'hud-skilltile', 'aria-label': SKILLS[i][0], onclick: () => ((skillPicked = skillPicked === i && i === 6 ? 'spells' : i), skillPicked === 'spells' ? ((skillPicked = null), openGroup('spells')) : renderSkills()) },
+                    { class: 'hud-skilltile', 'aria-label': SKILLS[i][0], onclick: () => openGuide(i) },
                     el('span', { class: 'hud-skilltile-icon' }, skillIcon(i) || icon('stats')),
                     el('span', { class: 'hud-skilltile-lv' }, el('b', {}, String(now[i] ?? level)), '/', el('b', {}, String(level))),
                     el('span', { class: 'hud-skilltile-bar' }, bar)
                 );
-                if (skillPicked === i) tile.classList.add('on');
-                return tile;
             });
             tiles.push(el('div', { class: 'hud-skilltile hud-skilltile-total' }, el('span', {}, 'Total level:'), el('b', {}, String(total))));
-            // the picked skill's details, under the grid
-            let info = el('p', { class: 'hud-muted hud-skill-info' }, 'Tap a skill to see its xp.');
-            if (typeof skillPicked === 'string') {
-                const name = skillPicked[0].toUpperCase() + skillPicked.slice(1);
-                info = el('div', { class: 'hud-skill-info' }, el('b', {}, name), el('small', {}, notes[skillPicked] || 'Coming soon'));
-            } else if (typeof skillPicked === 'number') {
-                const i = skillPicked;
-                const level = base[i] ?? 1;
-                const xp = exp[i] ?? 0;
-                const to = XP_AT[level + 1];
-                const pct = level >= 99 ? 100 : Math.max(0, Math.min(100, ((xp - XP_AT[level]) / (to - XP_AT[level])) * 100));
-                const fill = el('i', {});
-                fill.style.width = pct + '%';
-                const extra = i === 1 ? ` Health ${now[3] ?? 10} of ${base[3] ?? 10}.` : i === 6 ? ' Tap Magic again for your spells.' : '';
-                info = el(
-                    'div',
-                    { class: 'hud-skill-info' },
-                    el('b', {}, SKILLS[i][0]),
-                    el('small', {}, `${notes[i] || ''}.${extra}`),
-                    el('small', {}, `XP: ${xp.toLocaleString()}` + (level >= 99 ? '' : `   Next level at: ${to.toLocaleString()}`)),
-                    el('span', { class: 'hud-skill-bar' }, fill),
-                    el('small', {}, level >= 99 ? 'Mastered' : `${(to - xp).toLocaleString()} xp to level ${level + 1}`)
+            tasks.replaceChildren(sheetHead('Skills'), el('div', { class: 'hud-skillgrid' }, ...tiles), el('p', { class: 'hud-muted hud-skill-info' }, 'Tap a skill to see what it unlocks.'));
+        };
+
+        // ---------- Skill guides: everything a skill unlocks by level (dist/web/skillguide.json, built from the
+        // game's own skill tables by tools/guide/SkillGuide.ts), with Find on the map and Do this (a bot script) ----------
+        let guide = null; // { skills: { [stat]: [{ name, rows }] } }
+        let guideLoading = null;
+        const loadGuide = () =>
+            (guideLoading ??= fetch('skillguide.json?v=' + build)
+                .then(r => (r.ok ? r.json() : null))
+                .then(g => {
+                    guide = g;
+                    if (tasksOpen && sheetMode === 'skills') renderSheet();
+                })
+                .catch(() => (guideLoading = null)));
+        const guideTabs = {}; // the tab last open per skill
+        let guideOpenRow = null; // the row whose buttons show
+        let guideNote = null; // { row, text }: what Find or Do this had to say
+        const FIGHT_SKILLS = { 0: 'Combat', 1: 'Combat', 4: 'Combat', 6: 'Magic' };
+        const openGuide = i => {
+            guideFor = i;
+            guideOpenRow = null;
+            guideNote = null;
+            tasks.scrollTop = 0;
+            loadGuide();
+            window.hudBot?.refresh(); // which scripts you can start, for Do this
+            renderSkills();
+        };
+        const objName = id => (guide?.names?.[id] || 'item').toLowerCase();
+        const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+        const fmtXp = n => (Math.round(n * 10) / 10).toLocaleString();
+        const rowKey = (tab, r) => tab + ':' + r.obj + ':' + r.name;
+        // monsters to fight, from the scripts list (they live on the map, so the world knows them, not the guide file)
+        const fightRows = i => {
+            const bot = window.hudBot;
+            if (!bot?.scripts) return [];
+            return bot.scripts
+                .filter(sc => sc.fight && sc.skill === FIGHT_SKILLS[i])
+                .map(sc => ({ name: cap(sc.name.replace(/^(Fight|Cast spells at) /, '')), level: sc.level, xp: 0, fight: sc, note: sc.note, find: { npcName: sc.id.replace(/^\w+:/, '') } }));
+        };
+        const scriptFor = row => {
+            if (row.fight) return row.fight;
+            // the script that gathers or makes it at this level or below (an oak script is no use on the ancient oak)
+            const fits = (window.hudBot?.scripts || []).filter(sc => !sc.fight && sc.products?.includes(row.obj) && sc.level <= row.level);
+            return fits.sort((a, b) => b.level - a.level)[0] || null;
+        };
+        const findOnMap = (key, row) => {
+            if (typeof window.singlePlayerBot !== 'function') return;
+            guideNote = { row: key, text: 'Looking...' };
+            renderSkills();
+            window.singlePlayerBot({ type: 'find', key, find: row.find });
+        };
+        window.addEventListener('sp-bot', e => {
+            const reply = e.detail?.reply;
+            if (reply?.kind === 'found' && guideNote && reply.key === guideNote.row) {
+                if (reply.spot && reply.spot.x !== undefined) {
+                    guideNote = null;
+                    setTasks(false);
+                    window.hudShowOnMap?.(reply.spot.x, reply.spot.z, 'Nearest ' + reply.spot.name.toLowerCase());
+                } else {
+                    guideNote.text = reply.spot?.none || 'Not found.';
+                    if (tasksOpen && sheetMode === 'skills') renderSkills();
+                }
+            } else if (reply?.kind === 'scripts' && tasksOpen && sheetMode === 'skills' && guideFor !== null) renderSkills();
+        });
+        const renderGuide = () => {
+            const i = guideFor;
+            const scroll = tasks.scrollTop;
+            const back = el('button', { class: 'hud-guide-back', 'aria-label': 'All skills', onclick: () => ((guideFor = null), renderSkills()) }, '‹');
+            const close = el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => setTasks(false) }, icon('close'));
+            const notes = Object.fromEntries(SKILL_SHEET.flatMap(([, list]) => list.map(([n, note, soon]) => [n === null ? note.toLowerCase() : n, n === null ? soon : note])));
+            if (typeof i === 'string') {
+                const name = i[0].toUpperCase() + i.slice(1);
+                tasks.replaceChildren(
+                    el('div', { class: 'hud-panel-head hud-guide-head' }, back, el('span', { class: 'hud-guide-icon' }, newSkillIcon(i)), el('h2', {}, name), close),
+                    el('div', { class: 'hud-skill-info' }, el('small', {}, notes[i] || 'Coming soon'))
                 );
+                return;
             }
-            tasks.replaceChildren(sheetHead('Skills'), el('div', { class: 'hud-skillgrid' }, ...tiles), info);
+            const exp = client?.skillExperience || [];
+            const base = client?.skillBaseLevel || [];
+            const now = client?.skillLevel || [];
+            const level = base[i] ?? 1;
+            const xp = exp[i] ?? 0;
+            const to = XP_AT[level + 1];
+            const fill = el('i', {});
+            fill.style.width = (level >= 99 ? 100 : Math.max(0, Math.min(100, ((xp - XP_AT[level]) / (to - XP_AT[level])) * 100))) + '%';
+            const tabs = [...(guide?.skills?.[i] || [])];
+            if (FIGHT_SKILLS[i] !== undefined) {
+                const fights = fightRows(i);
+                if (fights.length) tabs.push({ name: 'Monsters', rows: fights, fights: true });
+            }
+            const levelFor = r => (r.fight ? 0 : base[r.stat ?? i] ?? 1);
+            const open = r => (r.fight ? !r.fight.locked : levelFor(r) >= r.level);
+            // the next thing to unlock: the lowest level above yours, across every tab
+            const ahead = tabs.flatMap(t => (t.fights ? [] : t.rows.filter(r => (r.stat ?? i) === i && r.level > level)));
+            const nextLv = ahead.length ? Math.min(...ahead.map(r => r.level)) : 0;
+            const nextNames = [...new Set(ahead.filter(r => r.level === nextLv).map(r => r.name))];
+            const next = nextLv ? `Next: ${nextNames.slice(0, 2).join(', ')}${nextNames.length > 2 ? ` +${nextNames.length - 2} more` : ''} at level ${nextLv}` : tabs.length ? 'Everything here is unlocked.' : '';
+            const extra = i === 1 ? ` Health ${now[3] ?? 10} of ${base[3] ?? 10}.` : '';
+            const head = el('div', { class: 'hud-panel-head hud-guide-head' }, back, el('span', { class: 'hud-guide-icon' }, skillIcon(i) || icon('stats')), el('h2', {}, SKILLS[i][0]), close);
+            const info = el(
+                'div',
+                { class: 'hud-skill-info' },
+                el('b', {}, `Level ${now[i] ?? level}/${level}`),
+                el('small', {}, `${notes[i] || ''}.${extra}`),
+                el('small', {}, `XP: ${xp.toLocaleString()}` + (level >= 99 ? '' : ` · ${(to - xp).toLocaleString()} to level ${level + 1}`)),
+                el('span', { class: 'hud-skill-bar' }, fill),
+                next ? el('small', { class: 'hud-guide-next' }, next) : ''
+            );
+            if (i === 6) info.append(el('button', { class: 'hud-guide-btn', onclick: () => openGroup('spells') }, 'Open spellbook'));
+            const parts = [head, info];
+            if (!guide) {
+                parts.push(el('p', { class: 'hud-muted hud-task-empty' }, guideLoading ? 'Loading the guide...' : 'The guide could not load.'));
+                return tasks.replaceChildren(...parts);
+            }
+            let tab = tabs.find(t => t.name === guideTabs[i]) || tabs[0];
+            if (tabs.length > 1)
+                parts.push(
+                    el(
+                        'div',
+                        { class: 'hud-seg hud-guide-tabs', role: 'tablist' },
+                        ...tabs.map(t =>
+                            el(
+                                'button',
+                                {
+                                    role: 'tab',
+                                    'aria-selected': String(t === tab),
+                                    class: t === tab ? 'on' : '',
+                                    onclick: () => {
+                                        guideTabs[i] = t.name;
+                                        guideOpenRow = null;
+                                        renderSkills();
+                                    }
+                                },
+                                t.name
+                            )
+                        )
+                    )
+                );
+            if (!tab) return tasks.replaceChildren(...parts, el('p', { class: 'hud-muted hud-task-empty' }, 'Nothing listed for this skill yet.'));
+            const list = el('div', { class: 'hud-guide-list' });
+            for (const r of tab.rows) {
+                const key = rowKey(tab.name, r);
+                const can = open(r);
+                const sc = scriptFor(r);
+                const bits = [];
+                if (r.xp) bits.push(`${fmtXp(r.xp)} xp`);
+                if (r.count) bits.push(`makes ${r.count}`);
+                if (r.uses?.length) bits.push('uses ' + r.uses.map(([o, n]) => `${n > 1 ? n + ' ' : ''}${objName(o)}`).join(' + '));
+                if (!r.uses?.length && r.note && !r.fight) bits.push(r.note);
+                if (r.fight) bits.push(r.note);
+                const lv = el('span', { class: 'hud-guide-lv' + (can ? '' : ' locked') }, r.fight ? `Lv ${r.level}` : String(r.level));
+                const ic = r.obj !== undefined ? itemIcon(r.obj, 1) : skillIcon(i) || icon('sword');
+                const row = el(
+                    'button',
+                    { class: 'hud-guide-row' + (can ? '' : ' off') + (guideOpenRow === key ? ' open' : ''), 'aria-expanded': String(guideOpenRow === key) },
+                    el('span', { class: 'hud-guide-ic' }, ic),
+                    el('span', { class: 'hud-task-text' }, el('b', {}, r.name), el('small', {}, bits.join(' · '))),
+                    lv
+                );
+                row.addEventListener('click', () => {
+                    guideOpenRow = guideOpenRow === key ? null : key;
+                    if (guideNote?.row !== guideOpenRow) guideNote = null;
+                    renderSkills();
+                });
+                list.append(row);
+                if (guideOpenRow !== key) continue;
+                // the open row: what else it needs, and Find / Do this
+                const more = el('div', { class: 'hud-guide-more' });
+                const needs = [];
+                if (!can && !r.fight) needs.push(`Needs ${SKILLS[r.stat ?? i]?.[0] || 'level'} ${r.level}. You have ${levelFor(r)}.`);
+                if (r.tools?.length) needs.push('Keep in the bag: ' + r.tools.map(objName).join(', ') + '.');
+                if (r.uses?.length && r.note) needs.push(r.note + '.');
+                for (const n of needs) more.append(el('small', {}, n));
+                const btns = el('div', { class: 'hud-guide-btns' });
+                if (r.find) btns.append(el('button', { class: 'hud-guide-btn', onclick: () => findOnMap(key, r) }, icon('map'), 'Find'));
+                if (sc) {
+                    const go = el('button', { class: 'hud-guide-btn go', ...(sc.ready && !window.hudBot.running ? {} : { disabled: '' }) }, `Do this: ${sc.name}`);
+                    go.addEventListener('click', () => {
+                        if (!sc.ready || window.hudBot.running) return;
+                        setTasks(false);
+                        window.hudBot.start(sc.id);
+                    });
+                    btns.append(go);
+                    if (window.hudBot.running) more.append(el('small', {}, 'A script is running. Stop it first.'));
+                    else if (!sc.ready && !r.fight) more.append(el('small', {}, sc.note + '.'));
+                }
+                if (btns.childNodes.length) more.append(btns);
+                if (guideNote?.row === key) more.append(el('small', { class: 'hud-guide-said' }, guideNote.text));
+                if (more.childNodes.length) list.append(more);
+            }
+            parts.push(list);
+            tasks.replaceChildren(...parts);
+            tasks.scrollTop = scroll;
         };
         let optsFor = null; // the script whose options card is open
         // the options card: a few choices, remembered per script, then Start
@@ -1837,6 +2015,7 @@
             tasks.scrollTop = scroll;
         };
         const setTasks = (open, mode = 'tasks') => {
+            if (open && mode === 'skills' && !(tasksOpen && sheetMode === 'skills')) guideFor = null; // Skills opens on the grid
             tasksOpen = open;
             if (open) sheetMode = mode;
             tasks.hidden = !open;
