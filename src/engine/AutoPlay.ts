@@ -2,6 +2,7 @@
 // drops or banks when the bag is full, walks back, and keeps going until a stop rule hits.
 // It drives the player through the same interactions a tap would make, so every skill script,
 // level requirement and respawn works exactly as in normal play.
+import CategoryType from '#/cache/config/CategoryType.js';
 import Component from '#/cache/config/Component.js';
 import DbRowType from '#/cache/config/DbRowType.js';
 import DbTableType from '#/cache/config/DbTableType.js';
@@ -133,7 +134,7 @@ type Spell = { com: number; name: string; level: number; runes: [number, number]
 
 // one entry in the script list: a tree, rock or fishing spot to work, or a monster to fight
 type ScriptDef = { id: string; name: string; skill: string; stat: number; level: number; activity?: Activity; npc?: { name: string; op: number }; spell?: boolean; recipe?: Recipe };
-export type ScriptInfo = { id: string; name: string; skill: string; stat: number; level: number; locked: boolean; ready: boolean; note: string; fight?: boolean; food?: boolean; then?: { id: string; name: string }[] };
+export type ScriptInfo = { id: string; name: string; skill: string; stat: number; level: number; locked: boolean; ready: boolean; note: string; fight?: boolean; food?: boolean; then?: { id: string; name: string }[]; products?: number[] };
 
 type Status = {
     running: boolean;
@@ -260,6 +261,8 @@ class AutoPlayManager {
                 this.onReply?.({ kind: 'goals', goals: this.goalOptions(player) });
             } else if (cmd.type === 'status') {
                 this.sendStatus(player);
+            } else if (cmd.type === 'find') {
+                this.onReply?.({ kind: 'found', key: cmd.key, spot: this.findSpot(player, cmd.find ?? {}) });
             }
         }
     }
@@ -310,6 +313,39 @@ class AutoPlayManager {
         for (const npc of World.npcs) {
             if (npc.isActive && npc.level === level && Math.abs(npc.x - x) <= radius && Math.abs(npc.z - z) <= radius) yield npc;
         }
+    }
+
+    // ---- the skill guide's Find button: the nearest place someone has been where a guide row can be done.
+    // find: { loc: [loc names] } | { npc: npc category } | { npcName } | { station } | { locName }
+    findSpot(player: Player, find: { loc?: string[]; npc?: string; npcName?: string; station?: Station; locName?: string }): { x: number; z: number; name: string } | { none: string } {
+        let best: { x: number; z: number; name: string; d: number } | null = null;
+        let unknown = false; // there is one, but only somewhere nobody has explored yet
+        const consider = (x: number, z: number, name: string) => {
+            if (!Fog.known(x, z)) {
+                unknown = true;
+                return;
+            }
+            const d = Math.max(Math.abs(x - player.x), Math.abs(z - player.z));
+            if (!best || d < best.d) best = { x, z, name, d };
+        };
+        if (find.loc || find.station || find.locName) {
+            const types = new Set((find.loc ?? []).map(n => LocType.getId(n)).filter(id => id !== -1));
+            for (const loc of this.locsAround(player.level, player.x, player.z, 260)) {
+                const type = LocType.get(loc.type);
+                const hit = types.has(loc.type) || (find.station ? isStation(find.station, type) : false) || (find.locName ? type.name === find.locName : false);
+                if (hit) consider(loc.x, loc.z, locName(type) ?? 'the spot');
+            }
+        } else if (find.npc || find.npcName) {
+            const category = find.npc ? CategoryType.getId(find.npc) : -1;
+            for (const npc of World.npcs) {
+                if (!npc.isActive || npc.level !== player.level) continue;
+                const type = NpcType.get(npc.type);
+                if ((category !== -1 && type.category === category) || (find.npcName && type.name === find.npcName)) consider(npc.x, npc.z, type.name ?? 'the spot');
+            }
+        }
+        const spot = best as { x: number; z: number; name: string } | null; // set inside consider()
+        if (spot) return { x: spot.x, z: spot.z, name: spot.name };
+        return { none: unknown ? 'Only in places nobody has explored yet.' : 'Not found on the island.' };
     }
 
     // ---- start / stop
@@ -1950,6 +1986,9 @@ class AutoPlayManager {
 
     private scriptInfo(player: Player, d: ScriptDef, combat: number, thenFor: (products: number[]) => { id: string; name: string }[]): ScriptInfo {
         const info = this.scriptInfoBase(player, d, combat);
+        // what it gathers or makes, so the skill guide can offer the script on the matching row
+        const products = d.activity?.products ?? d.recipe?.products;
+        if (products) info.products = products;
         if (d.activity) info.then = thenFor(d.activity.products);
         else if (d.recipe) info.then = thenFor(d.recipe.products).filter(t => t.id !== d.id);
         else if (d.npc) {

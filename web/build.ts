@@ -13,6 +13,8 @@ import ejs from 'ejs';
 
 import Packet from '#/io/Packet.js';
 
+import { buildSkillGuide } from '#tools/guide/SkillGuide.js';
+
 const ROOT = process.cwd();
 // Every build gets an id; it is added to file URLs so phones never run a stale copy.
 const BUILD = process.env.WEB_BUILD ?? String(Date.now());
@@ -190,7 +192,7 @@ fs.cpSync('public/client', path.join(OUT, 'client'), { recursive: true, filter: 
 
 const page = await ejs.renderFile('view/client.ejs', { nodeid: 10, lowmem: 0, members: true, per_deployment_token: '' });
 const bootstrap = `const BUILD = ${JSON.stringify(BUILD)}, BUILD_LABEL = ${JSON.stringify(BUILD_LABEL)};\n` + fs.readFileSync('web/bootstrap.js', 'utf8');
-const html = page.replace('<title>2004Scape Game</title>', '<title>Wenmoor</title>').replace("from './client/client.js'", `from './client/client.js?v=${BUILD}'`).replace('new Client(', 'window.gameClient = new Client(').replace('</head>', '    <link rel="manifest" href="manifest.webmanifest">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <script>\n' + fs.readFileSync('web/fx.js', 'utf8') + '\n    </script>\n    <link rel="stylesheet" href="hud.css?v=' + BUILD + '">\n    <link rel="stylesheet" href="bot.css?v=' + BUILD + '">\n    <link rel="stylesheet" href="party.css?v=' + BUILD + '">\n</head>').replace(/<script type="module">/, `<script>\n${bootstrap}\n</script>\n    <script src="hud.js?v=${BUILD}"></script>\n    <script src="bot.js?v=${BUILD}"></script>\n    <script src="party.js?v=${BUILD}"></script>\n    <script type="module">`);
+const html = page.replace('<title>2004Scape Game</title>', '<title>Wenmoor</title>').replace("from './client/client.js'", `from './client/client.js?v=${BUILD}'`).replace('new Client(', 'window.gameClient = new Client(').replace('</head>', '    <link rel="manifest" href="manifest.webmanifest">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <!-- the game is already dark: stops phone browsers\' auto dark mode (Brave night mode, Chrome) from inverting grey item and skill icons to white -->\n    <meta name="color-scheme" content="dark">\n    <style>:root { color-scheme: dark; }</style>\n    <script>\n' + fs.readFileSync('web/fx.js', 'utf8') + '\n    </script>\n    <link rel="stylesheet" href="hud.css?v=' + BUILD + '">\n    <link rel="stylesheet" href="bot.css?v=' + BUILD + '">\n    <link rel="stylesheet" href="party.css?v=' + BUILD + '">\n</head>').replace(/<script type="module">/, `<script>\n${bootstrap}\n</script>\n    <script src="hud.js?v=${BUILD}"></script>\n    <script src="bot.js?v=${BUILD}"></script>\n    <script src="party.js?v=${BUILD}"></script>\n    <script type="module">`);
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 fs.copyFileSync('web/manifest.webmanifest', path.join(OUT, 'manifest.webmanifest'));
 // mobile HUD (see web/hud.js)
@@ -206,6 +208,8 @@ fs.copyFileSync('web/party.css', path.join(OUT, 'party.css'));
 fs.cpSync('web/fonts', path.join(OUT, 'fonts'), { recursive: true }); // the HUD's pixel font (SIL OFL, see web/fonts/OFL.txt)
 // world map of the generated island (written by tools/worldgen)
 if (fs.existsSync('web/worldmap')) fs.cpSync('web/worldmap', path.join(OUT, 'worldmap'), { recursive: true });
+// the skill guides: what each skill unlocks by level, read from the game's content (see tools/guide/SkillGuide.ts)
+fs.writeFileSync(path.join(OUT, 'skillguide.json'), JSON.stringify(buildSkillGuide()));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 
 console.log('done: dist/web');

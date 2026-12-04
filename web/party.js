@@ -240,7 +240,7 @@
                 for (const u of r.used) line('away-used', `Used ${num(u.count)} × ${u.name.toLowerCase()}`);
                 if (!r.xp.length && !r.made.length) line('away-dim', 'Nothing came of it.');
                 if (r.stopped) line('away-stop', `Stopped after ${duration(r.workedMs)}: ${r.stopped}.`);
-                else if (r.capped) line('away-dim', `Counted the first 12 hours.`);
+                else if (r.capped) line('away-dim', 'Counted the first 12 hours.');
                 if (r.lost > 0) line('away-stop', `${num(r.lost)} didn't fit in the bank.`);
             }
             block.append(list);
@@ -316,7 +316,9 @@
         }
         wasIngame = ingame;
         const hud = document.getElementById('hud');
-        const covered = !!(hud && (hud.classList.contains('window-open') || hud.classList.contains('world-open')));
+        // in portrait the sheets (skills, tasks, bag) span the screen's width: the column would sit on top of them
+        const sheetOpen = !!(hud && hud.classList.contains('portrait') && ['tasks-open', 'panel-open'].some(c => hud.classList.contains(c)));
+        const covered = !!(hud && (hud.classList.contains('window-open') || hud.classList.contains('world-open') || sheetOpen));
         root.hidden = !ingame;
         bar.hidden = covered;
         if (!ingame) {
