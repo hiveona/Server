@@ -1398,11 +1398,11 @@ class AutoPlayManager {
     private toBank(player: Player, s: Session): void {
         const booth = this.findBooth(player);
         if (!booth) {
-            this.stop(player, 'there is no bank nearby.');
+            this.stop(player, 'there is no storage chest nearby.');
             return;
         }
         if (CoordGrid.distanceTo(player, booth) > 12) {
-            this.walkTo(player, s, booth.x, booth.z, 0, 'the bank');
+            this.walkTo(player, s, booth.x, booth.z, 0, 'the storage chest');
             return;
         }
         // open the bank like a tap on "Use-quickly" (or the chest's own op) would
@@ -1427,7 +1427,7 @@ class AutoPlayManager {
                 return;
             }
             if (s.bankTries > 4 || (booth && CoordGrid.distanceTo(player, booth) <= 12)) {
-                this.stop(player, "can't get to the bank booth. Something is in the way.");
+                this.stop(player, "can't get to the storage chest. Something is in the way.");
                 return;
             }
             s.phase = 'to_bank';

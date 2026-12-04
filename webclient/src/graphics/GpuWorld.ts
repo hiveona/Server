@@ -185,11 +185,11 @@ export default class GpuWorld {
         return 0xff000000 | ((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff);
     }
 
-    private static averages: Int32Array = new Int32Array(50);
+    private static averages: Int32Array = new Int32Array(Pix3D.TEXTURE_LIMIT);
 
     // the texture's mean colour, weighted by how often each colour appears in it
     private static textureAverage(id: number): number {
-        if (id < 0 || id >= 50) {
+        if (id < 0 || id >= Pix3D.TEXTURE_LIMIT) {
             return 0;
         }
         if (this.averages[id] !== 0) {
@@ -221,7 +221,7 @@ export default class GpuWorld {
     // land, the texture's average colour stands in, darkened the same way.
     // true when the texture can be drawn for real (the colour is then only its light level)
     private static hasTexture(texture: number): boolean {
-        return texture >= 0 && texture < 50 && !!Pix3D.textures[texture] && !!Pix3D.texPal[texture];
+        return texture >= 0 && texture < Pix3D.TEXTURE_LIMIT && !!Pix3D.textures[texture] && !!Pix3D.texPal[texture];
     }
 
     private static textured(texture: number, shade: number): number {
@@ -549,8 +549,8 @@ export default class GpuWorld {
     private static texArray: WebGLTexture | null = null;
 
     private static uploadTextures(gl: WebGL2RenderingContext): void {
-        const data: Uint8Array = new Uint8Array(TEX * TEX * 4 * 50);
-        for (let id: number = 0; id < 50; id++) {
+        const data: Uint8Array = new Uint8Array(TEX * TEX * 4 * Pix3D.TEXTURE_LIMIT);
+        for (let id: number = 0; id < Pix3D.TEXTURE_LIMIT; id++) {
             const tex = Pix3D.textures[id];
             const pal: Int32Array | null = Pix3D.texPal[id];
             if (!tex || !pal) {
@@ -606,7 +606,7 @@ export default class GpuWorld {
         }
         const t: WebGLTexture = gl.createTexture()!;
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, t);
-        gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TEX, TEX, 50, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, TEX, TEX, Pix3D.TEXTURE_LIMIT, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.REPEAT);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.REPEAT);
         gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR);

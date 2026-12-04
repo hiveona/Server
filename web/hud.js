@@ -1213,72 +1213,7 @@
         );
         hud.append(more);
 
-        // ---------- Tasks: bot scripts and the town job, in one sheet ----------
-        // Town job state comes from transmitted varps (worldgen/configs/townjobs.varp); names mirror townjobs.enum.
-        const TJ = { type: 295, giver: 296, target: 297, need: 298, done: 299 };
-        const TJ_NPC = ['', 'Corwin', 'Dorran', 'Old Tam', 'Greta', 'Rosalind', 'Marta', 'Elwyn', 'Isolde', 'Mervyn', 'the shopkeeper', 'Ned'];
-        const TJ_GATHER = {
-            1: 'logs',
-            2: 'oak logs',
-            3: 'willow logs',
-            4: 'maple logs',
-            11: 'copper ore',
-            12: 'tin ore',
-            13: 'iron ore',
-            14: 'coal',
-            15: 'mithril ore',
-            21: 'raw shrimps',
-            22: 'raw sardines',
-            23: 'raw herring',
-            24: 'raw anchovies',
-            25: 'raw trout',
-            26: 'raw salmon',
-            27: 'raw lobsters'
-        };
-        const TJ_SLAY = ['', 'giant rats', 'goblins', 'giant spiders', 'zombies', 'scorpions', 'bears', 'skeletons', 'giants', 'hobgoblins', 'moss giants', 'wolves'];
-        const townJob = () => {
-            const v = client?.varps;
-            if (!v || !v[TJ.type]) return null;
-            const giver = TJ_NPC[v[TJ.giver]] || 'a shopkeeper';
-            const target = v[TJ.target];
-            const need = v[TJ.need];
-            if (v[TJ.type] === 1)
-                return {
-                    skill: target >= 21 ? 10 : target >= 11 ? 14 : 8,
-                    short: `Bring ${need} ${TJ_GATHER[target] || 'items'}`,
-                    long: `Bring ${need} ${TJ_GATHER[target] || 'items'} to ${giver}`,
-                    icon: target >= 21 ? 'fish' : target >= 11 ? 'pick' : 'axe'
-                };
-            if (v[TJ.type] === 2) return { short: `Defeat ${TJ_SLAY[target] || 'monsters'}`, long: `Defeat ${need} ${TJ_SLAY[target] || 'monsters'}, then see ${giver}`, done: Math.min(v[TJ.done], need), need, icon: 'sword', skill: 0 };
-            return { short: `Parcel for ${TJ_NPC[target] || 'someone'}`, long: `Take ${giver}'s parcel to ${TJ_NPC[target] || 'someone'}`, icon: 'inventory' };
-        };
-        const jobStrip = el(
-            'div',
-            { class: 'hud-strip hud-glass', hidden: '', onclick: () => openGroup('tasks') },
-            el('span', { class: 'hud-strip-icon' }),
-            el('b', {}, ''),
-            el('span', { class: 'hud-strip-count' }, ''),
-            el('i', { class: 'hud-strip-bar' }, el('i'))
-        );
-        hud.append(jobStrip);
-        let lastJob = '';
-        const updateJob = () => {
-            const job = townJob();
-            const key = job ? JSON.stringify(job) : '';
-            if (key === lastJob) return;
-            lastJob = key;
-            jobStrip.hidden = !job;
-            const st = hud.querySelector('.hud-status');
-            if (st) hud.style.setProperty('--strip-top', st.offsetTop + st.offsetHeight + 6 + 'px');
-            if (tasksOpen && sheetMode === 'tasks') renderTasks();
-            if (!job) return;
-            jobStrip.children[0].replaceChildren((job.skill !== undefined && skillIcon(job.skill)) || icon(job.icon));
-            jobStrip.children[1].textContent = job.short;
-            jobStrip.children[2].textContent = job.need ? `${job.done}/${job.need}` : '';
-            jobStrip.classList.toggle('has-bar', !!job.need);
-            if (job.need) jobStrip.children[3].firstChild.style.width = (100 * job.done) / job.need + '%';
-        };
-
+        // ---------- Tasks: the bot scripts ----------
         const tasks = el('section', { class: 'hud-tasks hud-glass', 'aria-label': 'Tasks', hidden: '' });
         hud.append(tasks);
         let tasksOpen = false;
@@ -1572,7 +1507,6 @@
         };
         const renderTasks = () => {
             const scroll = tasks.scrollTop;
-            const job = townJob();
             const bot = window.hudBot;
             const row = (ic, title, sub, right, onclick, skill) =>
                 el('button', { class: 'hud-task', onclick }, el('span', { class: 'hud-task-icon' }, (skill !== undefined && skillIcon(skill)) || icon(ic)), el('span', { class: 'hud-task-text' }, el('b', {}, title), el('small', {}, sub)), right);
@@ -1628,12 +1562,8 @@
             }
             tasks.replaceChildren(
                 sheetHead('Tasks'),
-                el('h3', {}, 'Town job'),
-                job
-                    ? row(job.icon, job.long, job.need ? `${job.done} of ${job.need} done` : 'Talk to them again when it is done', el('span', { class: 'hud-task-count' }, job.need ? `${job.done}/${job.need}` : ''), undefined, job.skill)
-                    : el('p', { class: 'hud-muted hud-task-empty' }, 'No job right now. Shopkeepers and the job board in Brackenford hand them out.'),
                 ...scriptRows,
-                el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a script and it starts. Tap ⚙ to choose when it stops, food for fights, and what to do next. It banks when the bag is full, uses your own tools from the bag or bank, and stops and says why if it gets stuck.')
+                el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a script and it starts. Tap ⚙ to choose when it stops, food for fights, and what to do next. It stores what it gets in the nearest storage chest when the bag is full, uses your own tools from the bag or storage, and stops and says why if it gets stuck.')
             );
             tasks.scrollTop = scroll;
         };
@@ -1757,7 +1687,7 @@
         };
         bankPicker.addEventListener('pointerdown', e => e.target === bankPicker && (bankPicker.hidden = true));
 
-        const bankTitle = el('h2', {}, 'Bank of Wenmoor ', el('span', { class: 'hud-muted' }, ''));
+        const bankTitle = el('h2', {}, 'Storage ', el('span', { class: 'hud-muted' }, ''));
         const bankSearch = el('input', { type: 'search', class: 'hud-bank-search', placeholder: 'Search the bank', autocomplete: 'off', enterkeyhint: 'search', 'aria-label': 'Search the bank' });
         bankSearch.addEventListener('input', () => {
             bankQuery = bankSearch.value.trim().toLowerCase();
@@ -1789,7 +1719,7 @@
         });
         const bankSheet = el(
             'section',
-            { class: 'hud-bank hud-glass', 'aria-label': 'Bank', hidden: '' },
+            { class: 'hud-bank hud-glass', 'aria-label': 'Storage', hidden: '' },
             el('div', { class: 'hud-panel-head' }, bankTitle, el('button', { class: 'hud-sheet-x', 'aria-label': 'Close bank', onclick: () => client?.hudAction?.(947, 0, 0, BANK.close) }, icon('close'))),
             bankSearch,
             el('div', { class: 'hud-bank-tools' }, amountBar, noteSwitch),
@@ -2495,7 +2425,6 @@
             moreButton.classList.toggle('flash', MORE.includes(client.flashingTab) || GROUPS.slice(1).some(g => g.tabs.includes(client.flashingTab)));
             // Menu lights up for anything it opened: its fan, a Gear or Skills panel, Tasks, Options or Music
             moreButton.classList.toggle('on', moreOpen || tasksOpen || (typeof panelTab === 'number' && !GROUPS[0].tabs.includes(panelTab)));
-            updateJob();
             updateSheet();
             if (frameNo % 6 === 0) watchBag();
             grabSkillIcons();

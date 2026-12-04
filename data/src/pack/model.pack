@@ -746,6 +746,7 @@
 1411=model_loc_13_8
 1415=model_loc_2224_8
 1416=model_loc_407_8
+1417=tea_stall_8
 1420=model_loc_1266_0
 1421=market_stall_8
 1423=model_1423
@@ -809,6 +810,7 @@
 1565=model_loc_1124_8
 1566=model_loc_1125_8
 1567=model_1567
+1568=model_loc_1126_8
 1570=model_loc_1276_8
 1571=model_loc_1281_8
 1572=model_loc_1263_0
@@ -1966,3 +1968,8 @@
 3496=model_fish_cod
 3497=model_fish_carp
 3498=model_fish_anchovies
+3499=model_logs_redwood
+3500=model_logs_birch
+3501=model_red_resin
+3502=model_birch_bark
+3503=model_spores

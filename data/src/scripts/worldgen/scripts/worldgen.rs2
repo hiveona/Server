@@ -1,6 +1,6 @@
 // The single-player build lives on a generated island (see tools/worldgen/Generate.ts).
 // Anyone who logs in outside it - a new character, or a save from the old world - is brought
-// to the island town. New characters start here with a random look and a starter kit.
+// to the hearth camp. New characters start here with a random look and a starter kit.
 [proc,in_generated_world](coord $coord)(boolean)
 if (inzone(^worldgen_min, ^worldgen_max, $coord) = true) {
     return (true);
@@ -19,10 +19,13 @@ if ($new = true) {
     inv_add(inv, bronze_pickaxe, 1);
     inv_add(inv, tinderbox, 1);
     inv_add(inv, net, 1);
+    inv_add(inv, hammer, 1);
+    inv_add(inv, chisel, 1);
+    inv_add(inv, knife, 1);
     inv_add(inv, bronze_sword, 1);
     inv_add(inv, wooden_shield, 1);
     inv_add(inv, bread, 2);
     inv_add(inv, coins, 25);
     inv_add(inv, wm_rune_plain, 30);
-    mes("Welcome to the island. Explore, gather and fight - it gets tougher the further you go.");
+    mes("You wake by a campfire on a wild island. Storage chests stand at the camps - any one opens your storage.");
 }
