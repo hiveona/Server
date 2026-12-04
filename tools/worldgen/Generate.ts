@@ -307,7 +307,9 @@ const BRACKENFORD: P = [0, 22]; // where you start, just south of the Bracken fo
 const GULLHAVEN: P = [-14, -84]; // on Gullhaven bay
 const THORNBY: P = [-82, 6]; // at the edge of Thornwood
 const VILLAGES: P[] = [BRACKENFORD, GULLHAVEN, THORNBY];
-const TOWN_R = 24; // each village's flat, tree-free ground
+// WILD=1: mockup of a wild island. No roads, no towns, banks or shops: three small camps with a shared storage chest.
+const WILD = process.env.WILD === '1';
+const TOWN_R = WILD ? 9 : 24; // each village's flat, tree-free ground
 const elev: number[][] = [];
 const moist: number[][] = [];
 const townDist = (x: number, z: number) => Math.min(...VILLAGES.map(([vx, vz]) => Math.hypot(x - C - vx, z - C - vz)));
@@ -939,7 +941,7 @@ const folk = (v: P, n: number) => {
 };
 
 // Brackenford, the starting village, just south of the ford where the north road crosses the Bracken
-{
+if (!WILD) {
     const v = BRACKENFORD;
     // the high street follows the old road, bending round the green; a side lane runs to the chapel
     lane(v, [
@@ -1025,7 +1027,7 @@ const folk = (v: P, n: number) => {
 }
 
 // Gullhaven, strung along the shore of the bay
-{
+if (!WILD) {
     const v = GULLHAVEN;
     lane(v, [
         [8, 22],
@@ -1089,7 +1091,7 @@ const folk = (v: P, n: number) => {
 }
 
 // Thornby, a clearing at the edge of Thornwood on the west road
-{
+if (!WILD) {
     const v = THORNBY;
     lane(v, [
         [24, -4],
@@ -1141,14 +1143,16 @@ const folk = (v: P, n: number) => {
 }
 
 // ---- skills: people in the villages whose pockets can be picked (the rest of the skill sites are further down)
-vn(BRACKENFORD, 2, -15, NPC.guard);
-vn(BRACKENFORD, -1, 13, NPC.guard);
-vn(BRACKENFORD, -8, -11, NPC.sellsword); // drinking in the Bracken Arms
-vn(GULLHAVEN, 3, 3, NPC.guard);
-vn(GULLHAVEN, -5, -10, NPC.footpad);
-vn(GULLHAVEN, 12, -10, NPC.footpad);
-vn(THORNBY, 5, 1, NPC.guard);
-vn(THORNBY, -12, 2, NPC.sellsword);
+if (!WILD) {
+    vn(BRACKENFORD, 2, -15, NPC.guard);
+    vn(BRACKENFORD, -1, 13, NPC.guard);
+    vn(BRACKENFORD, -8, -11, NPC.sellsword); // drinking in the Bracken Arms
+    vn(GULLHAVEN, 3, 3, NPC.guard);
+    vn(GULLHAVEN, -5, -10, NPC.footpad);
+    vn(GULLHAVEN, 12, -10, NPC.footpad);
+    vn(THORNBY, 5, 1, NPC.guard);
+    vn(THORNBY, -12, 2, NPC.sellsword);
+}
 
 // paths from every door out to the nearest lane
 for (const d of doorways) {
@@ -1206,6 +1210,76 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
         }
     }
 };
+
+// ---- WILD: camps instead of villages. Each has a fire, a storage chest and whatever suits the spot.
+const CHEST = 2566; // a plain wooden chest (mockup: stands in for a shared storage chest)
+const FIRE = 2732;
+const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n: number) => {
+    for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + 0.3;
+        const x = Math.round(cx + Math.cos(a) * r);
+        const z = Math.round(cz + Math.sin(a) * r);
+        if (!used[C + v[0] + x]?.[C + v[1] + z]) vp(v, x, z, Array.isArray(id) ? pick(id) : id, Math.floor(rand() * 4));
+    }
+};
+if (WILD) {
+    // the hearth camp where you wake up: a fire ringed by stumps, a chest, a forge under the open sky
+    const v = BRACKENFORD;
+    vp(v, 0, 0, FIRE);
+    for (const [x, z] of [[-2, 0], [2, -1], [0, -2]] as P[]) vp(v, x, z, LM.stump, Math.floor(rand() * 4));
+    vp(v, 1, 2, CHEST, 2);
+    vpoi(v, 'bank', 1, 2, 'Storage chest');
+    vp(v, 3, 2, LM.logpile, 0);
+    vp(v, -1, 3, BLD.barrel);
+    vp(v, -7, -1, LOC.furnace, 0, 3, 3);
+    vp(v, -4, -1, LOC.anvil, 1);
+    vpoi(v, 'furnace', -6, 0, 'Furnace');
+    vpoi(v, 'anvil', -4, -1, 'Anvil');
+    for (let i = 0; i < 14; i++) {
+        const a = rand() * Math.PI * 2;
+        const r = 5 + rand() * 3;
+        const x = Math.round(Math.cos(a) * r);
+        const z = Math.round(Math.sin(a) * r);
+        if (!used[C + v[0] + x][C + v[1] + z]) putLoc(C + v[0] + x, C + v[1] + z, pick([...DECOR.flowers, ...DECOR.ferns, ...DECOR.bushes]), Math.floor(rand() * 4));
+    }
+    // a shore camp on Gullhaven bay: a fisher's lean-to, nets drying, a chest, and old Tam who knows the waters
+    // on the sand itself, just above the tideline nearest the old village
+    let g: P = GULLHAVEN;
+    let gd = Infinity;
+    for (let dx = -30; dx <= 30; dx++)
+        for (let dz = -30; dz <= 30; dz++) {
+            const x = C + GULLHAVEN[0] + dx;
+            const z = C + GULLHAVEN[1] + dz;
+            if (isWater(x, z) || coastD[x][z] !== 4 || Math.hypot(dx, dz) >= gd) continue;
+            gd = Math.hypot(dx, dz);
+            g = [GULLHAVEN[0] + dx, GULLHAVEN[1] + dz];
+        }
+    console.log('shore camp at', g, 'tele', `0,${20 + Math.floor((C + g[0]) / 64)},${30 + Math.floor((C + g[1]) / 64)},${(C + g[0]) % 64},${(C + g[1]) % 64}`);
+    vp(g, 0, 0, FIRE);
+    ring(g, 0, 0, 2, DECOR.boulders, 3);
+    vp(g, -3, 2, CHEST, 0);
+    vpoi(g, 'bank', -3, 2, 'Storage chest');
+    vp(g, 3, 3, BLD.barrel);
+    vp(g, 4, 2, BLD.crate);
+    vp(g, -5, -2, LM.logpile, 0);
+    vn(g, 2, -2, NPC.tam);
+    vpoi(g, 'tackle', 2, -2, 'Old Tam (hermit)');
+    // Thornby is gone: a ruined stone house, half swallowed by the wood, with a chest in the corner and a druid
+    const t = THORNBY;
+    const [rx, rz] = [t[0] - 4, t[1] - 3];
+    ruin(rx, rz, rx + 7, rz + 6, LM.oldWall, 0.5, FLOOR.oldbrick);
+    vp(t, -2, 1, CHEST, 1);
+    vpoi(t, 'bank', -2, 1, 'Storage chest');
+    vp(t, 6, -4, FIRE);
+    ring(t, 6, -4, 2, LM.stump, 3);
+    vn(t, 5, 1, NPC.sorrel);
+    vpoi(t, 'herbs', 5, 1, 'Sorrel (druid)');
+    for (let i = 0; i < 10; i++) {
+        const x = C + t[0] + Math.floor(rand() * 16) - 8;
+        const z = C + t[1] + Math.floor(rand() * 16) - 8;
+        if (!used[x][z] && !roofed[x][z]) putLoc(x, z, pick([...DECOR.ferns, ...DECOR.mushrooms, LOC.dead]), Math.floor(rand() * 4));
+    }
+}
 
 // Stonering Hill: a ring of standing stones on the hilltop west of town
 {
@@ -1300,7 +1374,7 @@ const findSpot = (tx: number, tz: number, r: number, w: number, l: number, ok: (
 
 // the Bracken farms: hedged fields of wheat and cabbages round a farmhouse and a barn
 const field: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
-{
+if (!WILD) {
     const [fx, fz] = FARMS;
     const house = findSpot(fx - 2, fz + 2, 8, 9, 12);
     if (house) {
@@ -1539,7 +1613,7 @@ const pave = (dx: number, dz: number, floor: number) => {
 };
 
 findSite('market', BRACKENFORD[0] + 14, BRACKENFORD[1] - 36, 8); // where the market was (see the note at the courses below)
-settle(-44, -48, NPC.farmhand, 5, 8); // the Bracken farms
+if (!WILD) settle(-44, -48, NPC.farmhand, 5, 8); // the Bracken farms
 
 // Crafting and Fletching: a flax field outside Thornby and a sand pit on Gullhaven beach
 {
@@ -1635,7 +1709,7 @@ const TELEPORTS: Record<string, P> = {
 };
 
 // ---- country roads (the town's own streets are laid above)
-for (const [x, z] of roadTiles) if (!overlay[x][z]) overlay[x][z] = `o${FLOOR.road}`;
+if (!WILD) for (const [x, z] of roadTiles) if (!overlay[x][z]) overlay[x][z] = `o${FLOOR.road}`;
 
 // ---- soft path edges: the staircase edges of roads and lanes become diagonals, like hand-made paths.
 // A path tile that sticks out (path on only two neighbouring sides) keeps the half towards them, and a
@@ -1829,7 +1903,7 @@ const creatureFor = (x: number, z: number) => {
     const b = biome(x, z);
     if (d < 0.3) {
         if (b === 'forest') return pick([NPC.goblin, NPC.spider, NPC.giantrat]);
-        return pick([NPC.chicken, NPC.cow, NPC.sheep, NPC.goblin, NPC.man]);
+        return WILD ? pick([NPC.sheep, NPC.sheep, NPC.chicken, NPC.giantrat, NPC.wolf]) : pick([NPC.chicken, NPC.cow, NPC.sheep, NPC.goblin, NPC.man]);
     }
     if (d < 0.5) {
         if (b === 'forest') return pick([NPC.wolf, NPC.bear, NPC.spider]);
