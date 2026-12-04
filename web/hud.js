@@ -1418,43 +1418,64 @@
         };
         // ---------- Skills: the 12 skills with level and progress, drawn by the HUD ----------
         const skillsKey = () => [...SKILLS.map((sk, i) => (sk ? client?.skillExperience?.[i] : '')), client?.skillLevel?.[3], client?.skillBaseLevel?.[3]].join();
+        // the classic Stats tab look: a 3-column grid of stone tiles, icon and "level/level" in yellow, total level last.
+        // Columns: fight, gather, make. Tap a tile for its xp and what the skill is for.
+        const SKILL_GRID = [0, 8, 13, 1, 14, 12, 4, 10, 7, 6, 'farming', 'carpentry'];
+        let skillPicked = null;
         const renderSkills = () => {
             const exp = client?.skillExperience || [];
             const base = client?.skillBaseLevel || [];
             const now = client?.skillLevel || [];
+            const notes = Object.fromEntries(SKILL_SHEET.flatMap(([, list]) => list.map(([i, note, soon]) => [i === null ? note.toLowerCase() : i, i === null ? soon : note])));
             let total = 0;
-            const rows = [];
-            for (const [group, list] of SKILL_SHEET) {
-                rows.push(el('h3', {}, group));
-                for (const [i, note, soon] of list) {
-                    if (i === null) {
-                        rows.push(el('div', { class: 'hud-task hud-skill-row off' }, el('span', { class: 'hud-task-icon' }, newSkillIcon(note.toLowerCase())), el('span', { class: 'hud-task-text' }, el('b', {}, note), el('small', {}, soon))));
-                        continue;
-                    }
-                    const level = base[i] ?? 1;
-                    total += level;
-                    const xp = exp[i] ?? 0;
-                    const from = XP_AT[level];
-                    const to = XP_AT[level + 1];
-                    const pct = level >= 99 ? 100 : Math.max(0, Math.min(100, ((xp - from) / (to - from)) * 100));
-                    const sub = i === 1 ? `${note}. Health ${now[3] ?? 10} of ${base[3] ?? 10}` : i === 6 ? `${note}. Tap for your spells` : note;
-                    const left = level >= 99 ? 'Mastered' : `${(to - xp).toLocaleString()} xp to level ${level + 1}`;
-                    const fill = el('i', {});
-                    fill.style.width = pct + '%';
-                    rows.push(
-                        el(
-                            i === 6 ? 'button' : 'div',
-                            { class: 'hud-task hud-skill-row', ...(i === 6 ? { onclick: () => openGroup('spells') } : {}) },
-                            el('span', { class: 'hud-task-icon' }, skillIcon(i) || icon('stats')),
-                            el('span', { class: 'hud-task-text' }, el('b', {}, SKILLS[i][0]), el('small', {}, sub), el('span', { class: 'hud-skill-bar', title: left }, fill), el('small', { class: 'hud-skill-left' }, left)),
-                            el('span', { class: 'hud-skill-level' }, String(level))
-                        )
+            const tiles = SKILL_GRID.map(i => {
+                if (typeof i === 'string') {
+                    const tile = el(
+                        'button',
+                        { class: 'hud-skilltile off', 'aria-label': i, onclick: () => ((skillPicked = i), renderSkills()) },
+                        el('span', { class: 'hud-skilltile-icon' }, newSkillIcon(i)),
+                        el('span', { class: 'hud-skilltile-lv' }, '-')
                     );
+                    if (skillPicked === i) tile.classList.add('on');
+                    return tile;
                 }
+                const level = base[i] ?? 1;
+                total += level;
+                const tile = el(
+                    'button',
+                    { class: 'hud-skilltile', 'aria-label': SKILLS[i][0], onclick: () => ((skillPicked = skillPicked === i && i === 6 ? 'spells' : i), skillPicked === 'spells' ? ((skillPicked = null), openGroup('spells')) : renderSkills()) },
+                    el('span', { class: 'hud-skilltile-icon' }, skillIcon(i) || icon('stats')),
+                    el('span', { class: 'hud-skilltile-lv' }, el('b', {}, String(now[i] ?? level)), '/', el('b', {}, String(level)))
+                );
+                if (skillPicked === i) tile.classList.add('on');
+                return tile;
+            });
+            tiles.push(el('div', { class: 'hud-skilltile hud-skilltile-total' }, el('span', {}, 'Total level:'), el('b', {}, String(total))));
+            // the picked skill's details, under the grid
+            let info = el('p', { class: 'hud-muted hud-skill-info' }, 'Tap a skill to see its xp.');
+            if (typeof skillPicked === 'string') {
+                const name = skillPicked[0].toUpperCase() + skillPicked.slice(1);
+                info = el('div', { class: 'hud-skill-info' }, el('b', {}, name), el('small', {}, notes[skillPicked] || 'Coming soon'));
+            } else if (typeof skillPicked === 'number') {
+                const i = skillPicked;
+                const level = base[i] ?? 1;
+                const xp = exp[i] ?? 0;
+                const to = XP_AT[level + 1];
+                const pct = level >= 99 ? 100 : Math.max(0, Math.min(100, ((xp - XP_AT[level]) / (to - XP_AT[level])) * 100));
+                const fill = el('i', {});
+                fill.style.width = pct + '%';
+                const extra = i === 1 ? ` Health ${now[3] ?? 10} of ${base[3] ?? 10}.` : i === 6 ? ' Tap Magic again for your spells.' : '';
+                info = el(
+                    'div',
+                    { class: 'hud-skill-info' },
+                    el('b', {}, SKILLS[i][0]),
+                    el('small', {}, `${notes[i] || ''}.${extra}`),
+                    el('small', {}, `XP: ${xp.toLocaleString()}` + (level >= 99 ? '' : `   Next level at: ${to.toLocaleString()}`)),
+                    el('span', { class: 'hud-skill-bar' }, fill),
+                    el('small', {}, level >= 99 ? 'Mastered' : `${(to - xp).toLocaleString()} xp to level ${level + 1}`)
+                );
             }
-            const keep = tasks.scrollTop;
-            tasks.replaceChildren(sheetHead('Skills'), el('p', { class: 'hud-muted hud-task-empty' }, `Total level ${total}`), ...rows);
-            tasks.scrollTop = keep;
+            tasks.replaceChildren(sheetHead('Skills'), el('div', { class: 'hud-skillgrid' }, ...tiles), info);
         };
         const renderTasks = () => {
             const job = townJob();

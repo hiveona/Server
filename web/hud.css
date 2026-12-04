@@ -2922,3 +2922,76 @@ html.bank-open .bot {
         animation: none;
     }
 }
+
+/* Skills sheet: the classic Stats tab grid, three tiles a row, "level/level" in yellow */
+#hud .hud-skillgrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    margin: 6px 0 10px;
+}
+
+#hud .hud-skilltile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: 44px;
+    padding: 4px 8px 4px 6px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: #ffff00;
+    font: inherit;
+    text-shadow: 1px 1px 0 #000;
+}
+
+#hud .hud-skilltile.on {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+#hud .hud-skilltile.off {
+    opacity: 0.55;
+}
+
+#hud .hud-skilltile-icon .hud-skill-icon {
+    width: 25px;
+    height: 27px;
+}
+
+.hud-skilltile-lv {
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.hud-skilltile-lv b {
+    font-weight: 400;
+}
+
+#hud .hud-skilltile-total {
+    grid-column: 1 / -1;
+    justify-content: center;
+    gap: 8px;
+    font-size: 15px;
+}
+
+.hud-skill-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 10px;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+}
+
+.hud-skill-info small {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+p.hud-skill-info {
+    background: none;
+    box-shadow: none;
+    text-align: center;
+}
