@@ -125,6 +125,7 @@ export default class World3D {
     static readonly MIN_DRAW_RADIUS: number = 25;
     static readonly MAX_DRAW_RADIUS: number = 50;
     static drawRadius: number = 25;
+    static zoomLimit: number = 2.0; // custom: how far the camera may zoom out; grows with the view distance so the edge stays out of sight
     private static visParams: { frustumStart: number; frustumEnd: number; pitchDistance: Int32Array; zoomScales: number[] } | null = null;
 
     static init(viewportWidth: number, viewportHeight: number, frustumStart: number, frustumEnd: number, pitchDistance: Int32Array, zoomScales: number[] = [1]): void {
@@ -145,19 +146,23 @@ export default class World3D {
             return;
         }
         this.drawRadius = radius;
-        // the far plane follows the view distance (6000 covers the original 25 tiles with the camera zoomed out)
-        Pix3D.farZ = Math.max(6000, radius * 128 + 2800);
         this.buildVisibility();
     }
 
 
     private static buildVisibility(): void {
+        const r: number = this.drawRadius;
+        // zoom out limit: 2.0 at the original 25 tiles, up to 3.5 at 50
+        this.zoomLimit = Math.round((2 + (r - this.MIN_DRAW_RADIUS) * 0.06) * 100) / 100;
+        // the far plane follows the view distance and the zoom (6000 covered the original 25 tiles at zoom 2)
+        Pix3D.farZ = Math.max(6000, r * 128 + (this.zoomLimit - 1) * 2800);
+        Pix3D.drawEdge = r * 128;
         const params = this.visParams;
         if (!params) {
             return;
         }
-        const { frustumStart, frustumEnd, pitchDistance, zoomScales } = params;
-        const r: number = this.drawRadius;
+        const { frustumStart, frustumEnd, pitchDistance } = params;
+        const minScale: number = Math.min(1, ...params.zoomScales);
         const size: number = r * 2 + 3;
         const matrix: boolean[][][][] = new TypedArray4d(9, 32, size, size, false);
         for (let pitch: number = 128; pitch <= 384; pitch += 32) {
@@ -174,16 +179,10 @@ export default class World3D {
                         const x: number = dx * 128;
                         const z: number = dz * 128;
 
-                        let visible: boolean = false;
-                        zoom: for (const scale of zoomScales) {
-                            const dist: number = (pitchDistance[pitchLevel] * scale) | 0;
-                            for (let y: number = -frustumStart; y <= frustumEnd; y += 128) {
-                                if (this.testPoint(x, z, dist + y)) {
-                                    visible = true;
-                                    break zoom;
-                                }
-                            }
-                        }
+                        // custom: the camera can sit anywhere from the closest to the furthest zoom, so test the whole range of heights at once
+                        const minY: number = ((pitchDistance[pitchLevel] * minScale) | 0) - frustumStart;
+                        const maxY: number = ((pitchDistance[pitchLevel] * this.zoomLimit) | 0) + frustumEnd;
+                        const visible: boolean = this.testColumn(x, z, minY, maxY);
                         matrix[pitchLevel][yawLevel][dx + r + 1][dz + r + 1] = visible;
                     }
                 }
@@ -230,17 +229,42 @@ export default class World3D {
     static addOccluder(level: number, type: number, minX: number, minY: number, minZ: number, maxX: number, maxY: number, maxZ: number): void {
         World3D.levelOccluders[level][World3D.levelOccluderCount[level]++] = new Occlude((minX / 128) | 0, (maxX / 128) | 0, (minZ / 128) | 0, (maxZ / 128) | 0, type, minX, maxX, minZ, maxZ, minY, maxY);
     }
-    private static testPoint(x: number, z: number, y: number): boolean {
-        const px: number = (z * this.sinEyeYaw + x * this.cosEyeYaw) >> 16;
-        const tmp: number = (z * this.cosEyeYaw - x * this.sinEyeYaw) >> 16;
-        const pz: number = (y * this.sinEyePitch + tmp * this.cosEyePitch) >> 16;
-        const py: number = (y * this.cosEyePitch - tmp * this.sinEyePitch) >> 16;
-        if (pz < 50 || pz > Pix3D.farZ) { // custom: far plane raised from 3500 for camera zoom and view distance
-            return false;
+    // custom: whether any point of the vertical line at (x, z), between heights minY and maxY, lands in the viewport.
+    // Same test as testPoint, but solved for the whole line: each viewport edge is a linear limit on the height.
+    private static testColumn(x: number, z: number, minY: number, maxY: number): boolean {
+        const sp: number = this.sinEyePitch / 65536;
+        const cp: number = this.cosEyePitch / 65536;
+        const px: number = (z * this.sinEyeYaw + x * this.cosEyeYaw) / 65536;
+        const tmp: number = (z * this.cosEyeYaw - x * this.sinEyeYaw) / 65536;
+        // pz(y) = y * sp + tmp * cp, py(y) = y * cp - tmp * sp; every limit below is a * y + b >= 0
+        const right: number = this.viewportRight - this.viewportCenterX;
+        const left: number = this.viewportLeft - this.viewportCenterX;
+        const bottom: number = this.viewportBottom - this.viewportCenterY;
+        const top: number = this.viewportTop - this.viewportCenterY;
+        const tc: number = tmp * cp;
+        const ts: number = tmp * sp;
+        const limits: number[] = [
+            sp, tc - 50, // in front of the near plane
+            -sp, Pix3D.farZ - tc, // before the far plane
+            right * sp, right * tc - 512 * px, // left of the right edge
+            -left * sp, 512 * px - left * tc, // right of the left edge
+            bottom * sp - 512 * cp, bottom * tc + 512 * ts, // above the bottom edge
+            512 * cp - top * sp, -512 * ts - top * tc // below the top edge
+        ];
+        let lo: number = minY;
+        let hi: number = maxY;
+        for (let i: number = 0; i < limits.length; i += 2) {
+            const a: number = limits[i];
+            const b: number = limits[i + 1];
+            if (a > 0) {
+                lo = Math.max(lo, -b / a);
+            } else if (a < 0) {
+                hi = Math.min(hi, -b / a);
+            } else if (b < 0) {
+                return false;
+            }
         }
-        const viewportX: number = this.viewportCenterX + (((px << 9) / pz) | 0);
-        const viewportY: number = this.viewportCenterY + (((py << 9) / pz) | 0);
-        return viewportX >= this.viewportLeft && viewportX <= this.viewportRight && viewportY >= this.viewportTop && viewportY <= this.viewportBottom;
+        return lo <= hi;
     }
 
     // ----

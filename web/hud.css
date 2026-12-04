@@ -2485,3 +2485,359 @@ html.bank-open .bot {
     min-width: 148px;
     justify-content: space-between;
 }
+
+/* auto-play scripts you can't run yet (level or tool missing) */
+#hud .hud-task.off {
+    opacity: 0.55;
+}
+
+/* ---------- minimap: big enough to read, a thin stone ring, symbols on small dark badges ---------- */
+#hud {
+    --map: clamp(104px, 30vh, 120px);
+}
+
+#hud.portrait {
+    --map: clamp(112px, 29vw, 132px);
+}
+
+#hud .hud-mapwrap,
+#hud:not(.portrait) .hud-mapwrap {
+    right: var(--r);
+    top: max(10px, env(safe-area-inset-top));
+}
+
+#hud:not(.portrait) .hud-xp {
+    right: calc(var(--r) + var(--map) + 12px);
+}
+
+#hud .hud-map {
+    padding: 3px;
+    box-shadow:
+        0 0 0 var(--px) var(--edge),
+        inset 0 0 0 var(--px) var(--stone-hi);
+    background: var(--stone);
+}
+
+#hud .hud-map-shade,
+#hud .hud-mm-icons {
+    inset: 3px;
+}
+
+#hud .hud-map-shade {
+    box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.45);
+}
+
+#hud .hud-you {
+    width: 14px;
+    height: 14px;
+    z-index: 1;
+}
+
+#hud .hud-north {
+    z-index: 2;
+}
+
+/* each symbol sits on a dark round badge so it reads on grass, roads and roofs alike;
+   the 12x12 art stays at whole pixels (12px, crisp on 2x and 3x screens) */
+#hud .hud-mm-icons .hud-mapicon {
+    width: 12px;
+    height: 12px;
+    margin: -8px 0 0 -8px;
+    padding: 2px;
+    border-radius: 50%;
+    background: rgba(18, 13, 8, 0.72);
+    box-shadow: 0 0 0 1px rgba(255, 236, 190, 0.45);
+    filter: none;
+}
+
+/* the item picked with "Use": a crisp white outline around the item itself, as the classic panel draws it */
+#hud .hud-slot.using .hud-slot-icon {
+    filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
+}
+
+/* the classic top-left action text ("Chop down Tree"), under the health bars so a cropped view can't hide it */
+.hud-tooltip {
+    position: absolute;
+    left: var(--l);
+    top: 60px;
+    max-width: calc(100% - var(--l) - var(--r) - var(--map) - 12px);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #fff;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000,
+        0 -1px 0 #000,
+        1px 0 0 #000;
+    pointer-events: none !important;
+}
+
+#hud.bank-open .hud-tooltip,
+#hud.window-open .hud-tooltip {
+    display: none;
+}
+
+/* ---------- shop: the bank's screen, with a price bar ---------- */
+#hud .hud-bank-slot.picked {
+    background: var(--on);
+    box-shadow: inset 0 0 0 var(--px) var(--accent);
+}
+
+.hud-shop-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px 10px;
+    margin: 8px 0;
+    padding: 8px 10px;
+    min-height: 56px;
+    box-sizing: border-box;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+}
+
+.hud-shop-bar > p {
+    grid-column: 1 / -1;
+    margin: 0;
+    font-family: inherit;
+}
+
+.hud-shop-pick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.hud-shop-pick > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.hud-shop-pick b {
+    font-weight: 400;
+    color: var(--accent);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.hud-shop-pick small {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.hud-shop-buy {
+    display: flex;
+    gap: 6px;
+}
+
+#hud .hud-shop-buy button {
+    min-width: 58px;
+    min-height: 44px;
+    padding: 0 8px;
+    border: none;
+    background: var(--on);
+    box-shadow:
+        inset 0 0 0 var(--px) var(--on-hi),
+        var(--bevel);
+    color: var(--accent);
+    font-size: 14px;
+}
+
+#hud.portrait .hud-shop-bar {
+    grid-template-columns: 1fr;
+    order: 3;
+}
+
+#hud.portrait .hud-shop-buy button {
+    flex: 1;
+}
+
+/* ---------- talk card: who, what they say, big answers; tap anywhere to continue ---------- */
+.hud-talk {
+    position: absolute;
+    left: var(--l);
+    right: var(--r);
+    bottom: calc(var(--b) + var(--dock-h));
+    max-height: 60%;
+    overflow-y: auto;
+    padding: 12px 14px;
+    box-sizing: border-box;
+}
+
+#hud:not(.portrait) .hud-talk {
+    left: 50%;
+    right: auto;
+    bottom: var(--b);
+    width: min(560px, calc(100% - var(--rail) - 2 * var(--l)));
+    transform: translateX(-50%);
+}
+
+.hud-talk.continue {
+    cursor: pointer;
+}
+
+.hud-talk-who {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+}
+
+.hud-talk-text p {
+    margin: 0 0 4px;
+    font-family: inherit;
+    font-size: 16px;
+    line-height: 1.35;
+    color: var(--ink);
+}
+
+.hud-talk-options {
+    display: grid;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+#hud .hud-talk-options button {
+    min-height: 46px;
+    padding: 6px 12px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    text-align: left;
+    font-size: 15px;
+    color: var(--ink);
+}
+
+.hud-talk-objs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+}
+
+#hud .hud-talk-obj {
+    display: grid;
+    justify-items: center;
+    gap: 6px;
+    padding: 10px 6px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font-size: 13px;
+}
+
+#hud .hud-talk-obj .hud-item-icon {
+    width: 48px;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+.hud-talk-next {
+    margin-top: 8px;
+    text-align: right;
+    font-size: 13px;
+    color: var(--muted);
+    animation: hud-talk-blink 1.4s ease-in-out infinite;
+}
+
+@keyframes hud-talk-blink {
+    50% {
+        opacity: 0.45;
+    }
+}
+
+/* while someone is talking, the strips and messages step aside */
+#hud.talk-open .hud-chatbar {
+    display: none;
+}
+
+.hud-shop-pick .hud-item-icon {
+    flex: none;
+    width: 36px;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+/* items you gain: icon and text with no box, bottom left above the game messages */
+.hud-loot {
+    position: absolute;
+    left: var(--l);
+    bottom: calc(var(--b) + 64px);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    pointer-events: none !important;
+}
+
+#hud:not(.portrait) .hud-loot {
+    bottom: calc(var(--b) + 56px);
+}
+
+.hud-loot-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    font-size: 14px;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000,
+        0 -1px 0 #000,
+        1px 0 0 #000;
+    animation: hud-loot-in 0.25s ease-out;
+    transition: opacity 0.35s;
+}
+
+.hud-loot-pill .hud-item-icon {
+    width: 26px;
+    filter: drop-shadow(1px 1px 0 rgba(0, 0, 0, 0.8));
+    height: auto;
+    image-rendering: pixelated;
+}
+
+.hud-loot-pill b {
+    color: var(--accent);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.hud-loot-pill.bump b {
+    animation: hud-loot-bump 0.3s ease-out;
+}
+
+.hud-loot-pill.out {
+    opacity: 0;
+}
+
+@keyframes hud-loot-in {
+    from {
+        opacity: 0;
+        transform: translateX(-12px);
+    }
+}
+
+@keyframes hud-loot-bump {
+    50% {
+        transform: scale(1.25);
+    }
+}
+
+#hud.panel-open .hud-loot,
+#hud.talk-open .hud-loot,
+#hud.tasks-open .hud-loot,
+#hud.more-open .hud-loot {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .hud-loot-pill,
+    .hud-loot-pill.bump b {
+        animation: none;
+    }
+}

@@ -892,15 +892,24 @@ export class Client extends GameShell {
                 distance[x] = (offset * sin) >> 16;
             }
 
-            // custom: precompute visibility for the whole zoom range so zooming never shows holes
-            World3D.init(512, 334, 500, 800, distance, [GameShell.CAMERA_ZOOM_MIN, 1, GameShell.CAMERA_ZOOM_MAX]);
-            // custom: view distance setting, saved by the page (web/fx.js) and changed live through setViewDistance
+            // custom: view distance, saved by the page (web/fx.js); set before init so the table is built once
             try {
                 World3D.setDrawRadius(Number(localStorage.getItem('singleplayer.viewDistance')) || World3D.MIN_DRAW_RADIUS);
             } catch {
                 /* storage unavailable */
             }
-            (globalThis as unknown as { setViewDistance: (tiles: number) => void }).setViewDistance = (tiles: number): void => World3D.setDrawRadius(tiles);
+            // custom: precompute visibility for the whole zoom range so zooming never shows holes
+            World3D.init(512, 334, 500, 800, distance, [GameShell.CAMERA_ZOOM_MIN, 1, 1.5, 2, 2.5, 3, GameShell.CAMERA_ZOOM_MAX]);
+            // custom: view distance setting, saved by the page (web/fx.js) and changed live through setViewDistance
+            const applyZoomLimit = (): void => {
+                GameShell.cameraZoomLimit = World3D.zoomLimit;
+                this.setZoom(this.cameraZoom);
+            };
+            applyZoomLimit();
+            (globalThis as unknown as { setViewDistance: (tiles: number) => void }).setViewDistance = (tiles: number): void => {
+                World3D.setDrawRadius(tiles);
+                applyZoomLimit();
+            };
             WordFilter.unpack(wordenc);
         } catch (err) {
             this.errorLoading = true;
@@ -4025,6 +4034,14 @@ export class Client extends GameShell {
             return;
         }
 
+        // custom: the title screen loads asynchronously, and on a slow first frame it can finish after login,
+        // tearing down the game's draw areas (the screen then stays on the loading picture). Put them back.
+        if (!this.areaViewport || !this.areaChatback || this.flameActive) {
+            this.unloadTitle();
+            this.areaChatback = null;
+            this.prepareGameScreen();
+        }
+
         if (this.redrawTitleBackground) {
             this.redrawTitleBackground = false;
             this.areaBackleft1?.draw(0, 11);
@@ -5525,8 +5542,11 @@ export class Client extends GameShell {
         }
     }
 
+    // the phone HUD draws this text itself (web/hud.js), because a cropped portrait view cuts off the top-left corner
+    hudTooltip: boolean = false;
+
     private drawTooltip(): void {
-        if (this.menuSize < 2 && this.objSelected === 0 && this.spellSelected === 0) {
+        if (this.hudTooltip || (this.menuSize < 2 && this.objSelected === 0 && this.spellSelected === 0)) {
             return;
         }
 
@@ -7036,6 +7056,7 @@ export class Client extends GameShell {
                 const zoom: number = this.in.g2();
                 const obj: ObjType = ObjType.get(objId);
                 Component.instances[com].model = obj.getInterfaceModel(50);
+                this.hudObj.set(com, objId);
                 Component.instances[com].xan = obj.xan2d;
                 Component.instances[com].yan = obj.yan2d;
                 Component.instances[com].zoom = ((obj.zoom2d * 100) / zoom) | 0;
@@ -8315,14 +8336,17 @@ export class Client extends GameShell {
     }
 
     // every text and button in an interface, with whether its script says it is active (unlocked tune, chosen option)
-    hudComs(rootId: number): { id: number; text: string | null; button: number; active: boolean }[] {
-        const out: { id: number; text: string | null; button: number; active: boolean }[] = [];
+    // the objects the server showed on interface models (IF_SETOBJECT), so the phone HUD can draw them as item icons
+    private hudObj: Map<number, number> = new Map();
+
+    hudComs(rootId: number): { id: number; text: string | null; button: number; active: boolean; type: number; obj: number; colour: number; hidden: boolean }[] {
+        const out: { id: number; text: string | null; button: number; active: boolean; type: number; obj: number; colour: number; hidden: boolean }[] = [];
         const walk = (id: number): void => {
             const com: Component | undefined = Component.instances[id];
             if (!com) {
                 return;
             }
-            out.push({ id, text: com.text, button: com.buttonType, active: this.executeInterfaceScript(com) });
+            out.push({ id, text: com.text, button: com.buttonType, active: this.executeInterfaceScript(com), type: com.comType, obj: com.model ? (this.hudObj.get(id) ?? -1) : -1, colour: com.colour, hidden: com.hide });
             if (com.childId) {
                 for (const child of com.childId) {
                     walk(child);

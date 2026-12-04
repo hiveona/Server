@@ -23,20 +23,18 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   the client's cache URLs to static files
 - `fx.js` draws the game through a cheap WebGL shader (one texture read per pixel): color grading, vignette,
   day/night. It only redraws when the game has drawn a new frame
-- Renderer: GPU (beta), in Menu > Options (phones) or the controls row (desktop). The 3D world is then drawn by WebGL2 at the
+- Renderer: GPU (the default; classic in Menu > Options on phones or the controls row on desktop). The 3D world is drawn by WebGL2 at the
   screen's real resolution (`webclient/src/graphics/GpuWorld.ts`). The client still walks the scene each frame to decide
   what's visible and what's under your finger, but stops painting pixels; it records each tile and model instead,
   and fills its 3D view with magenta. `fx.js` draws the recorded world with a depth buffer, textures and distance fog,
   then lays the client's picture over it with the magenta cut out (names, hitsplats, the interface).
   'Renderer: classic' is the default and keeps the 2004 software picture
-- `bot.js` / `bot.css` are auto-play, opened from the HUD's Tasks sheet. Set a goal (Woodcutting, Mining or Fishing to
-  a level, or collect N of an item) and it picks the best tree, rock or fishing spot for your level that is safe to reach
-  (`src/engine/AutoPlayKnowledge.ts` reads the game's own skill tables), uses the best tool in your bag or takes one from
-  the bank, swaps to a better tool and a better spot as you level, and banks what you gather. It never buys anything; if
-  it can't go on (no tool, no bait, low health, can't reach) it stops and says why. "Do something nearby" keeps the
-  simpler pick-a-target mode (also for fighting). A one-line strip under the status bars shows the goal, its runtime and
-  a Stop button (tap it for progress and XP/hr). The work runs inside the world (`src/engine/AutoPlay.ts`), driving the
-  same interactions a tap would. Tapping to walk or act stops it
+- `bot.js` / `bot.css` are auto-play scripts. The HUD's Tasks sheet lists one script per tree, rock, fishing spot and
+  monster found on the map ("Chop oaks", "Mine iron", "Net shrimps", "Fight cows"), grouped by skill. Each one shows the
+  level it needs, or whether the tool is missing from your bag and bank. Tap one and it starts: it plays live, banks
+  when the bag is full, uses only your own tools (bag, then bank), never buys anything, and stops and says why when it
+  can't go on. The list and the work live in the world (`src/engine/AutoPlay.ts`; `AutoPlayKnowledge.ts` reads the
+  game's skill tables)
 - `hud.js` / `hud.css` are the game's only interface ("Clean frame"), styled as pixel-art stonework (carved-stone panels,
   gold Pixelify Sans lettering from `fonts/`, 12x12 pixel icons). Only three thin bars (hitpoints, prayer, run energy; tap
   the energy bar to run), a small button-free round minimap (tap it for the world map, which holds zoom, minimap zoom and
@@ -44,7 +42,9 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   Bag opens the 7x4 tile inventory lifted off the classic panel; Menu fans out Gear (Equipment/Combat), Skills
   (Stats/Prayer/Magic), Tasks (the town job and the bot scripts), Map, Options, Music and the chat log. Options and Music
   are HUD sheets too: brightness, music and effect volume, renderer and fullscreen; now playing, area music or my pick,
-  and the track list. They press the classic tabs' buttons through the client (Client.hudAction, Client.hudComs). Every panel is the same stone card: above the thumb
+  and the track list. They press the classic tabs' buttons through the client (Client.hudAction, Client.hudComs). Shops use the bank's phone screen (tap an item for its price, then Buy or Sell 1/5/10). NPC dialogues and
+  "what would you like to make?" menus are a card above the thumb buttons, drawn from the chatbox interface's parts
+  (Client.hudComs): big answer buttons, item tiles, tap anywhere to continue. Every panel is the same stone card: above the thumb
   buttons in portrait, beside them in landscape. An active town job shows as a strip with its
   progress under the status box (the job varps are transmitted for this). Game messages are a few lines of text that fade.
   XP drops and level-ups use the game's own skill icons, cut out of the Stats tab once after login and kept in

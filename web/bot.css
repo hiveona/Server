@@ -253,7 +253,7 @@
 
 .bot-script {
     display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
+    grid-template-columns: 28px minmax(0, 1fr) auto;
     align-items: center;
     gap: 10px;
     text-align: left;
@@ -445,4 +445,15 @@
     color: var(--bot-dim);
     font-size: 12px;
     margin-bottom: 2px;
+}
+
+.bot-script.off {
+    opacity: 0.55;
+}
+
+.bot-go {
+    margin-left: auto;
+    color: var(--bot-gold);
+    font-weight: 700;
+    white-space: nowrap;
 }
