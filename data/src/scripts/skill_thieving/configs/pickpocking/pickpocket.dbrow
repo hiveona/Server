@@ -29,6 +29,7 @@ data=pocket,woman's pocket
 
 [pickpocket_farmer]
 table=pickpocket
+data=npc,wm_farmhand
 data=npc,farmer1
 data=level,10
 data=experience,145
@@ -40,6 +41,7 @@ data=pocket,farmer's pocket
 
 [pickpocket_warrior]
 table=pickpocket
+data=npc,wm_sellsword
 data=npc,warrior_woman
 data=npc,al_kharid_warrior
 data=level,25
@@ -52,6 +54,7 @@ data=pocket,warrior's pocket
 
 [pickpocket_rogue]
 table=pickpocket
+data=npc,wm_footpad
 data=npc,rogue
 data=level,32
 data=experience,365
@@ -67,6 +70,7 @@ data=pocket,rogue's pocket
 
 [pickpocket_guard]
 table=pickpocket
+data=npc,wm_guard
 data=npc,guard1
 data=npc,guard2
 data=npc,ardougne_guard
@@ -80,6 +84,7 @@ data=pocket,guard's pocket
 
 [pickpocket_knight_of_ardougne]
 table=pickpocket
+data=npc,wm_knight
 data=npc,knight_of_ardougne
 data=npc,knight_of_ardougne2
 data=level,55
@@ -104,6 +109,7 @@ data=pocket,watchman's pocket
 
 [pickpocket_paladin]
 table=pickpocket
+data=npc,wm_templar
 data=npc,paladin
 data=level,70
 data=experience,1518
@@ -139,6 +145,7 @@ data=pocket,gnome's pocket
 
 [pickpocket_hero]
 table=pickpocket
+data=npc,wm_champion
 data=npc,hero
 data=level,80
 data=experience,2733

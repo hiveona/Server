@@ -200,7 +200,11 @@
         anvil: { label: 'Anvil', px: ['............', '............', 'kkkkkkkkkkk.', 'kwwggggggGk.', '.kkgggggGGk.', '...kkgggkk..', '....kggGk...', '....kggGk...', '...kkggGkk..', '..kgggggGGk.', '..kkkkkkkkk.', '............'] },
         range: { label: 'Cooking range', px: ['...w...w....', '....w...w...', '...w...w....', '............', '.kkkkkkkkkk.', 'kkwggggggGkk', '.kgggggggGk.', '.kgggggggGk.', '..kGGGGGGk..', '...kkkkkk...', '..o.oyyo.o..', '..ooyooyoo..'] },
         fishing: { label: 'Fishing spot', px: ['............', '............', '...kkkkk....', '..kbbbbbk..k', '.kbwkbbbbkbk', '.kbbbbbbbbbk', '.kbbbbbbbkbk', '..kBBBBBk..k', '...kkkkk....', '............', '............', '............'] },
-        mine: { label: 'Rocks to mine', px: ['...kkkkkk...', '.kkgwwgggkk.', 'kggkknnkkggk', 'kGk.knnk.kGk', 'kk..knnk..kk', '....knnk....', '....knnk....', '....knNk....', '....knNk....', '....knNk....', '....kNNk....', '.....kk.....'] }
+        mine: { label: 'Rocks to mine', px: ['...kkkkkk...', '.kkgwwgggkk.', 'kggkknnkkggk', 'kGk.knnk.kGk', 'kk..knnk..kk', '....knnk....', '....knnk....', '....knNk....', '....knNk....', '....knNk....', '....kNNk....', '.....kk.....'] },
+        market: { label: 'Market', px: ['............', '.kkkkkkkkkk.', 'krrwwrrwwrrk', 'krrwwrrwwrrk', '.kkkkkkkkkk.', '..kn....nk..', '..kn....nk..', '.kkkkkkkkkk.', '.kyyoyybyyk.', '.kkkkkkkkkk.', '..kn....nk..', '..kk....kk..'] },
+        craft: { label: 'Crafting', px: ['............', '.........kk.', '....kkk.kgk.', '..kkyyykgk..', '.kyyYyykgk..', '.kyYyyYgkk..', '.kYyyYgkyk..', '.kyyYgkyyk..', '..kykgkyk...', '...kgkkk....', '..kgk.......', '..kk........'] },
+        herbs: { label: 'Herbalist', px: ['............', '....kkkk....', '....kwwk....', '.....kk.....', '....kwwk....', '....kwwk....', '...kwwwwk...', '..kbbbbbbk..', '.kbbwbbbbBk.', '.kbbbbbbBBk.', '..kBBBBBBk..', '...kkkkkk...'] },
+        agility: { label: 'Agility course', px: ['............', '.kk......kk.', '.knkkkkkknk.', '.knwkwkwknk.', '.knkwkwkwnk.', '.knwkwkwknk.', '.knkwkwkwnk.', '.knwkwkwknk.', '.knkkkkkknk.', '.knk....knk.', '.knk....knk.', '.kkk....kkk.'] }
     };
     const MAP_KINDS = Object.keys(MAP_ICONS);
     const mapIcon = kind => {
