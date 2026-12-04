@@ -629,7 +629,9 @@ class AutoPlayManager {
         for (const i of r.inputs) n = Math.min(n, Math.floor(this.total(bank, i.obj) / i.count));
         if (n <= 0) {
             const made = [...s.gainedById.entries()].filter(([id]) => r.products.includes(id)).reduce((t, [, c]) => t + c, 0);
-            this.stop(player, made > 0 ? `out of ${r.what}. Made ${made} this run.` : `you don't have ${r.what} in your bag or your bank.`);
+            const short = r.inputs.filter(i => this.total(bank, i.obj) < i.count).map(i => (ObjType.get(i.obj).name ?? 'item').toLowerCase());
+            const what = short.length ? short.join(' and ') : r.what;
+            this.stop(player, made > 0 ? `out of ${what}. Made ${made} this run.` : `you don't have ${r.what} in your bag or your bank.`);
             return false;
         }
         for (const i of r.inputs) {
@@ -1226,7 +1228,28 @@ class AutoPlayManager {
             s.walkGoal = null;
             return true;
         }
+        // a route around water, cliffs and walls, worked out once per trip (straight lines got stuck at rivers)
+        if (!s.walkGoal || s.walkGoal.x !== x || s.walkGoal.z !== z || !s.route.length) {
+            const r = findRoute(player.level, player.x, player.z, x, z);
+            s.route = r.path;
+            s.routeI = 0;
+            s.walkGoal = { x, z };
+            s.walkFrom = -1;
+            s.stuck = 0;
+        }
+        this.routeProgress(player, s);
+        const last = s.route.length - 1;
+        const end = s.route[last];
         const here = CoordGrid.packCoord(player.level, player.x, player.z);
+        if (Math.max(Math.abs(end.x - player.x), Math.abs(end.z - player.z)) <= 1) {
+            // as close as the route goes: near enough for the next step to open a door or gate on the way in
+            if (dist <= 12) {
+                s.walkGoal = null;
+                return true;
+            }
+            if (++s.stuck > 8) this.stop(player, `can't find a way to ${what}.`);
+            return false;
+        }
         if (s.walkFrom === here) {
             if (++s.stuck > 8) {
                 this.stop(player, `got stuck on the way to ${what}.`);
@@ -1236,20 +1259,10 @@ class AutoPlayManager {
             s.stuck = 0;
         }
         s.walkFrom = here;
-        let tx = x;
-        let tz = z;
-        const leg = 40;
-        if (dist > leg) {
-            tx = player.x + Math.round(((x - player.x) * leg) / dist);
-            tz = player.z + Math.round(((z - player.z) * leg) / dist);
-        }
-        if (s.stuck > 0) {
-            // jiggle sideways to get around whatever is in the way
-            tx += Math.round((Math.random() - 0.5) * 16 * s.stuck);
-            tz += Math.round((Math.random() - 0.5) * 16 * s.stuck);
-        }
+        // a leg of up to 20 tiles along the route; shorter when stuck, to step around whatever blocks it
+        const next = s.route[Math.min(last, s.routeI + Math.max(2, 20 >> s.stuck))];
         player.clearPendingAction();
-        player.queueWaypoints(findPath(player.level, player.x, player.z, tx, tz));
+        player.queueWaypoints(findPath(player.level, player.x, player.z, next.x, next.z));
         return false;
     }
 
