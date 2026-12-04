@@ -2240,6 +2240,17 @@ for (const c of clusters(
     const ores = ORES.filter(id => c.members.some(l => l.id === id)).map(id => ORE_NAME[id]);
     pois.push({ kind: 'mine', x: c.x, z: c.z, name: 'Rocks: ' + ores.join(', ') });
 }
+// stands of the better woodcutting trees (one icon per stand); plain trees are everywhere, so they get none
+const TREE_NAME: Record<number, string> = { [LOC.willow]: 'willow', [LOC.maple]: 'maple', [LOC.yew]: 'yew', [LOC.magic]: 'magic' };
+const GOOD_TREES = [LOC.willow, LOC.maple, LOC.yew, LOC.magic];
+for (const c of clusters(
+    locs.filter(l => GOOD_TREES.includes(l.id)),
+    5
+)) {
+    if (c.members.length < 3 && !c.members.some(l => l.id === LOC.magic)) continue;
+    const kinds = GOOD_TREES.filter(id => c.members.some(l => l.id === id)).map(id => TREE_NAME[id]);
+    pois.push({ kind: 'trees', x: c.x, z: c.z, name: 'Trees: ' + kinds.join(', ') });
+}
 // village names sit just north of each village on the world map
 const VILLAGE_NAMES = ['Brackenford', 'Gullhaven', 'Thornby'];
 const labels = VILLAGES.map(([vx, vz], i) => ({ x: ORIGIN_MX * 64 + C + vx, z: ORIGIN_MZ * 64 + C + vz + 20, name: VILLAGE_NAMES[i] }));

@@ -358,18 +358,23 @@ html.hud-on #hide-message {
     pointer-events: none;
 }
 
-/* symbols: a 12px pixel icon on a small stone badge, with a thumb-sized touch area */
+/* symbols: a 16x16 pixel badge drawn at 24px (whole device pixels on 2x screens), with a thumb-sized touch area */
 #hud .hud-wm-poi {
     position: absolute;
-    width: 18px;
-    height: 18px;
-    margin: -9px 0 0 -9px;
-    padding: 2px;
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    padding: 0;
     border: none;
-    background: rgba(33, 27, 19, 0.82);
-    box-shadow: 0 0 0 1px #0c0a07;
+    background: none;
     pointer-events: auto;
     display: flex;
+}
+
+#hud .hud-wm-poi .hud-mapicon {
+    width: 24px;
+    height: 24px;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
 }
 
 #hud .hud-wm-poi::before {
@@ -386,8 +391,8 @@ html.hud-on #hide-message {
 
 .hud-mapicon {
     display: block;
-    width: 12px;
-    height: 12px;
+    width: 16px;
+    height: 16px;
     flex: none;
 }
 
@@ -2583,17 +2588,13 @@ html.bank-open .bot {
     z-index: 2;
 }
 
-/* each symbol sits on a dark round badge so it reads on grass, roads and roofs alike;
-   the 12x12 art stays at whole pixels (12px, crisp on 2x and 3x screens) */
+/* each symbol carries its own coloured round badge so it reads on grass, roads and roofs alike;
+   the 16x16 art stays at whole pixels (16px, crisp on 2x and 3x screens) */
 #hud .hud-mm-icons .hud-mapicon {
-    width: 12px;
-    height: 12px;
+    width: 16px;
+    height: 16px;
     margin: -8px 0 0 -8px;
-    padding: 2px;
-    border-radius: 50%;
-    background: rgba(18, 13, 8, 0.72);
-    box-shadow: 0 0 0 1px rgba(255, 236, 190, 0.45);
-    filter: none;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6));
 }
 
 /* Skills sheet: one row per skill with its level and progress to the next */

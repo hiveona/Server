@@ -217,57 +217,66 @@
         music: ['.....#######', '.....#######', '.....#.....#', '.....#.....#', '.....#.....#', '.....#.....#', '.....#...###', '.....#..####', '...###..###.', '..####......', '..###.......', '............']
     };
 
-    // map symbols: original 12x12 pixel art in the stonework palette. Kinds match the points of interest that
-    // tools/worldgen/Generate.ts writes to worldmap/island.json; the order is the priority when symbols crowd together.
+    // map symbols: original 16x16 pixel art, a bold outlined silhouette on a round badge whose colour says what
+    // sort of place it is (blue storage, brown shops, charcoal workstations, purple magic, red people; gathering
+    // spots get their own colour); "k" pixels are the black outline round each part. Kinds match the points of interest
+    // that tools/worldgen/Generate.ts writes to worldmap/island.json; the order is the priority when symbols crowd.
     const MAP_COLOURS = {
-        k: '#17110b',
-        w: '#fff4d6',
-        y: '#f2c440',
-        Y: '#a8761c',
-        g: '#b4b8bc',
-        G: '#6c7076',
-        n: '#9a6430',
-        N: '#5e3c1c',
-        r: '#d8483a',
-        o: '#f08a24',
-        b: '#4f94dc',
-        B: '#2c5c9c',
-        p: '#a764d8',
-        P: '#6a3a96',
-        e: '#5cb84a',
-        E: '#2f7a28'
+        k: '#120d08',
+        w: '#ffffff',
+        y: '#ffd23f',
+        Y: '#c7841a',
+        g: '#dfe4ea',
+        G: '#8b949e',
+        H: '#545b64',
+        n: '#c58a4a',
+        N: '#7a4a22',
+        r: '#e8402c',
+        R: '#9c2418',
+        o: '#ff9b21',
+        b: '#9fe0ff',
+        B: '#3d8fe0',
+        p: '#e7b3ff',
+        P: '#9a52d6',
+        e: '#8ee05c',
+        E: '#3b9a2e',
+        s: '#f4c690',
+        c: '#5fd0c0'
     };
     const MAP_ICONS = {
-        bank: { label: 'Bank', px: ['............', '....kkkk....', '...kywyyk...', '...kYYYYk...', '..kkkkkkkk..', '.kyywyyyyyk.', '.kYYYYYYYYk.', '.kkkkkkkkkk.', '.kyyyyywyyk.', '.kYYYYYYYYk.', '.kkkkkkkkkk.', '............'] },
-        altar: { label: 'Altar', px: ['.....kk.....', '....kyyk....', 'kkkkyyyykkkk', 'kyyyywwyyyyk', '.kyyywwyyyk.', '..kyyyyyyk..', '.kyyykkyyyk.', '.kyykkkkyyk.', '..kk....kk..', 'kkkkkkkkkkkk', 'kwgggggggGGk', 'kkkkkkkkkkkk'] },
-        store: { label: 'General store', px: ['............', '...kk..kk...', '....kNNk....', '.....kk.....', '...kknnkk...', '..knnnnnnk..', '.knnwnnnnnk.', '.knwnnnnnnk.', '.knnnnnnnnk.', '.knnnnnnnNk.', '..kNnnnnNk..', '...kkkkkk...'] },
-        smithy: { label: 'Smithy', px: ['............', '....kkkk....', '..kkwgggkk..', '.kwggggggGk.', '.kgggggggGk.', '.kkkkggkkkk.', '.kgGkggkGGk.', '.kgGkggkGGk.', '.kggkggkgGk.', '..kgkggkGk..', '...kkkkkk...', '............'] },
-        clothes: { label: 'Clothes', px: ['............', '..kkk..kkk..', '.kbbbkkbbbk.', 'kbbbbbbbbbbk', 'kbbbbbbbbbbk', 'kkkbbbbbbkkk', '..kbbbbbBk..', '..kyyyyyyk..', '..kbbbbbBk..', '..kbbbbbBk..', '..kkkkkkkk..', '............'] },
-        bows: { label: 'Bows', px: ['.kk.........', '.kwnk.......', '.kw.nk......', '.kw..nk.....', '.kw...nk.k..', 'rrwnnnnnnggk', '.kw...nk.k..', '.kw..nk.....', '.kw.nk......', '.kwnk.......', '.kk.........', '............'] },
-        runes: { label: 'Runes', px: ['............', '...kkkkkk...', '..kpwppppk..', '.kpwyyypppk.', '.kppypyppPk.', '.kppyyypppk.', '.kppyypppPk.', '.kppypyppPk.', '.kppyppyPPk.', '..kpPPPPPk..', '...kkkkkk...', '............'] },
-        tackle: { label: 'Fishing tackle', px: ['.....kk.....', '....kwgk.kk.', '.....kgkkrrk', '.....kgkkwwk', '.....kgk.kk.', '.....kgk....', '.k...kgk....', 'kgk..kgk....', 'kggkkkgk....', '.kgggggk....', '..kkkkk.....', '............'] },
-        inn: { label: 'Inn', px: ['............', '..wwwwww....', '.kwwwwwwk...', '.kyyyyyyk...', '.kyyyyyykkk.', '.kyYyyyyk.k.', '.kyYyyyyk.k.', '.kyYyyyykkk.', '.kyYyyyyk...', '.kYYYYYYk...', '.kkkkkkkk...', '............'] },
-        notice: { label: 'Job board', px: ['............', 'kkkkkkkkkkkk', 'knnnnnnnnnNk', 'knwwwknwwwNk', 'knwkwknwkwNk', 'knwwwknwwwNk', 'knnnnnnnnnNk', 'kkkkkkkkkkkk', '..kNk..kNk..', '..kNk..kNk..', '..kNk..kNk..', '..kkk..kkk..'] },
-        quest: { label: 'Quest', px: ['............', '.kkkkkkkkk..', 'kwwwwwwwwwk.', '.kwGGGGGwk..', '.kwwwwwwwk..', '.kwGGGGwwk..', '.kwwwwwwwk..', '.kwGGGGGwk..', '.kwwwwwrrk..', 'kwwwwwwrrwk.', '.kkkkkkkkk..', '............'] },
-        furnace: { label: 'Furnace', px: ['............', '....kkkk....', '..kknnnNkk..', '.knnNnnnNnk.', '.knkkkkkknk.', '.knkkookknk.', '.knkoyyoknk.', '.kNkoywoknk.', '.knkooooknk.', '.kNnkkkknNk.', 'kkkkkkkkkkkk', '............'] },
-        anvil: { label: 'Anvil', px: ['............', '............', 'kkkkkkkkkkk.', 'kwwggggggGk.', '.kkgggggGGk.', '...kkgggkk..', '....kggGk...', '....kggGk...', '...kkggGkk..', '..kgggggGGk.', '..kkkkkkkkk.', '............'] },
-        range: { label: 'Cooking range', px: ['...w...w....', '....w...w...', '...w...w....', '............', '.kkkkkkkkkk.', 'kkwggggggGkk', '.kgggggggGk.', '.kgggggggGk.', '..kGGGGGGk..', '...kkkkkk...', '..o.oyyo.o..', '..ooyooyoo..'] },
-        fishing: { label: 'Fishing spot', px: ['............', '............', '...kkkkk....', '..kbbbbbk..k', '.kbwkbbbbkbk', '.kbbbbbbbbbk', '.kbbbbbbbkbk', '..kBBBBBk..k', '...kkkkk....', '............', '............', '............'] },
-        mine: { label: 'Rocks to mine', px: ['...kkkkkk...', '.kkgwwgggkk.', 'kggkknnkkggk', 'kGk.knnk.kGk', 'kk..knnk..kk', '....knnk....', '....knnk....', '....knNk....', '....knNk....', '....knNk....', '....kNNk....', '.....kk.....'] },
-        craft: { label: 'Crafting', px: ['............', '.........kk.', '....kkk.kgk.', '..kkyyykgk..', '.kyyYyykgk..', '.kyYyyYgkk..', '.kYyyYgkyk..', '.kyyYgkyyk..', '..kykgkyk...', '...kgkkk....', '..kgk.......', '..kk........'] },
-        herbs: { label: 'Herbalist', px: ['............', '....kkkk....', '....kwwk....', '.....kk.....', '....kwwk....', '....kwwk....', '...kwwwwk...', '..kbbbbbbk..', '.kbbwbbbbBk.', '.kbbbbbbBBk.', '..kBBBBBBk..', '...kkkkkk...'] },
-        farm: { label: 'Farm', px: ['............', '.kkk....kkk.', 'keeek..keeek', 'keeeEkkEeeek', '.kkeEkkEekk.', '...kkEEkk...', '....kEEk....', '....kEEk....', '..kkkEEkkk..', '.knnnnnnnnk.', 'knNnnNnnNnnk', '.kkkkkkkkkk.'] }
+        chest: { label: 'Storage chest', bg: '#2a4f8c', px: ['................', '................', '................', '...kkkkkkkkkk...', '..knnnnnnnnnnk..', '.knwnnnnnnnnnNk.', '.knnnnnnnnnnnNk.', '.kYYYYYyyYYYYYk.', '.knnnnnywnnnnNk.', '.knnnnnyynnnnNk.', '.knnnnnnnnnnnNk.', '.kNNNNNNNNNNNNk.', '..kkkkkkkkkkkk..', '................', '................', '................'] },
+        bank: { label: 'Bank', bg: '#2a4f8c', px: ['................', '......kkkk......', '.....kyyyyk.....', '....kywwyyyk....', '....kywyyyYk....', '....kyyyyyYk....', '....kyyyyYYk....', '..kkkkYYYYkkkk..', '.kyyyykkkkyyyyk.', 'kywwyyykkywwyyyk', 'kywyyyYkkywyyyYk', 'kyyyyyYkkyyyyyYk', 'kyyyyYYkkyyyyYYk', '.kYYYYk..kYYYYk.', '..kkkk....kkkk..', '................'] },
+        camp: { label: 'Camp', bg: '#a0302a', px: ['................', '.......kk.......', '......kyyk......', '.....kyyyok.....', '....koyyyook....', '....koyywyok....', '...kooywwyook...', '....koyyyyok....', '...kkkkkkkkk....', '..kNnnnnnnnNk...', '...kkkkkkkkkNk..', '...knnnnnnnNk...', '..kNnnnnnnnNk...', '...kkkkkkkkk....', '................', '................'] },
+        altar: { label: 'Altar', bg: '#5b2c8c', px: ['........k.......', '.......kpk......', '......kpppk.....', '.....kpwpPpk....', '.....kpwwPpk....', '....kpppwPPpk...', '.....kppPPpk....', '......kkkkk.....', '..kkkkkkkkkkkk..', '.kggggggggggggk.', '.kgGGGGGGGGGGHk.', '..kgGkkkkkkGHk..', '..kgGk....kGHk..', '..kHHk....kHHk..', '...kk......kk...', '................'] },
+        furnace: { label: 'Furnace', bg: '#3c3f45', px: ['................', '................', '................', '......kkkk......', '....kkggggkk....', '...kggggggGGk...', '..kgggGGGGGGHk..', '..kgggkkkkGGHk..', '..kggkooookGHk..', '..kggkoyyokGHk..', '..kggkyyyykGHk..', '..kgGHHHHHHHHk..', '...kkkkkkkkkk...', '................', '................', '................'] },
+        anvil: { label: 'Anvil', bg: '#3c3f45', px: ['................', '................', '................', '..kkkkkkkkkkkk..', '.kggggggggggggk.', '..kwwgggggggGHk.', '...kkGgggggGHk..', '.....kgggGGHk...', '.....kggGGHk....', '....kggggGGHk...', '...kgGGGGGGHHk..', '....kkkkkkkkk...', '................', '................', '................', '................'] },
+        range: { label: 'Cooking range', bg: '#3c3f45', px: ['.....k...k......', '....kwk.kwk.....', '.....kwk.kwk....', '....kwk.kwk.....', '...kkkkkkkkkk...', '..kggggggggggk..', '..kGwgggggggHk..', '..kGgggggggGHk..', '...kGGGGGGGHk...', '....kHHHHHHk....', '.....kkkkkkk....', '....kokkokkok...', '...koyooyooyk...', '...koyyoyyyok...', '....kkkkkkkk....', '................'] },
+        fishing: { label: 'Fishing spot', bg: '#1f6fb8', px: ['................', '................', '................', '................', '........kk......', '.....kkkbbk.k...', '...kkbbbbbbkbk..', '..kbbwkbbbbbbk..', '.kbbbbbbbbbbk...', '..kbbwwwwbbbbk..', '...kkwwwwbbkbk..', '.....kkkbbk.k...', '........kk......', '................', '................', '................'] },
+        mine: { label: 'Rocks to mine', bg: '#6a5640', px: ['................', '................', '...kkkkk........', '..kgggggk.......', '.kgwgggGGk......', '.kggkkkGGGk.....', '.kgk...knGGk....', '..k...knnkGGk...', '.....knnk.kGk...', '....knnk...k....', '...knnk.........', '..knnk..........', '.knNk...........', '..kk............', '................', '................'] },
+        trees: { label: 'Trees', bg: '#2c6e2a', px: ['................', '......kkkk......', '....kkeeeekk....', '...keeweeeeek...', '..keewweeeeeEk..', '..keeeeeeeeEEk..', '..keeeeeeeEEEk..', '...keeeeEEEEk...', '....kEEkkEEk....', '.....kknNkk.....', '......knNk......', '......kkkk......', '.....kNNNNk.....', '......kkkk......', '................', '................'] },
+        herbs: { label: 'Herbs', bg: '#2c6e2a', px: ['................', '.....kkk........', '....keeek.......', '...keweeek......', '...keeeeEkkk....', '....keEEkkeek...', '.....kEkkeeek...', '..kkkkEkEeEk....', '.keeekEEkkk.....', '.keweEkk........', '..keEkEk........', '...kk.k.........', '................', '................', '................', '................'] },
+        farm: { label: 'Farm', bg: '#2c6e2a', px: ['................', '...kk.....kk....', '..keekk.kkeek...', '..keweEkeewek...', '...keeEEEeEk....', '....kkEEkkk.....', '.....kEk........', '.....kEk........', '......k.........', '.....kkkkkk.....', '...kknnnnnnkk...', '..knnnnnnnnnNk..', '.knnNnnnNnnnNNk.', '..kkkkkkkkkkkk..', '................', '................'] },
+        craft: { label: 'Crafting', bg: '#8a4a1c', px: ['................', '................', '...kkkkkkk....k.', '..knnnnnnnk..kgk', '...krrrrrk..kgk.', '...krwrrRk.kgk..', '...krrrrRkkgk...', '...krwrrRkgk....', '...krrrrRkk.....', '..knnnnnnnk.....', '...kkkkkkk......', '................', '................', '................', '................', '................'] },
+        hermit: { label: 'Hermit', bg: '#a0302a', px: ['................', '................', '......kkkk......', '.....knnnnk.....', '....knnnnnNk....', '...knnssssnNk...', '...knskssksNk...', '...knssssssNk...', '...knnswwsnNk...', '..knnnswwsnnNk..', '.knnnnnwwnnnnNk.', '.knnnnnnnnnnnNk.', '..kkkkkkkkkkkk..', '................', '................', '................'] },
+        store: { label: 'General store', bg: '#8a4a1c', px: ['................', '......k.k.......', '.....kNkNk......', '......kNk.......', '.....knNnk......', '....knnnnnkk....', '...knwnnnnnNk...', '...knwnnnnnNk...', '...knnnnnnnNk...', '...knnnnnnNNk...', '....kNNNNNNk....', '.....kkkkkk.....', '................', '................', '................', '................'] },
+        smithy: { label: 'Armour and weapons', bg: '#8a4a1c', px: ['................', '...........kk...', '..........kwwk..', '.........kwwgk..', '........kwwgk...', '.......kwwgk....', '......kwwgk.....', '...k.kwwgk......', '..kYkwwgk.......', '..kYYwgk........', '...kYYk.........', '..knNYYk........', '.knNkkYk........', '..kk..k.........', '................', '................'] },
+        clothes: { label: 'Clothes', bg: '#8a4a1c', px: ['................', '................', '................', '....kkk..kkk....', '...kBBBkkBBBk...', '..kBBBBBBBBBBk..', '..kBBBBBBBBBBk..', '...kkBBbbBBkk...', '....kBBBBBBk....', '....kyyyyyyk....', '....kBBBBBBk....', '....kBBBBBBk....', '.....kkkkkk.....', '................', '................', '................'] },
+        bows: { label: 'Bows', bg: '#8a4a1c', px: ['................', '.....kk.........', '....knnk........', '.....knnk.......', '......knnk......', '......kwnnk.....', '..k...kwknnk....', '.krkkkkkkkkkkk..', '.krrggggggggggk.', '.krkkkkkkkkkkk..', '..k...kwnnk.....', '......knnk......', '.....knnk.......', '....knnk........', '.....kk.........', '................'] },
+        runes: { label: 'Runes', bg: '#5b2c8c', px: ['................', '................', '.....kkkkkk.....', '....kggggggk....', '...kgGGGGGGHk...', '..kgGGGpGGGGHk..', '..kgGGpwpGGGHk..', '..kgGpwwwpGGHk..', '..kgGGpwpGGGHk..', '..kgGGGpGGGGHk..', '...kgGGGGGGHk...', '....kHHHHHHk....', '.....kkkkkk.....', '................', '................', '................'] },
+        tackle: { label: 'Fishing tackle', bg: '#8a4a1c', px: ['................', '..........kk....', '.........krrk...', '........kkrrk...', '.......kgkkk....', '.......kgkk.....', '.......kgk......', '.......kgk......', '....kk.kgk......', '...kggkkgk......', '....kgGkgk......', '.....kGGGk......', '......kkk.......', '................', '................', '................'] },
+        inn: { label: 'Inn', bg: '#a0302a', px: ['................', '................', '...kkkkkkk......', '..kwwwwwwwk.....', '..kwwwwwwwwk....', '..kyyyyyyykkk...', '..kywyyyyyNNNk..', '..kywyyyyykkNk..', '..kywyyyyykkNk..', '..kywyyyyyNNNk..', '..kyyyyyyykkk...', '..kYYYYYYYk.....', '...kkkkkkk......', '................', '................', '................'] },
+        notice: { label: 'Job board', bg: '#8a4a1c', px: ['................', '................', '..kkkkkkkkkkkk..', '.knnnnnnnnnnnnk.', '.knwwwwnnwwwwNk.', '.knwGGwnnwwwwNk.', '.knwwwwnnwGGwNk.', '.knwGGwnnwwwwNk.', '.knwwwwnnnnnnNk.', '.kNNkNNNNNNkNNk.', '..kkNkkkkkkNkk..', '...kNk....kNk...', '...kNk....kNk...', '....k......k....', '................', '................'] },
+        quest: { label: 'Quest', bg: '#a0302a', px: ['................', '.......kkk......', '......kyyyk.....', '.....kyyyyyk....', '.....kyyyyyk....', '.....kyyyyyk....', '......kyyyk.....', '......kyyyk.....', '.......kyk......', '........k.......', '.......kk.......', '......kyyk......', '.....kyyyyk.....', '......kyyk......', '.......kk.......', '................'] }
     };
     const MAP_KINDS = Object.keys(MAP_ICONS);
     const mapIcon = kind => {
         const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-        s.setAttribute('viewBox', '0 0 12 12');
+        s.setAttribute('viewBox', '0 0 16 16');
         s.setAttribute('aria-hidden', 'true');
-        s.setAttribute('shape-rendering', 'crispEdges');
         s.classList.add('hud-mapicon');
-        let rects = '';
+        let rects = `<circle cx="8" cy="8" r="7.6" fill="${MAP_ICONS[kind].bg}" stroke="#120d08" stroke-width="0.8"/><g shape-rendering="crispEdges">`;
         MAP_ICONS[kind].px.forEach((row, y) => [...row].forEach((c, x) => MAP_COLOURS[c] && (rects += `<rect x="${x}" y="${y}" width="1" height="1" fill="${MAP_COLOURS[c]}"/>`)));
-        s.innerHTML = rects;
+        s.innerHTML = rects + '</g>';
         return s;
     };
 
