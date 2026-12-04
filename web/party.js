@@ -78,6 +78,7 @@
     let lastList = 0;
     let error = '';
     let lastKey = '';
+    let rosterSent = false;
 
     const showToast = text => {
         toast.textContent = text;
@@ -88,7 +89,7 @@
 
     // what a character is up to, in a word
     const doing = m => {
-        if (!m.online) return 'Away';
+        if (!m.online) return '…'; // coming in
         if (!m.script) return 'Idle';
         if (m.phase === 'to_bank' || m.phase === 'banking') return 'Bank';
         if (m.phase === 'walking' || m.phase === 'returning') return 'Walk';
@@ -241,15 +242,17 @@
     const tick = () => {
         const c = window.gameClient;
         const ingame = !!(c && c.ingame);
-        if (ingame && !wasIngame) {
-            // tell the world who is in the party; it logs the others in alongside you
+        // tell the world who is in the party as soon as it's up, so everyone loads in together with you
+        // (and again on logging in, in case you came back as someone else)
+        if ((window.singlePlayerWorldUp && !rosterSent) || (ingame && !wasIngame)) {
             const me = safe(window.singlePlayerName ? window.singlePlayerName() : '');
             let names = loadNames().map(safe).filter(Boolean);
             if (me && !names.includes(me)) names.unshift(me);
             names = [...new Set(names)].slice(0, MAX);
             saveNames(names);
-            // and which scripts were running, so everyone picks up where they left off
-            send({ type: 'roster', names, scripts: loadRuns() });
+            // the first time, also which scripts were running, so everyone picks up where they left off
+            send({ type: 'roster', names, me, scripts: rosterSent ? undefined : loadRuns() });
+            rosterSent = true;
             lastList = performance.now();
         }
         wasIngame = ingame;
