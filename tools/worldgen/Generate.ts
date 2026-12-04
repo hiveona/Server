@@ -94,8 +94,24 @@ const LOC = {
     anvil: 2783,
     furnace: 2781,
     range: 2728,
-    well: 884
+    well: 884,
+    // skills (see "skills" below)
+    essence: 2491,
+    spinningWheel: 2644,
+    pottersWheel: 2642,
+    potteryOven: 2643,
+    sandPit: 2645,
+    flax: 2646,
+    stalls: [2561, 635, 2560, 2563, 2565, 2564, 2562], // baker, tea, silk, fur, silver, spice, gem
+    // worldgen/configs/skills.loc
+    agilityWall: 3388,
+    agilityNet: 3389,
+    agilityPipe: 3390,
+    agilityRocks: 3391,
+    agilityStile: 3392
 };
+// rune altars: [name, loc, level]. Each stands in the open as a shrine (skill_runecraft/configs/runecraft.loc)
+const RUNE_ALTARS = { air: 2478, mind: 2479, water: 2480, earth: 2481, fire: 2482, body: 2483, cosmic: 2484, law: 2485, nature: 2486, chaos: 2487, death: 2488 };
 const TREES = [LOC.tree, LOC.tree2, LOC.oak, LOC.willow, LOC.maple, LOC.yew, LOC.magic, LOC.dead, LOC.pine, LOC.bigPine, LOC.snowPine, LOC.snowPine2, LOC.deadLarge, LOC.deadThin, LOC.deadTwisted];
 const ORES = [LOC.copper, LOC.tin, LOC.clay, LOC.iron, LOC.silver, LOC.coal, LOC.gold, LOC.mithril, LOC.adamant, LOC.rune];
 // decoration: ground cover (shape 22, can share a tile) and small scenery
@@ -148,7 +164,9 @@ const SIZE: Record<number, number> = {
     720: 3,
     306: 3,
     [LOC.furnace]: 3,
-    [LOC.well]: 2
+    [LOC.well]: 2,
+    [LOC.essence]: 5,
+    [LOC.sandPit]: 2
 };
 
 // npcs
@@ -189,11 +207,25 @@ const NPC = {
     marta: 1025,
     rosalind: 1026,
     nell: 1027,
-    saltfish: 316,
-    freshfish: 309,
-    rarefish: 312
+    // fishing spots that stay put (worldgen/configs/skills.npc); the old world's spots wander off to its own waters
+    saltfish: 1028,
+    freshfish: 1029,
+    rarefish: 1030,
+    deepfish: 1031,
+    // pockets to pick, and the skill shopkeepers (worldgen/configs/skills.npc)
+    farmhand: 1032,
+    sellsword: 1033,
+    footpad: 1034,
+    guard: 1035,
+    knight: 1036,
+    warden: 1037,
+    champion: 1038,
+    hesper: 1039,
+    sorrel: 1040,
+    tanner: 804,
+    chaosDruid: 181
 };
-const FISH = [NPC.saltfish, NPC.freshfish, NPC.rarefish];
+const FISH = [NPC.saltfish, NPC.freshfish, NPC.rarefish, NPC.deepfish];
 
 // ---------------------------------------------------------------- noise
 function rng(seed: number) {
@@ -982,6 +1014,14 @@ const folk = (v: P, n: number) => {
     // cottages along the street
     cottage(v, 4, 8, 6, 5, STYLE.timber, ['w', 2]);
     cottage(v, 5, 15, 5, 4, STYLE.plaster, ['w', 1]);
+    // Hesper's workshop east of the store: spinning, sewing and pottery under one roof
+    vb(v, 14, -9, 21, -4, STYLE.timber, [['w', 2]]);
+    vp(v, 20, -8, LOC.spinningWheel, 3);
+    vp(v, 18, -5, LOC.pottersWheel);
+    vp(v, 15, -6, LOC.potteryOven, 0, 1, 2);
+    vp(v, 20, -5, BLD.crate);
+    vn(v, 17, -7, NPC.hesper);
+    vpoi(v, 'craft', 17, -6, "Hesper's workshop");
     cottage(v, -9, 18, 5, 4, STYLE.timber, ['e', 2]);
     cottage(v, -8, -22, 6, 4, STYLE.timber, ['e', 1]);
     cottage(v, 5, -21, 5, 5, STYLE.plaster, ['w', 3]);
@@ -1030,7 +1070,12 @@ const folk = (v: P, n: number) => {
     // fishermen's cottages
     cottage(v, 11, -4, 5, 4, STYLE.plaster, ['w', 1]);
     cottage(v, -22, -7, 5, 4, STYLE.timber, ['n', 2]);
-    cottage(v, 12, 9, 5, 5, STYLE.timber, ['w', 2]);
+    // the tannery: hides in, leather out
+    vb(v, 12, 9, 16, 13, STYLE.timber, [['w', 2]]);
+    vp(v, 15, 12, BLD.barrel, rand() < 0.5 ? 0 : 2);
+    vp(v, 13, 12, BLD.crate);
+    vn(v, 14, 11, NPC.tanner);
+    vpoi(v, 'craft', 14, 11, 'Tannery');
     cottage(v, -4, 13, 5, 4, STYLE.plaster, ['e', 1]);
     folk(v, 3);
     // the jetty: from the shore below the lane, out into the bay
@@ -1089,10 +1134,25 @@ const folk = (v: P, n: number) => {
     vpoi(v, 'runes', -14, -9, 'Rune shop');
     // cottages
     cottage(v, 6, -11, 5, 4, STYLE.timber, ['n', 2]);
-    cottage(v, 14, -10, 5, 5, STYLE.plaster, ['n', 2]);
+    // Sorrel the herbalist, in the white cottage
+    vb(v, 14, -10, 18, -6, STYLE.plaster, [['n', 2]]);
+    vp(v, 15, -9, BLD.table, rand() < 0.5 ? 0 : 2);
+    vp(v, 17, -9, BLD.barrel);
+    vn(v, 16, -8, NPC.sorrel);
+    vpoi(v, 'herbs', 16, -8, "Sorrel's herbs");
     cottage(v, -24, -4, 5, 4, STYLE.timber, ['n', 2]);
     folk(v, 3);
 }
+
+// ---- skills: people in the villages whose pockets can be picked (the rest of the skill sites are further down)
+vn(BRACKENFORD, 2, -15, NPC.guard);
+vn(BRACKENFORD, -1, 13, NPC.guard);
+vn(BRACKENFORD, -8, -11, NPC.sellsword); // drinking in the Bracken Arms
+vn(GULLHAVEN, 3, 3, NPC.guard);
+vn(GULLHAVEN, -5, -10, NPC.footpad);
+vn(GULLHAVEN, 12, -10, NPC.footpad);
+vn(THORNBY, 5, 1, NPC.guard);
+vn(THORNBY, -12, 2, NPC.sellsword);
 
 // paths from every door out to the nearest lane
 for (const d of doorways) {
@@ -1159,7 +1219,8 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
         const a = (i / 9) * Math.PI * 2;
         scatter(Math.round(hx + Math.cos(a) * 6), Math.round(hz + Math.sin(a) * 6), i % 3 === 2 ? LM.brokenPillar : LM.pillar, i % 4);
     }
-    scatter(hx, hz, BLD.altar, 0); // the old stone table in the middle
+    prop(hx - 1, hz - 1, RUNE_ALTARS.air, 0, 3, 3); // the air altar hums in the middle of the ring
+    poi('altar', hx, hz, 'Air altar (level 1)');
 }
 
 // the woodcutter's lodge in Thornwood, where the west road ends
@@ -1206,13 +1267,9 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
     clearSite(kx + 8, kz + 8, 14);
     ruin(kx, kz, kx + 16, kz + 16, LM.castleWall, 0.7, FLOOR.oldbrick);
     ruin(kx + 5, kz + 5, kx + 11, kz + 11, LM.castleWall, 0.6);
-    for (const [px, pz] of [
-        [2, 2],
-        [14, 2],
-        [2, 14],
-        [14, 14]
-    ] as P[])
-        scatter(kx + px, kz + pz, pick([LM.pillar, LM.brokenPillar]));
+    for (const [px, pz] of [[2, 2], [14, 2], [2, 14], [14, 14]] as P[]) scatter(kx + px, kz + pz, pick([LM.pillar, LM.brokenPillar]));
+    prop(kx + 6, kz + 6, RUNE_ALTARS.death, 0, 3, 3); // the death altar, in the heart of the keep
+    poi('altar', kx + 7, kz + 7, 'Death altar (level 65)');
     for (let i = 0; i < 6; i++) putNpc(C + kx + 2 + ((i * 5) % 13), C + kz + 3 + ((i * 7) % 11), i < 2 ? NPC.greaterDemon : i < 4 ? NPC.lesserDemon : NPC.blackKnight);
 }
 
@@ -1425,6 +1482,211 @@ const field: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false))
         landmarkLabels.push({ x: mid, z: z + 6, name: 'Broken bridge' });
     }
 }
+
+// ================================================================ skills
+// Everything a skill needs that the wild land does not give by itself: a market to steal from, flax and
+// sand, the runestone quarry and the rune shrines, three agility courses, sure veins of the rarer ores,
+// and a few people and beasts. It has its own random stream and only ever takes free ground, so it can
+// be changed without moving anything else on the island.
+const srand = rng(SEED ^ 0x5c111);
+const sint = (n: number) => Math.floor(srand() * n);
+const skillSites: { name: string; x: number; z: number }[] = [];
+// the nearest spot to (dx,dz) with r tiles of free, dry ground all round, away from roads and villages
+const findSite = (name: string, dx: number, dz: number, r: number): P => {
+    const ok = (cx: number, cz: number) => {
+        if (cx - r < 8 || cz - r < 8 || cx + r >= N - 8 || cz + r >= N - 8) return false;
+        if (townDist(cx, cz) < TOWN_R + r + 2) return false;
+        for (let x = cx - r - 1; x <= cx + r + 1; x++) for (let z = cz - r - 1; z <= cz + r + 1; z++) if (isWater(x, z) || used[x][z] || overlay[x][z] || onRoad[x][z] || roofed[x][z]) return false;
+        return true;
+    };
+    for (let ring = 0; ring < 60; ring++) {
+        for (let ox = -ring; ox <= ring; ox++) {
+            for (let oz = -ring; oz <= ring; oz++) {
+                if (Math.max(Math.abs(ox), Math.abs(oz)) !== ring) continue;
+                if (ok(C + dx + ox, C + dz + oz)) {
+                    clearSite(dx + ox, dz + oz, r);
+                    skillSites.push({ name, x: dx + ox, z: dz + oz });
+                    return [dx + ox, dz + oz];
+                }
+            }
+        }
+    }
+    throw new Error(`no room for ${name}`);
+};
+// the nearest free tile (or square of tiles) to a spot
+const nearFree = (dx: number, dz: number, size = 1): P | null => {
+    for (let ring = 0; ring < 30; ring++) {
+        for (let ox = -ring; ox <= ring; ox++) {
+            for (let oz = -ring; oz <= ring; oz++) {
+                if (Math.max(Math.abs(ox), Math.abs(oz)) !== ring) continue;
+                const x = C + dx + ox;
+                const z = C + dz + oz;
+                if (free(x, z, size) && !onRoad[x][z] && !roofed[x][z]) return [dx + ox, dz + oz];
+            }
+        }
+    }
+    return null;
+};
+// people and beasts near a spot, each on free ground of its own
+const settle = (dx: number, dz: number, id: number, count: number, spread: number) => {
+    for (let i = 0; i < count; i++) {
+        const at = nearFree(dx + sint(spread * 2 + 1) - spread, dz + sint(spread * 2 + 1) - spread);
+        if (!at) continue;
+        npcs.push({ x: C + at[0], z: C + at[1], id });
+        used[C + at[0]][C + at[1]] = true;
+    }
+};
+// a prop or person inside a cleared site
+const sprop = (dx: number, dz: number, id: number, angle = 0, w = 1, l = 1) => prop(dx, dz, id, angle, w, l);
+const sfolk = (dx: number, dz: number, id: number) => npcs.push({ x: C + dx, z: C + dz, id });
+const pave = (dx: number, dz: number, floor: number) => {
+    if (!isWater(C + dx, C + dz)) overlay[C + dx][C + dz] = `o${floor}`;
+};
+
+// Thieving: Brackenford market, on the green south of the village by the road
+{
+    const [mx, mz] = findSite('market', BRACKENFORD[0] + 14, BRACKENFORD[1] - 36, 8);
+    for (let ox = -7; ox <= 7; ox++) for (let oz = -7; oz <= 7; oz++) if (Math.hypot(ox, oz) <= 7.4) pave(mx + ox, mz + oz, FLOOR.pebbles);
+    const at: P[] = [
+        [-6, 2],
+        [-1, 3],
+        [4, 2],
+        [-6, -4],
+        [-1, -5],
+        [4, -4],
+        [-1, -1]
+    ];
+    at.forEach(([ox, oz], i) => sprop(mx + ox, mz + oz, LOC.stalls[i], 0, 2, 2));
+    sfolk(mx + 7, mz + 1, NPC.guard); // one guard, at the east end: the stalls furthest from him are the safest
+    sfolk(mx + 1, mz + 6, NPC.man);
+    sfolk(mx - 4, mz + 5, NPC.woman);
+    sfolk(mx + 3, mz - 6, NPC.man);
+    sfolk(mx - 4, mz - 7, NPC.sellsword);
+    poi('market', mx, mz, 'Brackenford market');
+}
+settle(-44, -48, NPC.farmhand, 5, 8); // the Bracken farms
+
+// Crafting and Fletching: a flax field outside Thornby and a sand pit on Gullhaven beach
+{
+    const [fx, fz] = findSite('flax field', THORNBY[0] + 8, THORNBY[1] + 34, 5);
+    for (let ox = -4; ox <= 4; ox++) for (let oz = -4; oz <= 4; oz++) if ((ox + oz) % 2 === 0 && srand() < 0.85) locs.push({ x: C + fx + ox, z: C + fz + oz, id: LOC.flax, shape: 10, angle: sint(4) });
+    poi('craft', fx, fz, 'Flax field');
+    const pit = nearFree(GULLHAVEN[0] - 18, GULLHAVEN[1] - 13, 2);
+    if (pit) {
+        putLoc(C + pit[0], C + pit[1], LOC.sandPit);
+        poi('craft', pit[0], pit[1], 'Sand pit');
+    }
+}
+
+// Runecrafting: the runestone quarry below Stonering Hill, and a shrine for each rune further and further out.
+// (The air altar stands inside the Stonering and the death altar inside the Hollow Keep, above.)
+{
+    const [qx, qz] = findSite('runestone quarry', -40, 46, 6);
+    sprop(qx - 2, qz - 2, LOC.essence, 0, 5, 5);
+    for (const [ox, oz] of [[-5, -4], [5, 4], [-4, 5]] as P[]) sprop(qx + ox, qz + oz, LM.brokenPillar);
+    poi('mine', qx, qz, 'Runestone quarry');
+    const shrines: [string, number, number, P][] = [
+        ['Mind', RUNE_ALTARS.mind, 2, [-26, -22]],
+        ['Water', RUNE_ALTARS.water, 5, [22, -98]],
+        ['Earth', RUNE_ALTARS.earth, 9, [-112, -14]],
+        ['Fire', RUNE_ALTARS.fire, 14, [30, 126]],
+        ['Body', RUNE_ALTARS.body, 20, [96, -44]],
+        ['Cosmic', RUNE_ALTARS.cosmic, 27, [-84, 112]],
+        ['Chaos', RUNE_ALTARS.chaos, 35, [118, 84]],
+        ['Nature', RUNE_ALTARS.nature, 44, [-150, 46]],
+        ['Law', RUNE_ALTARS.law, 54, [70, 112]]
+    ];
+    for (const [name, id, level, [tx, tz]] of shrines) {
+        const [ax, az] = findSite(`${name} shrine`, tx, tz, 5);
+        sprop(ax - 1, az - 1, id, 0, 3, 3);
+        for (const [ox, oz] of [[-4, -4], [4, -4], [-4, 4], [4, 4]] as P[]) sprop(ax + ox, az + oz, srand() < 0.6 ? LM.pillar : LM.brokenPillar);
+        poi('altar', ax, az, `${name} altar (level ${level})`);
+        if (name === 'Nature') for (const [ox, oz] of [[-3, 0], [3, 1], [0, -3], [1, 4]] as P[]) sfolk(ax + ox, az + oz, NPC.chaosDruid); // herbs for Herblore
+    }
+}
+
+// Agility: three courses, each a beaten track round a field with five obstacles on it
+// (levels 1, 40 and 70; worldgen/scripts/skills.rs2 tells them apart by where they are)
+const COURSES: [string, P][] = [
+    ['Thornby scramble (level 1)', [THORNBY[0] + 6, THORNBY[1] - 36]],
+    ['Cragmouth run (level 40)', [-22, 126]],
+    ["Wardens' gauntlet (level 70)", [124, 122]]
+];
+const courseAt: P[] = [];
+for (const [name, [tx, tz]] of COURSES) {
+    const [cx, cz] = findSite(name, tx, tz, 10);
+    courseAt.push([cx, cz]);
+    // the track: a rectangle 15 by 9
+    for (let ox = -7; ox <= 7; ox++) for (let oz = -4; oz <= 4; oz++) if (Math.abs(ox) === 7 || Math.abs(oz) === 4) pave(cx + ox, cz + oz, FLOOR.road);
+    // an obstacle across the track, with a boulder each side so it has to be crossed.
+    // along: the way you cross it. wide: it is two tiles wide across the track (the net).
+    // deep: it is two tiles long along the track (the pipe).
+    const obstacle = (ox: number, oz: number, id: number, along: 'x' | 'z', kind: 'small' | 'wide' | 'deep' = 'small', turn = 0) => {
+        const [ax, az] = along === 'x' ? [1, 0] : [0, 1]; // along the track
+        const [px, pz] = along === 'x' ? [0, 1] : [1, 0]; // across it
+        const tiles: P[] = [[ox, oz]];
+        if (kind === 'wide') tiles.push([ox + px, oz + pz]);
+        if (kind === 'deep') tiles.push([ox + ax, oz + az]);
+        // a two-tile loc lies along x at angle 0 and along z at angle 1
+        const lies = kind === 'wide' ? (along === 'x' ? 'z' : 'x') : along;
+        const angle = kind === 'small' ? (along === 'x' ? 0 : 1) : lies === 'x' ? 0 : 1;
+        locs.push({ x: C + cx + ox, z: C + cz + oz, id, shape: 10, angle: (angle + turn) % 4 });
+        for (const [tx, tz] of tiles) used[C + cx + tx][C + cz + tz] = true;
+        for (const [tx, tz] of tiles) {
+            for (const side of [-1, 1]) {
+                const bx = tx + px * side;
+                const bz = tz + pz * side;
+                if (!tiles.some(([qx, qz]) => qx === bx && qz === bz)) sprop(cx + bx, cz + bz, LM.stump, sint(4));
+            }
+        }
+    };
+    obstacle(-3, -4, LOC.agilityWall, 'x');
+    obstacle(2, -4, LOC.agilityNet, 'x', 'wide');
+    obstacle(7, -1, LOC.agilityPipe, 'z', 'deep');
+    obstacle(2, 4, LOC.agilityRocks, 'x');
+    obstacle(-3, 4, LOC.agilityStile, 'x', 'small', 1);
+    poi('agility', cx, cz, name);
+}
+
+// Mining and Smithing: sure veins of the ores the hills are short of
+const vein = (dx: number, dz: number, ores: number[]) => {
+    for (const id of ores) {
+        for (let tries = 0; tries < 40; tries++) {
+            const x = C + dx + sint(13) - 6;
+            const z = C + dz + sint(13) - 6;
+            if (!onRoad[x]?.[z] && townDist(x, z) > TOWN_R + 4 && putLoc(x, z, id, sint(4))) break;
+        }
+    }
+};
+vein(36, 52, [LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.silver, LOC.silver]); // the Bracken diggings, north of Brackenford
+vein(24, 144, [LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.silver, LOC.silver, LOC.silver, LOC.gold, LOC.gold, LOC.gold, LOC.gold, LOC.coal, LOC.coal, LOC.coal, LOC.coal]); // Cragmouth mine
+vein(140, 118, [LOC.rune, LOC.rune, LOC.rune, LOC.rune, LOC.rune, LOC.adamant, LOC.adamant, LOC.adamant, LOC.coal, LOC.coal, LOC.coal, LOC.coal]); // the Keep's black seam
+
+// Thieving and Crafting: knights at Cragmouth, the wardens' camp on the way to the Keep, and dragons for their hides
+vein(-70, -40, [LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.coal, LOC.coal, LOC.coal]); // the farm quarry, between Thornby and Gullhaven
+
+settle(14, 130, NPC.knight, 4, 9);
+{
+    const [wx, wz] = findSite("wardens' camp", 112, 108, 5);
+    sprop(wx, wz, LM.logpile);
+    sprop(wx + 2, wz - 2, BLD.crate);
+    sprop(wx - 2, wz + 2, BLD.barrel);
+    for (const [ox, oz] of [[-3, 0], [3, 1], [0, 3]] as P[]) sfolk(wx + ox, wz + oz, NPC.warden);
+    for (const [ox, oz] of [[1, -3], [-2, -2]] as P[]) sfolk(wx + ox, wz + oz, NPC.champion);
+    poi('quest', wx, wz, "Wardens' camp");
+}
+settle(150, 112, NPC.greenDragon, 3, 8);
+
+// where the teleport spells land (worldgen/scripts/skills.rs2)
+const teleAt = (dx: number, dz: number): P => nearFree(dx, dz) ?? [dx, dz];
+const TELEPORTS: Record<string, P> = {
+    brackenford: [BRACKENFORD[0] - 4, BRACKENFORD[1] - 3],
+    gullhaven: [GULLHAVEN[0] + 2, GULLHAVEN[1] + 1],
+    thornby: [THORNBY[0] + 2, THORNBY[1] + 2],
+    cragmouth: teleAt(6, 136),
+    fenmarsh: teleAt(110, -34),
+    keep: teleAt(146, 130)
+};
 
 // ---- country roads (the town's own streets are laid above)
 for (const [x, z] of roadTiles) if (!overlay[x][z]) overlay[x][z] = `o${FLOOR.road}`;
@@ -1790,6 +2052,35 @@ const shoreShape = (x: number, z: number): string | null => {
     return null;
 };
 
+// ---- skills: fishing spots you can stand next to, and enough of every kind
+// A spot is only any use from a tile you can walk on beside it. Spots without one are dropped, and
+// each kind is topped up: nets and bait by Gullhaven, cages and harpoons further along the coast,
+// big nets and sharks off the dangerous shores.
+{
+    const walkable = (x: number, z: number) => inBounds(x, z) && (isBridge[x][z] || (!isWater(x, z) && !used[x][z] && !shoreShape(x, z)));
+    const fishable = (x: number, z: number) => isWater(x, z) && !isBridge[x][z] && (walkable(x + 1, z) || walkable(x - 1, z) || walkable(x, z + 1) || walkable(x, z - 1));
+    for (let i = npcs.length - 1; i >= 0; i--) if (FISH.includes(npcs[i].id) && !fishable(npcs[i].x, npcs[i].z)) npcs.splice(i, 1);
+    const shores: P[] = [];
+    for (let x = 2; x < N - 2; x++) for (let z = 2; z < N - 2; z++) if (!fresh[x][z] && fishable(x, z) && !npcs.some(n => n.x === x && n.z === z)) shores.push([x, z]);
+    // add up to `count` spots of a kind where `where` holds, spread out
+    const stock = (id: number, count: number, gap: number, where: (x: number, z: number) => boolean) => {
+        const placed: P[] = npcs.filter(n => n.id === id && where(n.x, n.z)).map(n => [n.x, n.z]);
+        const pool = shores.filter(([x, z]) => where(x, z));
+        while (placed.length < count && pool.length) {
+            const [x, z] = pool.splice(sint(pool.length), 1)[0];
+            if (placed.some(([px, pz]) => Math.hypot(px - x, pz - z) < gap) || npcs.some(n => n.x === x && n.z === z)) continue;
+            npcs.push({ x, z, id });
+            placed.push([x, z]);
+        }
+    };
+    const gull = (x: number, z: number) => Math.hypot(x - C - GULLHAVEN[0], z - C - GULLHAVEN[1]);
+    stock(NPC.saltfish, 5, 6, (x, z) => gull(x, z) < 45);
+    stock(NPC.saltfish, 14, 20, () => true);
+    stock(NPC.rarefish, 2, 8, (x, z) => gull(x, z) < 70 && gull(x, z) > 30);
+    stock(NPC.rarefish, 9, 24, (x, z) => dist(x, z) > 0.3);
+    stock(NPC.deepfish, 7, 24, (x, z) => dist(x, z) > 0.55);
+}
+
 // remove any old generated squares first
 for (const f of fs.readdirSync(MAPS_DIR)) {
     const m = /^m(\d+)_(\d+)\.jm2$/.exec(f);
@@ -1840,6 +2131,10 @@ fs.writeFileSync(
         `^worldgen_spawn = ${coord(C + BRACKENFORD[0] - 4, C + BRACKENFORD[1] - 3)}`,
         `^worldgen_min = ${coord(0, 0)}`,
         `^worldgen_max = 3_${ORIGIN_MX + SQUARES - 1}_${ORIGIN_MZ + SQUARES - 1}_63_63`,
+        '// skills: where the teleport spells land, and the two harder agility courses (worldgen/scripts/skills.rs2)',
+        ...Object.entries(TELEPORTS).map(([name, [dx, dz]]) => `^wm_tele_${name} = ${coord(C + dx, C + dz)}`),
+        `^wm_course2 = ${coord(C + courseAt[1][0], C + courseAt[1][1])}`,
+        `^wm_course3 = ${coord(C + courseAt[2][0], C + courseAt[2][1])}`,
         ''
     ].join('\n')
 );
@@ -2008,6 +2303,7 @@ fs.writeFileSync(
 );
 
 const count = (ids: number[]) => locs.filter(l => ids.includes(l.id)).length;
+if (process.env.WG_SITES) for (const t of skillSites) console.log(`${t.name}: ${t.x},${t.z}  ::tele ${coord(C + t.x, C + t.z).replace(/_/g, ',')}`);
 const freshTiles = fresh.flat().filter(Boolean).length;
 console.log(
     `world seed ${SEED}: ${N}x${N} tiles, ${RIVERS.length} rivers, ${isBridge.flat().filter(Boolean).length} bridge tiles, ${freshTiles} fresh water tiles, ${count(TREES)} trees, ${count(ORES)} rocks, ${locs.length - count(TREES) - count(ORES)} other objects, ${npcs.length} npcs`

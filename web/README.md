@@ -77,6 +77,26 @@ world map and area names the phone HUD shows.
   `data/src/scripts/worldgen/configs/brackenford.npc`
 - Landmarks: standing stones on Stonering Hill, the woodcutter's lodge, the Cragmouth forge past the pass,
   the Fenmarsh ruins and graveyard, and the Hollow Keep
+- Every skill can be trained to 99 on the island. The "skills" section of `Generate.ts` places what the wild land
+  doesn't give by itself, on free ground with its own random stream (configs and scripts: `worldgen/configs/skills.*`,
+  `worldgen/scripts/skills.rs2`):
+  - Fishing: the island has its own fishing spots that stay put (the old world's spots wander off to its own waters).
+    Spots you can't stand beside are dropped, and each kind is topped up: net and bait by Gullhaven and its jetty,
+    cage and harpoon along the coast, big net and sharks off the dangerous shores
+  - Mining and Smithing: sure veins of iron, silver, gold and coal (Bracken diggings, the farm quarry, Cragmouth
+    mine) and rune and adamant in the Keep's black seam
+  - Runecrafting: the runestone quarry below Stonering Hill, the air altar inside the Stonering, a shrine for each
+    other rune further and further out, and the death altar inside the Hollow Keep. No talismans: craft at the altar
+  - Agility: three courses (Thornby scramble, level 1; Cragmouth run, 40; Wardens' gauntlet, 70), each a track with
+    five obstacles and a lap bonus
+  - Thieving: Brackenford market (seven stalls, one guard), and pockets from farmhands to the champions at the
+    Wardens' camp
+  - Crafting, Fletching, Herblore: Hesper's workshop in Brackenford (needles, moulds, spinning wheel, potter's wheel
+    and oven), the tannery in Gullhaven, a flax field by Thornby, a sand pit on Gullhaven beach, a knife in the
+    general store, and Sorrel the herbalist in Thornby (vials and ingredients); chaos druids at the nature shrine
+    drop herbs
+  - Magic: the rune shop also sells cosmic, nature and law runes, and the six teleport spells go to Brackenford,
+    Gullhaven, Thornby, Cragmouth, Fenmarsh and the Hollow Keep
 - Country roads are dirt tracks and village lanes are cobbles; their staircase edges are cut into diagonal half tiles
   and the grass along them is trodden muddy, so paths blend into the ground
 - Buildings are stamped from the cache's generic kit (stone, whitewashed and timber walls; slate, tile,

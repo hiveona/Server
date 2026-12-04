@@ -338,7 +338,7 @@ script4op1=stat_level,magic
 script4=gt,24
 graphic=magicoff,12
 activegraphic=magicon,12
-option=Cast @gre@Varrock teleport
+option=Cast @gre@Brackenford teleport
 
 [enchant_lvl2]
 type=graphic
@@ -415,7 +415,7 @@ script4op1=stat_level,magic
 script4=gt,30
 graphic=magicoff,15
 activegraphic=magicon,15
-option=Cast @gre@Lumbridge teleport
+option=Cast @gre@Gullhaven teleport
 
 [telekinetic_grab]
 type=graphic
@@ -492,7 +492,7 @@ script4op1=stat_level,magic
 script4=gt,36
 graphic=magicoff,18
 activegraphic=magicon,18
-option=Cast @gre@Falador teleport
+option=Cast @gre@Thornby teleport
 
 [crumble_undead]
 type=graphic
@@ -587,7 +587,7 @@ script3op1=stat_level,magic
 script3=gt,44
 graphic=magicoff,22
 activegraphic=magicon,22
-option=Cast @gre@Camelot teleport
+option=Cast @gre@Cragmouth teleport
 
 [water_blast]
 type=graphic
@@ -2485,7 +2485,7 @@ height=68
 center=yes
 font=p12
 shadowed=yes
-text=Level 25 : Varrock Teleport
+text=Level 25 : Brackenford Teleport
 colour=0xFFF000
 
 [com_149]
@@ -2498,7 +2498,7 @@ height=54
 center=yes
 font=p11
 shadowed=yes
-text=Teleports you to Varrock
+text=Teleports you to Brackenford
 colour=0x6B6F33
 
 [com_150]
@@ -2818,7 +2818,7 @@ height=68
 center=yes
 font=p12
 shadowed=yes
-text=Level 31 : Lumbridge Teleport
+text=Level 31 : Gullhaven Teleport
 colour=0xFFF000
 
 [com_174]
@@ -2831,7 +2831,7 @@ height=54
 center=yes
 font=p11
 shadowed=yes
-text=Teleports you to Lumbridge
+text=Teleports you to Gullhaven
 colour=0x6B6F33
 
 [com_175]
@@ -3151,7 +3151,7 @@ height=68
 center=yes
 font=p12
 shadowed=yes
-text=Level 37 : Falador Teleport
+text=Level 37 : Thornby Teleport
 colour=0xFFF000
 
 [com_199]
@@ -3164,7 +3164,7 @@ height=54
 center=yes
 font=p11
 shadowed=yes
-text=Teleports you to Falador
+text=Teleports you to Thornby
 colour=0x6B6F33
 
 [com_200]
@@ -3575,7 +3575,7 @@ height=68
 center=yes
 font=p12
 shadowed=yes
-text=Level 45 : Camelot Teleport
+text=Level 45 : Cragmouth Teleport
 colour=0xFFF000
 
 [com_231]
@@ -3588,7 +3588,7 @@ height=54
 center=yes
 font=p11
 shadowed=yes
-text=Teleports you to Camelot
+text=Teleports you to Cragmouth
 colour=0x6B6F33
 
 [com_232]
@@ -4006,7 +4006,7 @@ height=68
 center=yes
 font=p12
 shadowed=yes
-text=Level 51 : Ardougne Teleport
+text=Level 51 : Fenmarsh Teleport
 colour=0xFFF000
 
 [com_264]
@@ -4019,7 +4019,7 @@ height=54
 center=yes
 font=p11
 shadowed=yes
-text=Teleports you to Ardougne
+text=Teleports you to Fenmarsh
 colour=0x6B6F33
 
 [com_265]
@@ -4519,7 +4519,7 @@ height=14
 center=yes
 font=p12
 shadowed=yes
-text=Level 58 : Watchtower Teleport
+text=Level 58 : Hollow Keep Teleport
 colour=0xFFF000
 
 [com_303]
@@ -4532,7 +4532,7 @@ height=54
 center=yes
 font=p11
 shadowed=yes
-text=Teleports you to the\nWatchtower
+text=Teleports you to the\nHollow Keep
 colour=0x6B6F33
 
 [com_304]
@@ -5689,7 +5689,7 @@ script3op1=stat_level,magic
 script3=gt,50
 graphic=magicoff,39
 activegraphic=magicon,39
-option=Cast @gre@Ardougne teleport
+option=Cast @gre@Fenmarsh teleport
 
 [watchtower_teleport]
 type=graphic
@@ -5710,7 +5710,7 @@ script3op1=stat_level,magic
 script3=gt,57
 graphic=magicoff,40
 activegraphic=magicon,40
-option=Cast @gre@Watchtower teleport
+option=Cast @gre@Hollow Keep teleport
 
 [vulnerability]
 type=graphic

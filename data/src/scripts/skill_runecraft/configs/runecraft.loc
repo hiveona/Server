@@ -380,6 +380,8 @@ length=3
 op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
+category=rc_altar
+param=rune_type,10
 
 [rc_chaos_altar]
 name=Altar
