@@ -501,6 +501,23 @@
         };
         setMmZoom(mmZoom);
         hud.append(el('div', { class: 'hud-mapwrap' }, mapBox, areaLabel));
+        // colony view: the camera looks down over the camp and a finger drag pans it (Client.hudColonyView);
+        // follow view: the classic camera behind the character you control
+        let colonyView = load('hud.colonyView', '1') === '1';
+        const colonyButton = el('button', { class: 'hud-colonybtn hud-glass', onclick: () => setColonyView(!colonyView) }, '');
+        const setColonyView = on => {
+            colonyView = on;
+            store('hud.colonyView', on ? '1' : '0');
+            colonyButton.textContent = on ? 'Follow' : 'Colony';
+            colonyButton.setAttribute('aria-label', on ? 'Follow your character' : 'Colony view');
+            document.documentElement.classList.toggle('colony-view', on);
+            client?.hudColonyView?.(on);
+        };
+        window.hudColonyView = () => colonyView;
+        hud.append(colonyButton);
+        setColonyView(colonyView);
+        // the client may arrive (or log in again) after the HUD: keep it in step
+        setInterval(() => client && client.colonyView !== colonyView && client.hudColonyView?.(colonyView), 1000);
 
         // minimap symbols, placed with the same maths the client uses for its own map dots
         const mmIcons = new Map();

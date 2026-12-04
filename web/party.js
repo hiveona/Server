@@ -85,6 +85,7 @@
     let error = '';
     let lastKey = '';
     let rosterSent = false;
+    let looked = null; // colony view: whose portrait was tapped last (the camera went to them)
 
     const showToast = text => {
         toast.textContent = text;
@@ -119,7 +120,15 @@
             fill.style.width = (m.maxHp ? Math.max(0, Math.min(100, (100 * m.hp) / m.maxHp)) : 0) + '%';
             hp.append(fill);
             b.append(face, el('span', 'party-doing', doing(m)), hp);
+            b.classList.toggle('looked', looked === m.name);
             b.onclick = () => {
+                // colony view: the first tap looks at them, a second tap takes control (they must be nearby to look)
+                const colony = window.hudColonyView && window.hudColonyView();
+                if (colony && looked !== m.name && m.online && window.gameClient?.hudLookAt?.(m.display)) {
+                    looked = m.name;
+                    renderBar();
+                    return;
+                }
                 if (m.controlled) {
                     openSheet();
                     return;

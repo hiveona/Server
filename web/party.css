@@ -323,3 +323,13 @@
     width: 100%;
     min-height: 44px;
 }
+
+/* colony view: the portraits run along the top, RimWorld style (hud.js setColonyView) */
+html.colony-view .party-bar {
+    flex-direction: row;
+    gap: 6px;
+}
+html.colony-view .party-chip.looked {
+    outline: 2px solid var(--p-gold);
+    outline-offset: 1px;
+}

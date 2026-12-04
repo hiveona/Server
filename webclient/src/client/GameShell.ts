@@ -72,6 +72,11 @@ export default abstract class GameShell {
     static cameraZoomLimit: number = 2.0; // how far out the current view distance allows (World3D.zoomLimit)
     static readonly LONG_PRESS_MS: number = 300;
     static readonly TAP_SLOP_PX: number = 10; // screen px a finger may wobble and still count as a tap/hold
+    // custom: colony view (web HUD). The camera looks down from above, detached from your character, and a
+    // one-finger drag pans it over the ground instead of turning it.
+    colonyView: boolean = false;
+    protected colonyDragX: number = 0; // pending pan from finger drag, in game pixels
+    protected colonyDragY: number = 0;
     protected cameraDragYaw: number = 0; // pending yaw from finger drag, applied next logic tick
     protected cameraDragPitch: number = 0;
     protected cameraFlingYaw: number = 0; // momentum after release, per logic tick
@@ -668,8 +673,15 @@ export default abstract class GameShell {
             const now: number = performance.now();
             const dt: number = Math.max(1, now - this.lastMoveTime);
             // game pixels -> camera units: a full viewport swipe is ~180 degrees
-            const yaw: number = (this.lastGameX - this.mouseX) * 2.0;
-            const pitch: number = (this.mouseY - this.lastGameY) * 1.2;
+            let yaw: number = (this.lastGameX - this.mouseX) * 2.0;
+            let pitch: number = (this.mouseY - this.lastGameY) * 1.2;
+            if (this.colonyView) {
+                // colony view: the ground follows your finger
+                this.colonyDragX += this.lastGameX - this.mouseX;
+                this.colonyDragY += this.lastGameY - this.mouseY;
+                yaw = 0;
+                pitch = 0;
+            }
             this.cameraDragYaw += yaw;
             this.cameraDragPitch += pitch;
             // smoothed velocity in units per 20ms logic tick, used for the flick

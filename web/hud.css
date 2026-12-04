@@ -3626,3 +3626,16 @@ p.hud-skill-info {
     height: 28px;
     object-fit: contain;
 }
+
+/* colony view switch, under the minimap (hud.js setColonyView) */
+#hud .hud-colonybtn {
+    position: absolute;
+    right: var(--r);
+    top: calc(var(--map) + 34px);
+    min-width: 72px;
+    height: 32px;
+    padding: 0 10px;
+    border: none;
+    font-size: 13px;
+    color: var(--accent);
+}
