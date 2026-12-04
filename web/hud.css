@@ -2549,3 +2549,38 @@ html.bank-open .bot {
     box-shadow: 0 0 0 1px rgba(255, 236, 190, 0.45);
     filter: none;
 }
+
+/* Skills sheet: one row per skill with its level and progress to the next */
+#hud .hud-skill-row {
+    grid-template-columns: 28px minmax(0, 1fr) 40px;
+    color: inherit;
+    font: inherit;
+}
+
+#hud .hud-skill-row.off {
+    opacity: 0.55;
+}
+
+.hud-skill-bar {
+    display: block;
+    height: 6px;
+    margin: 5px 0 3px;
+    background: rgba(0, 0, 0, 0.45);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.5);
+}
+
+.hud-skill-bar i {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+}
+
+.hud-skill-level {
+    color: var(--accent);
+    font-size: 22px;
+    text-align: right;
+}
+
+#hud .hud-skill-row {
+    box-sizing: border-box;
+}

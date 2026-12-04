@@ -36,7 +36,7 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   can't go on. The list and the work live in the world (`src/engine/AutoPlay.ts`; `AutoPlayKnowledge.ts` reads the
   game's skill tables)
 - `hud.js` / `hud.css` are the game's only interface ("Clean frame"), styled as pixel-art stonework (carved-stone panels,
-  gold Pixelify Sans lettering from `fonts/`, 12x12 pixel icons). Only three thin bars (hitpoints, prayer, run energy; tap
+  gold Pixelify Sans lettering from `fonts/`, 12x12 pixel icons). Only two thin bars (health and run energy; tap
   the energy bar to run), a small button-free round minimap (tap it for the world map, which holds zoom, minimap zoom and
   face-north) and two thumb buttons in the bottom-right corner stay on top of the 3D view, which always fills the screen.
   Bag opens the 7x4 tile inventory lifted off the classic panel; Menu fans out Gear (Equipment/Combat), Skills
@@ -91,3 +91,13 @@ world map and area names the phone HUD shows.
 
 World settings (XP rate, members, admin commands) are in `WEB_ENV` at the top of `build.ts`.
 Content changes in `data/src` take effect after `npm run build && npm run build:web`.
+
+## Skills (the 12-skill overhaul)
+
+The game has 12 skills, 10 of them live so far: Woodcutting, Mining, Fishing, Smithing, Crafting, Cooking, Melee,
+Defence, Ranged and Magic (Farming and Carpentry come later). The engine still has the 2004 stats underneath, so old
+content keeps working: `src/engine/entity/PlayerStat.ts` routes xp from a merged stat to the skill that absorbed it
+(Strength to Attack, shown as Melee; Hitpoints to Defence; Fletching to Crafting; Herblore to Cooking; Runecraft to
+Magic) and the merged stat mirrors that skill's level. Prayer, Firemaking, Agility and Thieving are cut: they stay at
+level 1 and earn nothing. Old saves are converted on login (`Player.applySkillOverhaul`). The HUD draws its own Skills
+sheet (Menu > Skills); the spellbook is Menu > Spells.
