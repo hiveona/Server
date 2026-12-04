@@ -3,6 +3,7 @@ import { isClientConnected, NetworkPlayer } from '#/engine/entity/NetworkPlayer.
 import Player from '#/engine/entity/Player.js';
 import World from '#/engine/World.js';
 import AutoPlay from '#/engine/AutoPlay.js';
+import { AwayReport, catchUp, formatAway } from '#/engine/Offline.js';
 import ChatFilterSettings from '#/network/game/server/model/ChatFilterSettings.js';
 import UpdateUid192 from '#/network/game/server/model/UpdatePid.js';
 import NullClientSocket from '#/server/NullClientSocket.js';
@@ -23,6 +24,7 @@ import * as rsbuf from '@2004scape/rsbuf';
 //   { type: 'switch', name }    control another character
 //   { type: 'create', name }    a new character joins the party
 //   { type: 'remove', name }    a character leaves the party (it is saved and logged out)
+// Replies also include { kind: 'away', report } when a character catches up on time away (Offline.ts).
 
 export const MAX_PARTY = 3;
 
@@ -187,11 +189,52 @@ class PartyManager {
                 continue;
             }
             // wait a few ticks after logging in, for the login script to settle
-            if (!p || !p.isActive || World.currentTick - (this.loginTick.get(name) ?? World.currentTick) < 5) continue;
+            const loggedIn = this.loginTick.get(name) ?? World.currentTick;
+            if (!p || !p.isActive || World.currentTick - loggedIn < 5) continue;
+            // offline progress needs the bank this character uses (the shared one comes in with the first character)
+            if (p.offlineSavedAt && !this.bankReady(p) && World.currentTick - loggedIn < 50) continue;
             this.pending.delete(name);
             if (AutoPlay.isRunning(p)) continue;
-            AutoPlay.startScript(p, id);
+            if (this.catchUpOnLogin(p, id)) AutoPlay.startScript(p, id);
         }
+    }
+
+    // ---- offline progress (Offline.ts)
+
+    private bankReady(player: Player): boolean {
+        return player.bankShared || player.username === this.names[0] || !this.holder();
+    }
+
+    // time away since the save this character loaded from, for the script it was running then;
+    // false when that script would have stopped while you were away (so it isn't started again)
+    private catchUpOnLogin(player: Player, id: string): boolean {
+        const savedAt = player.offlineSavedAt;
+        player.offlineSavedAt = 0;
+        if (!savedAt || player.offlineRun !== id || player.offlineLedger?.id !== id) return true;
+        const report = catchUp(player, Date.now() - savedAt, player.displayName);
+        return this.afterCatchUp(player, report);
+    }
+
+    // the tab was asleep (a phone puts a hidden page to sleep): everyone running a script catches up
+    asleep(ms: number): void {
+        for (const player of World.players) {
+            if (!player.isActive || !AutoPlay.isRunning(player) || !player.offlineRun || player.offlineLedger?.id !== player.offlineRun) continue;
+            const report = catchUp(player, ms, player.displayName);
+            AutoPlay.resync(player);
+            if (!this.afterCatchUp(player, report)) AutoPlay.stop(player, `${report!.stopped} while you were away.`);
+        }
+    }
+
+    private afterCatchUp(player: Player, report: AwayReport | null): boolean {
+        if (!report) return true;
+        console.log(
+            `offline: ${player.username} ${report.script} ${formatAway(report.awayMs)}: ${report.xp.map(x => `${x.skill} +${x.gained}`).join(', ')} | ${report.made.map(m => `${m.count} ${m.name}`).join(', ')}${report.stopped ? ` | ${report.stopped}` : ''}`
+        );
+        this.onReply?.({ kind: 'away', report });
+        if (!report.stopped || report.stopped === 'the bank filled up') return true;
+        player.offlineRun = null;
+        AutoPlay.noteStopped(player, `${report.stopped} while you were away.`);
+        return false;
     }
 
     list(): void {
@@ -260,6 +303,10 @@ class PartyManager {
 
     onLogin(player: Player): void {
         this.loginTick.set(player.username, World.currentTick);
+        // the script this character was running when it was last saved starts again, even if the page forgot it
+        if (this.isMember(player) && player.offlineRun && !this.pending.has(player.username)) {
+            this.pending.set(player.username, { id: player.offlineRun, since: World.currentTick });
+        }
         if (this.fresh.delete(player.username)) {
             // a new character gets its own colours so you can tell them apart
             const ranges = [12, 16, 16, 6, 8];

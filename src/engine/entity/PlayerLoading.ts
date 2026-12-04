@@ -6,6 +6,7 @@ import { NetworkPlayer } from '#/engine/entity/NetworkPlayer.js';
 import Player, { getExpByLevel, getLevelByExp } from '#/engine/entity/Player.js';
 import { PlayerStat } from '#/engine/entity/PlayerStat.js';
 import World from '#/engine/World.js';
+import { parseOffline } from '#/engine/Offline.js';
 import Packet from '#/io/Packet.js';
 import ClientSocket from '#/server/ClientSocket.js';
 import { fromBase37, toBase37 } from '#/util/JString.js';
@@ -13,6 +14,8 @@ import { fromBase37, toBase37 } from '#/util/JString.js';
 export class PlayerLoading {
     public static readonly SAV_MAGIC: number = 0x2004;
     public static readonly SAV_VERSION: number = 6;
+    // optional trailer after the version 6 fields: offline progress (Player.save, Offline.ts)
+    public static readonly OFFLINE_MAGIC: number = 0x0ff1;
 
     static verify(sav: Packet) {
         if (sav.g2() !== PlayerLoading.SAV_MAGIC) {
@@ -176,6 +179,14 @@ export class PlayerLoading {
         // last login info
         if (version >= 6) {
             player.lastDate = sav.g8();
+        }
+
+        // offline progress trailer (newer saves only; older builds never read this far)
+        if (sav.pos + 2 + 8 + 4 < sav.data.length && sav.g2() === PlayerLoading.OFFLINE_MAGIC) {
+            player.offlineSavedAt = Number(sav.g8());
+            const offline = parseOffline(sav.gjstr());
+            player.offlineRun = offline?.run ?? null;
+            player.offlineLedger = offline?.ledger ?? null;
         }
 
         player.applySkillOverhaul();
