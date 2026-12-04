@@ -681,6 +681,10 @@
 [command,loc_type]()(loc)
 // info: Get the secondary loc's type
 [command,.loc_type]()(loc)
+// info: Ticks until the current loc goes away, or -1 if it stays (Wenmoor: campfire tending)
+[command,loc_lifetime]()(int)
+// info: Get the secondary loc's lifetime
+[command,.loc_lifetime]()(int)
 // info: Get the current loc's display name
 [command,loc_name]()(string)
 // info: Get the current loc's shape

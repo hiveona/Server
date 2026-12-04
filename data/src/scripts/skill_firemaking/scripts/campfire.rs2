@@ -1,0 +1,80 @@
+// Wenmoor campfires. Woodcutting lights them (Firemaking was cut), and logs keep them burning:
+// tap a fire to throw on every log you carry, or use one kind of log on it to add just that kind.
+// Better logs burn longer. Standing near any fire warms you (health back) and gives +10% xp in
+// gathering and making skills; that part is engine side (src/engine/Campfire.ts).
+
+[oploc1,loc_2732] @tend_fire(null);
+
+// how long one log keeps a fire going, in ticks: logs 1.5 min, oak 2.25, willow 3, maple 3.75, yew 4.5, magic 5.25
+[proc,campfire_fuel](obj $log)(int)
+return(calc(150 + oc_param($log, levelrequire) * 5));
+
+[proc,campfire_minutes](int $ticks)(int)
+return(calc(($ticks + 99) / 100));
+
+// the active loc is the fire. $only = null burns every kind of log in the pack.
+[label,tend_fire](obj $only)
+def_int $left = loc_lifetime;
+if ($left = -1) {
+    mes("This camp fire is kept burning day and night.");
+    return;
+}
+// a fire holds at most 4 hours of fuel
+def_int $room = calc(24000 - $left);
+def_int $added = 0;
+def_int $count = 0;
+def_int $slot = 0;
+def_int $fuel = 0;
+def_obj $log = null;
+while ($slot < inv_size(inv)) {
+    $log = inv_getobj(inv, $slot);
+    if ($log ! null) {
+        if (oc_category($log) = category_22 & ($only = null | $log = $only)) {
+            $fuel = ~campfire_fuel($log);
+            if (calc($added + $fuel) <= $room) {
+                inv_delslot(inv, $slot);
+                $added = calc($added + $fuel);
+                $count = calc($count + 1);
+            }
+        }
+    }
+    $slot = calc($slot + 1);
+}
+if ($count = 0) {
+    if ($only = null & ~campfire_has_logs = false) {
+        mes("The fire will burn for about <tostring(~campfire_minutes($left))> more minutes. Add logs to keep it going.");
+    } else {
+        mes("The fire is piled high. It will burn for about <tostring(~campfire_minutes($left))> more minutes.");
+    }
+    return;
+}
+anim(human_pickupfloor, 0);
+sound_synth(fire_lit, 0, 0);
+loc_change(loc_2732, calc($left + $added));
+if ($count = 1) {
+    mes("You add a log. The fire will burn for about <tostring(~campfire_minutes(calc($left + $added)))> minutes.");
+} else {
+    mes("You add <tostring($count)> logs. The fire will burn for about <tostring(~campfire_minutes(calc($left + $added)))> minutes.");
+}
+
+[proc,campfire_has_logs]()(boolean)
+def_int $slot = 0;
+def_obj $log = null;
+while ($slot < inv_size(inv)) {
+    $log = inv_getobj(inv, $slot);
+    if ($log ! null) {
+        if (oc_category($log) = category_22) {
+            return(true);
+        }
+    }
+    $slot = calc($slot + 1);
+}
+return(false);
+
+// logs in the pack: one tap to light them (needs a tinderbox)
+[opheld1,_category_22]
+if (inv_total(inv, tinderbox) < 1) {
+    mes("You need a tinderbox to light a fire.");
+    return;
+}
+@light_logs_inv(last_slot);
