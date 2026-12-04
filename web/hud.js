@@ -1508,7 +1508,61 @@
             }
             tasks.replaceChildren(sheetHead('Skills'), el('div', { class: 'hud-skillgrid' }, ...tiles), info);
         };
+        let optsFor = null; // the script whose options card is open
+        // the options card: a few choices, remembered per script, then Start
+        const optionsCard = (sc, start) => {
+            const bot = window.hudBot;
+            const o = bot.options(sc.id);
+            const group = (label, key, choices, hint) => {
+                const chips = choices.map(([value, text]) => {
+                    const b = el('button', { class: 'hud-chip', 'aria-pressed': String(o[key] === value) }, text);
+                    b.addEventListener('click', () => {
+                        bot.setOptions(sc.id, { [key]: value });
+                        renderTasks();
+                    });
+                    return b;
+                });
+                return el('div', { class: 'hud-opt-group' }, el('b', {}, label), el('div', { class: 'hud-chips' }, ...chips), hint ? el('small', {}, hint) : '');
+            };
+            const recipe = !sc.fight && !['Woodcutting', 'Mining', 'Fishing'].includes(sc.skill);
+            const stops = [
+                ['never', recipe ? 'Out of items' : 'Never'],
+                ['30m', '30 min'],
+                ['1h', '1 hour'],
+                ['level', 'Next level']
+            ];
+            if (!sc.fight && !recipe) stops.push(['items', '100 items']);
+            const card = el('div', { class: 'hud-opts' }, group('Stop when', 'stop', stops));
+            if (sc.fight) {
+                card.append(
+                    group(
+                        'Food',
+                        'food',
+                        [
+                            ['auto', 'Auto'],
+                            ['always', 'Always'],
+                            ['none', 'None']
+                        ],
+                        o.food === 'auto' ? (sc.food ? 'This monster hits hard: it takes food from the bank.' : 'This monster is weak: no food needed.') : o.food === 'always' ? 'Takes up to 10 food from the bank.' : 'Takes no food. It still eats any in the bag.'
+                    ),
+                    group('Eat at', 'eatAt', [
+                        [40, '40%'],
+                        [50, '50%'],
+                        [60, '60%']
+                    ])
+                );
+            }
+            if (sc.then && sc.then.length) {
+                const waits = !recipe && o.stop === 'never';
+                card.append(group('Then', 'then', [['', 'Nothing'], ...sc.then.map(t => [t.id, t.name])], o.then && waits ? 'Pick when to stop first, so it knows when to move on.' : ''));
+            }
+            const go = el('button', { class: 'hud-opt-start' }, 'Start');
+            go.addEventListener('click', start);
+            card.append(go);
+            return card;
+        };
         const renderTasks = () => {
+            const scroll = tasks.scrollTop;
             const job = townJob();
             const bot = window.hudBot;
             const row = (ic, title, sub, right, onclick, skill) =>
@@ -1525,7 +1579,17 @@
                 };
                 const r = row(SKILL_ICON[sc.skill] || 'tasks', sc.name, sc.note, right, start, sc.stat);
                 if (!sc.ready) r.classList.add('off');
-                return r;
+                if (!sc.ready || !bot.options) return r;
+                // ⚙ opens the script's options under its row: when to stop, food, what to do next
+                const open = optsFor === sc.id;
+                const gear = el('button', { class: 'hud-task-opt', 'aria-label': `${sc.name} options`, 'aria-expanded': String(open) }, icon('options'));
+                gear.addEventListener('click', () => {
+                    optsFor = open ? null : sc.id;
+                    renderTasks();
+                });
+                const wrap = el('div', { class: 'hud-task-wrap' + (open ? ' open' : '') }, el('div', { class: 'hud-task-line' }, r, gear));
+                if (open) wrap.append(optionsCard(sc, start));
+                return wrap;
             };
             const scriptRows = [];
             if (!bot || !bot.scripts) scriptRows.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Loading scripts…'));
@@ -1560,8 +1624,9 @@
                     ? row(job.icon, job.long, job.need ? `${job.done} of ${job.need} done` : 'Talk to them again when it is done', el('span', { class: 'hud-task-count' }, job.need ? `${job.done}/${job.need}` : ''), undefined, job.skill)
                     : el('p', { class: 'hud-muted hud-task-empty' }, 'No job right now. Shopkeepers and the job board in Brackenford hand them out.'),
                 ...scriptRows,
-                el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a script and it starts. It banks when the bag is full, uses your own tools from the bag or bank, and stops and says why if it gets stuck. Tap Stop or walk somewhere to stop it.')
+                el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a script and it starts. Tap ⚙ to choose when it stops, food for fights, and what to do next. It banks when the bag is full, uses your own tools from the bag or bank, and stops and says why if it gets stuck.')
             );
+            tasks.scrollTop = scroll;
         };
         const setTasks = (open, mode = 'tasks') => {
             tasksOpen = open;

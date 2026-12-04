@@ -117,8 +117,33 @@
         starting = true;
         settings.last = id;
         store(settings);
-        send({ type: 'start', settings: { id, loot: settings.loot !== false } });
+        const o = options(id);
+        send({
+            type: 'start',
+            settings: {
+                id,
+                loot: settings.loot !== false,
+                food: o.food,
+                eatAt: o.eatAt,
+                then: o.then || undefined,
+                stopMinutes: o.stop === '30m' ? 30 : o.stop === '1h' ? 60 : 0,
+                stopLevel: o.stop === 'level' ? -1 : 0,
+                stopItems: o.stop === 'items' ? 100 : 0
+            }
+        });
         close();
+    }
+
+    // each script remembers its own options (the card under its row in the Tasks sheet)
+    // stop: never | 30m | 1h | level | items (100); food: auto | always | none; eatAt: % health; then: a script id
+    const OPTION_DEFAULTS = { stop: 'never', food: 'auto', eatAt: 50, then: '' };
+    function options(id) {
+        return Object.assign({}, OPTION_DEFAULTS, (settings.opts && settings.opts[id]) || {});
+    }
+    function setOptions(id, o) {
+        settings.opts = settings.opts || {};
+        settings.opts[id] = Object.assign(options(id), o);
+        store(settings);
     }
 
     function showList() {
@@ -167,6 +192,8 @@
             send({ type: 'scripts' });
         },
         start: startScript,
+        options,
+        setOptions,
         order: SKILL_ORDER,
         // fights pick up what monsters drop (on unless turned off)
         get loot() {
@@ -219,6 +246,7 @@
             if (x.toLevel > 0 && x.etaSeconds > 0) rows.append(el('span', 'bot-dim', 'next level'), el('span', 'bot-dim', `${fmtNum(x.toLevel)} xp`), el('span', 'bot-dim', fmtTime(x.etaSeconds)));
         }
         if (st.items) rows.append(el('span', '', 'Items'), el('span', '', String(st.items)), el('span', 'bot-hl', `${fmtNum(st.itemsPerHour)}/h`));
+        if (st.eaten) rows.append(el('span', '', 'Food eaten'), el('span', '', String(st.eaten)), el('span', ''));
         if (!rows.childNodes.length && !st.walk) rows.append(el('span', 'bot-dim', 'Getting started…'));
         paintBody.append(rows);
     }
@@ -244,7 +272,11 @@
             openBtn.hidden = true;
             renderPaint(st);
         } else {
-            if ((running || starting || st.walk) && st.reason) showToast(st.walk ? st.reason : `Auto stopped: ${st.reason}`);
+            if ((running || starting || st.walk) && st.reason) showToast(st.walk ? st.reason : `Auto ${st.next ? 'finished' : 'stopped'}: ${st.reason}`);
+            if (st.next) {
+                starting = true; // the next script starts at once: keep the strip until it does
+                return;
+            }
             running = false;
             api.running = false;
             starting = false;
