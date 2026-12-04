@@ -2549,3 +2549,8 @@ html.bank-open .bot {
     box-shadow: 0 0 0 1px rgba(255, 236, 190, 0.45);
     filter: none;
 }
+
+/* the item picked with "Use": a crisp white outline around the item itself, as the classic panel draws it */
+#hud .hud-slot.using .hud-slot-icon {
+    filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
+}

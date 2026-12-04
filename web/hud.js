@@ -874,6 +874,7 @@
         touchable(panelMirror, SIDE);
         const grid = el('div', { class: 'hud-inv-grid' });
         const slots = [];
+        let lastUsingSlot = -1;
         for (let i = 0; i < 28; i++) {
             const col = i % 4;
             const row = (i / 4) | 0;
@@ -1849,6 +1850,12 @@
             }
             // (not while a menu is open: the game draws its own small menu over the panel)
             if (tiles && !client.menuVisible && frameNo % 3 === 0) updateInventory();
+            // the item picked with "Use" gets a white outline, like the classic panel draws it
+            const usingSlot = client.objSelected === 1 && client.objSelectedInterface === 3214 ? client.objSelectedSlot : -1; // 3214 = inventory:inv
+            if (usingSlot !== lastUsingSlot) {
+                lastUsingSlot = usingSlot;
+                slots.forEach((t, i) => t.tile.classList.toggle('using', i === usingSlot));
+            }
             if (!tiles && panelTab !== null && !client.menuVisible && frameNo % 3 === 0) updatePanel();
 
             if (client.minimapScale !== MM_ZOOMS[mmZoom]) client.minimapScale = MM_ZOOMS[mmZoom];
