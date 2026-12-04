@@ -6,7 +6,7 @@
 //   window.singlePlayerBot({ type: 'scripts' | 'start' (settings: { id }) | 'stop' | 'status' })
 //   replies and status arrive as 'sp-bot' events ({ status } or { reply }).
 (() => {
-    const PHASES = { working: 'Working', waiting: 'Waiting for respawn', to_bank: 'Walking to the bank', banking: 'Banking', returning: 'Walking back', break: 'On a break' };
+    const PHASES = { working: 'Working', waiting: 'Waiting for respawn', to_bank: 'Walking to the bank', banking: 'Banking', returning: 'Walking back', break: 'On a break', walking: 'Walking' };
     const SAVE_KEY = 'singleplayer.bot';
 
     const send = cmd => window.singlePlayerBot && window.singlePlayerBot(cmd);
@@ -193,7 +193,7 @@
         const sc = scripts && scripts.find(x => x.name === st.script);
         const title = st.script || (st.goal ? st.goal.text.charAt(0).toUpperCase() + st.goal.text.slice(1) : st.label || 'Auto');
         current = st.script || null;
-        paintTop.replaceChildren(iconEl(sc ? SKILL_ICON[sc.skill] : 'tasks', sc ? sc.stat : undefined), el('b', '', title), el('span', '', fmtTime(st.seconds || 0)), stopBtn);
+        paintTop.replaceChildren(iconEl(sc ? SKILL_ICON[sc.skill] : st.walk ? 'map' : 'tasks', sc ? sc.stat : undefined), el('b', '', title), el('span', '', fmtTime(st.seconds || 0)), stopBtn);
         paintBody.replaceChildren(el('div', 'bot-target-name', st.label || ''));
         if (st.goal) {
             const bar = el('div', 'bot-bar');
@@ -210,7 +210,7 @@
             if (x.toLevel > 0 && x.etaSeconds > 0) rows.append(el('span', 'bot-dim', 'next level'), el('span', 'bot-dim', `${fmtNum(x.toLevel)} xp`), el('span', 'bot-dim', fmtTime(x.etaSeconds)));
         }
         if (st.items) rows.append(el('span', '', 'Items'), el('span', '', String(st.items)), el('span', 'bot-hl', `${fmtNum(st.itemsPerHour)}/h`));
-        if (!rows.childNodes.length) rows.append(el('span', 'bot-dim', 'Getting started…'));
+        if (!rows.childNodes.length && !st.walk) rows.append(el('span', 'bot-dim', 'Getting started…'));
         paintBody.append(rows);
     }
 
@@ -235,7 +235,7 @@
             openBtn.hidden = true;
             renderPaint(st);
         } else {
-            if ((running || starting) && st.reason) showToast(`Auto stopped: ${st.reason}`);
+            if ((running || starting || st.walk) && st.reason) showToast(st.walk ? st.reason : `Auto stopped: ${st.reason}`);
             running = false;
             api.running = false;
             starting = false;
@@ -264,7 +264,9 @@
         const job = document.querySelector('#hud .hud-strip');
         const above = job && !job.hidden && job.offsetParent ? job : status;
         const r = above && above.offsetParent ? above.getBoundingClientRect() : null;
-        root.classList.toggle('in-hud', !!(status && status.offsetParent));
+        const hud = document.getElementById('hud');
+        root.classList.toggle('in-hud', !!hud);
+        root.classList.toggle('covered', !!(hud && hud.classList.contains('world-open'))); // the world map is open
         root.style.setProperty('--bot-top', `${r ? Math.round(r.bottom + 6) : 10}px`);
         root.style.setProperty('--bot-left', `${r ? Math.round(r.left) : 10}px`);
         if (r) root.style.setProperty('--bot-w', `${Math.round(Math.max(r.width, 190))}px`);

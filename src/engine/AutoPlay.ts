@@ -18,6 +18,7 @@ import { findPath } from '#/engine/GameMap.js';
 import ServerTriggerType from '#/engine/script/ServerTriggerType.js';
 import World from '#/engine/World.js';
 import { Activity, allActivities, collectables, GoalSkill, SKILL_STAT } from '#/engine/AutoPlayKnowledge.js';
+import { findRoute, RouteTile } from '#/engine/AutoPlayRoute.js';
 
 // ops that make sense to repeat
 const TASK_OPS = /^(chop|mine|net|small net|big net|bait|lure|cage|harpoon|attack|pick|pickpocket|steal)/i;
@@ -28,8 +29,10 @@ for (const [name, id] of PlayerStatMap) STAT_NAMES[id] = name.charAt(0) + name.s
 export type AutoTarget = { kind: 'loc' | 'npc'; name: string; op: number; label: string; level?: number; distance?: number; types?: number[] };
 // a goal: train a skill to a level, or collect a number of one item; auto-play picks what to do
 export type Goal = { skill: GoalSkill; level?: number; item?: number; count?: number; activity?: string }; // activity: stick to one tree, rock or spot
-export type AutoSettings = { target: AutoTarget; goal?: Goal; script?: string; full: 'bank' | 'drop' | 'stop'; radius: number; stopMinutes: number; stopLevel: number; stopItems: number; breaks: boolean };
-type Phase = 'working' | 'waiting' | 'to_bank' | 'banking' | 'returning' | 'break';
+export type AutoSettings = { target: AutoTarget; goal?: Goal; script?: string; full: 'bank' | 'drop' | 'stop'; radius: number; stopMinutes: number; stopLevel: number; stopItems: number; breaks: boolean; walk?: WalkTo };
+// a spot picked on the world map
+export type WalkTo = { x: number; z: number; name?: string };
+type Phase = 'working' | 'waiting' | 'to_bank' | 'banking' | 'returning' | 'break' | 'walking';
 
 type Session = {
     settings: AutoSettings;
@@ -68,6 +71,10 @@ type Session = {
     lastZ: number;
     bad: Set<Loc | Npc>; // can't be reached (e.g. a fishing spot too far out in the water)
     actionTick: number;
+    // walking to a spot from the map
+    route: RouteTile[];
+    routeI: number;
+    routeReached: boolean;
 };
 
 // one entry in the script list: a tree, rock or fishing spot to work, or a monster to fight
@@ -89,6 +96,7 @@ type Status = {
     breakSeconds?: number;
     goal?: { text: string; progress: number; detail: string };
     note?: string;
+    walk?: boolean;
 };
 
 // all ore rocks are just called "Rocks" in game; tell them apart by their config name
@@ -202,6 +210,10 @@ class AutoPlayManager {
 
     // ---- start / stop
     start(player: Player, settings: AutoSettings & { id?: string }): void {
+        if (settings?.walk) {
+            this.startWalk(player, settings.walk);
+            return;
+        }
         if (settings?.id) {
             // a script from the list: fill in what it does
             const def = this.catalog(player).find(d => d.id === settings.id);
@@ -226,7 +238,38 @@ class AutoPlayManager {
         const inv = player.getInventory(InvType.INV);
         const keep = new Set<number>();
         if (inv) for (const item of inv.items) if (item) keep.add(item.id);
-        this.sessions.set(player, {
+        this.sessions.set(player, this.newSession(player, settings, keep));
+        const session = this.sessions.get(player)!;
+        if (settings.goal) {
+            this.lastStopped.delete(player);
+            const done = this.checkStops(player, session);
+            if (done) {
+                this.stop(player, done.replace('goal reached', 'already there'));
+                return;
+            }
+            if (!this.plan(player, session)) return;
+            player.messageGame(`Auto: ${settings.script ?? this.goalText(settings.goal)}.`);
+            this.sendStatus(player);
+            return;
+        }
+        const first = this.findTarget(player, session, 200);
+        if (!first) {
+            this.sessions.delete(player);
+            this.onStatus?.({ running: false, reason: `no ${settings.target.name} nearby.` });
+            player.messageGame(`Script stopped: no ${settings.target.name} nearby.`);
+            return;
+        }
+        if (Math.max(Math.abs(first.x - player.x), Math.abs(first.z - player.z)) > settings.radius) {
+            session.homeX = first.x;
+            session.homeZ = first.z;
+        }
+        this.lastStopped.delete(player);
+        player.messageGame(`Auto: ${settings.script ?? settings.target.label}.`);
+        this.sendStatus(player);
+    }
+
+    private newSession(player: Player, settings: AutoSettings, keep: Set<number>): Session {
+        return {
             settings,
             homeX: player.x,
             homeZ: player.z,
@@ -261,49 +304,97 @@ class AutoPlayManager {
             lastX: -1,
             lastZ: -1,
             bad: new Set(),
-            actionTick: 0
-        });
-        const session = this.sessions.get(player)!;
-        if (settings.goal) {
-            this.lastStopped.delete(player);
-            const done = this.checkStops(player, session);
-            if (done) {
-                this.stop(player, done.replace('goal reached', 'already there'));
-                return;
-            }
-            if (!this.plan(player, session)) return;
-            player.messageGame(`Auto: ${settings.script ?? this.goalText(settings.goal)}.`);
-            this.sendStatus(player);
-            return;
-        }
-        const first = this.findTarget(player, session, 200);
-        if (!first) {
-            this.sessions.delete(player);
-            this.onStatus?.({ running: false, reason: `no ${settings.target.name} nearby.` });
-            player.messageGame(`Script stopped: no ${settings.target.name} nearby.`);
-            return;
-        }
-        if (Math.max(Math.abs(first.x - player.x), Math.abs(first.z - player.z)) > settings.radius) {
-            session.homeX = first.x;
-            session.homeZ = first.z;
-        }
-        this.lastStopped.delete(player);
-        player.messageGame(`Auto: ${settings.script ?? settings.target.label}.`);
-        this.sendStatus(player);
+            actionTick: 0,
+            route: [],
+            routeI: 0,
+            routeReached: true
+        };
     }
 
     stop(player: Player, reason: string): void {
-        if (!this.sessions.has(player)) return;
+        const s = this.sessions.get(player);
+        if (!s) return;
         this.sendStatus(player); // final numbers
         this.sessions.delete(player);
         this.lastStopped.set(player, reason);
-        player.messageGame(`Auto stopped: ${reason}`);
-        this.onStatus?.({ running: false, reason });
+        const walk = s.phase === 'walking';
+        player.messageGame(walk ? reason : `Auto stopped: ${reason}`);
+        this.onStatus?.({ running: false, reason, walk });
+    }
+
+    // ---- walk to a spot picked on the world map, however far, going around water and walls
+    private startWalk(player: Player, to: WalkTo): void {
+        const x = Math.floor(Number(to.x));
+        const z = Math.floor(Number(to.z));
+        if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+        const name = String(to.name || 'the marked spot').slice(0, 40);
+        if (this.sessions.has(player)) this.stop(player, 'Stopped.');
+        const route = findRoute(player.level, player.x, player.z, x, z);
+        const end = route.path[route.path.length - 1];
+        const left = Math.max(Math.abs(end.x - x), Math.abs(end.z - z));
+        if (route.path.length < 2 || (!route.reached && left > 3 && Math.max(Math.abs(end.x - player.x), Math.abs(end.z - player.z)) <= 2)) {
+            const reason = route.reached || left <= 3 ? `You're already at ${name}.` : `You can't walk to ${name} from here.`;
+            this.lastStopped.set(player, reason);
+            player.messageGame(reason);
+            this.onStatus?.({ running: false, reason, walk: true });
+            return;
+        }
+        const s = this.newSession(player, { target: { kind: 'loc', name, op: 1, label: name }, script: `Walk to ${name}`, full: 'stop', radius: 12, stopMinutes: 0, stopLevel: 0, stopItems: 0, breaks: false }, new Set());
+        this.sessions.set(player, s);
+        this.lastStopped.delete(player);
+        s.phase = 'walking';
+        s.route = route.path;
+        s.routeI = 0;
+        s.routeReached = route.reached || left <= 3;
+        s.note = s.routeReached ? '' : "Can't get all the way there; going as close as you can.";
+        player.messageGame(s.routeReached ? `Walking to ${name}.` : `Walking as close as you can get to ${name}.`);
+        this.sendStatus(player);
+    }
+
+    // where on the route the player is now (a leg may cut a corner)
+    private routeProgress(player: Player, s: Session): void {
+        const route = s.route;
+        let nearest = s.routeI;
+        let nearestDist = Infinity;
+        for (let i = s.routeI; i <= Math.min(route.length - 1, s.routeI + 60); i++) {
+            const d = Math.max(Math.abs(route[i].x - player.x), Math.abs(route[i].z - player.z));
+            if (d < nearestDist) {
+                nearestDist = d;
+                nearest = i;
+            }
+        }
+        s.routeI = nearest;
+    }
+
+    private walkRoute(player: Player, s: Session): void {
+        const route = s.route;
+        const last = route.length - 1;
+        this.routeProgress(player, s);
+        const end = route[last];
+        if (Math.max(Math.abs(end.x - player.x), Math.abs(end.z - player.z)) <= 1) {
+            this.stop(player, s.routeReached ? `You arrived at ${s.settings.target.name}.` : `This is as close as you can walk to ${s.settings.target.name}.`);
+            return;
+        }
+        const here = CoordGrid.packCoord(player.level, player.x, player.z);
+        if (s.walkFrom === here) {
+            if (++s.stuck > 6) {
+                this.stop(player, `Walk stopped: something is in the way to ${s.settings.target.name}.`);
+                return;
+            }
+        } else {
+            s.stuck = 0;
+        }
+        s.walkFrom = here;
+        // a leg of up to 20 tiles along the route; shorter when stuck, to step around whatever blocks it
+        const next = route[Math.min(last, s.routeI + Math.max(2, 20 >> s.stuck))];
+        player.clearPendingAction();
+        player.queueWaypoints(findPath(player.level, player.x, player.z, next.x, next.z));
     }
 
     // the person tapped to walk or picked something themselves
     takeOver(player: Player): void {
-        if (this.sessions.has(player)) this.stop(player, 'you took over.');
+        const s = this.sessions.get(player);
+        if (s) this.stop(player, s.phase === 'walking' ? 'Walk stopped: you took over.' : 'you took over.');
     }
 
     // ---- main loop, once per tick after client input
@@ -335,7 +426,7 @@ class AutoPlayManager {
         }
 
         // level-up and other dialogues pause skilling; close them after a moment
-        if (player.containsModalInterface() && s.phase !== 'banking') {
+        if (player.containsModalInterface() && s.phase !== 'banking' && s.phase !== 'walking') {
             if (++s.modalTicks >= 3) {
                 player.closeModal();
                 s.modalTicks = 0;
@@ -377,6 +468,9 @@ class AutoPlayManager {
                 break;
             case 'banking':
                 this.bank(player, s);
+                break;
+            case 'walking':
+                this.walkRoute(player, s);
                 break;
             case 'returning':
                 if (this.walkTo(player, s, s.homeX, s.homeZ, 3, s.activity ? s.activity.name.toLowerCase() : 'the work spot')) {
@@ -680,6 +774,12 @@ class AutoPlayManager {
     // ---- stop rules
     private checkStops(player: Player, s: Session): string | null {
         const st = s.settings;
+        if (s.phase === 'walking') {
+            const moved = s.lastX !== -1 && Math.max(Math.abs(player.x - s.lastX), Math.abs(player.z - s.lastZ)) > 12;
+            s.lastX = player.x;
+            s.lastZ = player.z;
+            return moved ? 'Walk stopped: you were moved (teleported or died).' : null;
+        }
         if (st.goal) {
             const g = st.goal;
             const level = player.baseLevels[SKILL_STAT[g.skill]];
@@ -1031,12 +1131,14 @@ class AutoPlayManager {
             xp.push({ skill: STAT_NAMES[i], gained: gained / 10, perHour: perHour / 10, level, toLevel: toLevel / 10, etaSeconds: perHour > 0 ? (toLevel / perHour) * 3600 : 0 });
         }
         xp.sort((a, b) => b.gained - a.gained);
+        if (s.phase === 'walking') this.routeProgress(player, s);
         this.onStatus({
             running: true,
             label: s.settings.target.label,
             goal: s.settings.goal && !s.settings.goal.activity ? this.goalStatus(player, s) : undefined,
             script: s.settings.script,
-            note: s.note || undefined,
+            note: s.phase === 'walking' ? s.note || `${Math.max(0, s.route.length - 1 - s.routeI)} tiles to go` : s.note || undefined,
+            walk: s.phase === 'walking' || undefined,
             breakSeconds: s.phase === 'break' ? Math.max(0, (s.breakEnd - World.currentTick) * 0.6) : undefined,
             phase: s.phase,
             seconds,

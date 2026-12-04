@@ -79,7 +79,8 @@
     box-shadow: var(--bot-panel), var(--bot-bevel);
 }
 
-.bot.in-hud .bot-open {
+.bot.in-hud .bot-open,
+.bot.covered .bot-paint {
     display: none;
 }
 
