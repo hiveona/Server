@@ -3,17 +3,15 @@
 ^worldgen_spawn = 0_22_33_60_19
 ^worldgen_min = 0_20_30_0_0
 ^worldgen_max = 3_25_35_63_63
-// skills: where the teleport spells land, and the two harder agility courses (worldgen/scripts/skills.rs2)
+// skills: where the teleport spells land (worldgen/scripts/skills.rs2)
 ^wm_tele_brackenford = 0_22_33_60_19
 ^wm_tele_gullhaven = 0_22_31_52_45
 ^wm_tele_thornby = 0_21_33_48_8
-^wm_tele_cragmouth = 0_23_35_4_10
+^wm_tele_cragmouth = 0_23_35_4_9
 ^wm_tele_fenmarsh = 0_24_32_46_30
 ^wm_tele_keep = 0_25_35_19_1
-^wm_course2 = 0_22_34_32_52
-^wm_course3 = 0_24_34_26_58
 // Farming: the four Thornby plots (worldgen/scripts/farming.rs2)
-^wm_plot1 = 0_21_33_62_45
-^wm_plot2 = 0_22_33_1_45
-^wm_plot3 = 0_22_33_4_45
-^wm_plot4 = 0_22_33_7_45
+^wm_plot1 = 0_22_33_1_42
+^wm_plot2 = 0_22_33_4_42
+^wm_plot3 = 0_22_33_7_42
+^wm_plot4 = 0_22_33_10_42

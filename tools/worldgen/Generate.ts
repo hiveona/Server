@@ -1486,8 +1486,8 @@ const field: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false))
 }
 
 // ================================================================ skills
-// Everything a skill needs that the wild land does not give by itself: a market to steal from, flax and
-// sand, the runestone quarry and the rune shrines, three agility courses, sure veins of the rarer ores,
+// Everything a skill needs that the wild land does not give by itself: flax and sand,
+// the runestone quarry and the rune shrines, sure veins of the rarer ores,
 // and a few people and beasts. It has its own random stream and only ever takes free ground, so it can
 // be changed without moving anything else on the island.
 const srand = rng(SEED ^ 0x5c111);
@@ -1545,27 +1545,6 @@ const pave = (dx: number, dz: number, floor: number) => {
     if (!isWater(C + dx, C + dz)) overlay[C + dx][C + dz] = `o${floor}`;
 };
 
-// Thieving: Brackenford market, on the green south of the village by the road
-{
-    const [mx, mz] = findSite('market', BRACKENFORD[0] + 14, BRACKENFORD[1] - 36, 8);
-    for (let ox = -7; ox <= 7; ox++) for (let oz = -7; oz <= 7; oz++) if (Math.hypot(ox, oz) <= 7.4) pave(mx + ox, mz + oz, FLOOR.pebbles);
-    const at: P[] = [
-        [-6, 2],
-        [-1, 3],
-        [4, 2],
-        [-6, -4],
-        [-1, -5],
-        [4, -4],
-        [-1, -1]
-    ];
-    at.forEach(([ox, oz], i) => sprop(mx + ox, mz + oz, LOC.stalls[i], 0, 2, 2));
-    sfolk(mx + 7, mz + 1, NPC.guard); // one guard, at the east end: the stalls furthest from him are the safest
-    sfolk(mx + 1, mz + 6, NPC.man);
-    sfolk(mx - 4, mz + 5, NPC.woman);
-    sfolk(mx + 3, mz - 6, NPC.man);
-    sfolk(mx - 4, mz - 7, NPC.sellsword);
-    poi('market', mx, mz, 'Brackenford market');
-}
 settle(-44, -48, NPC.farmhand, 5, 8); // the Bracken farms
 
 // Crafting and Fletching: a flax field outside Thornby and a sand pit on Gullhaven beach
@@ -1605,49 +1584,6 @@ settle(-44, -48, NPC.farmhand, 5, 8); // the Bracken farms
         poi('altar', ax, az, `${name} altar (level ${level})`);
         if (name === 'Nature') for (const [ox, oz] of [[-3, 0], [3, 1], [0, -3], [1, 4]] as P[]) sfolk(ax + ox, az + oz, NPC.chaosDruid); // herbs for Herblore
     }
-}
-
-// Agility: three courses, each a beaten track round a field with five obstacles on it
-// (levels 1, 40 and 70; worldgen/scripts/skills.rs2 tells them apart by where they are)
-const COURSES: [string, P][] = [
-    ['Thornby scramble (level 1)', [THORNBY[0] + 6, THORNBY[1] - 36]],
-    ['Cragmouth run (level 40)', [-22, 126]],
-    ["Wardens' gauntlet (level 70)", [124, 122]]
-];
-const courseAt: P[] = [];
-for (const [name, [tx, tz]] of COURSES) {
-    const [cx, cz] = findSite(name, tx, tz, 10);
-    courseAt.push([cx, cz]);
-    // the track: a rectangle 15 by 9
-    for (let ox = -7; ox <= 7; ox++) for (let oz = -4; oz <= 4; oz++) if (Math.abs(ox) === 7 || Math.abs(oz) === 4) pave(cx + ox, cz + oz, FLOOR.road);
-    // an obstacle across the track, with a boulder each side so it has to be crossed.
-    // along: the way you cross it. wide: it is two tiles wide across the track (the net).
-    // deep: it is two tiles long along the track (the pipe).
-    const obstacle = (ox: number, oz: number, id: number, along: 'x' | 'z', kind: 'small' | 'wide' | 'deep' = 'small', turn = 0) => {
-        const [ax, az] = along === 'x' ? [1, 0] : [0, 1]; // along the track
-        const [px, pz] = along === 'x' ? [0, 1] : [1, 0]; // across it
-        const tiles: P[] = [[ox, oz]];
-        if (kind === 'wide') tiles.push([ox + px, oz + pz]);
-        if (kind === 'deep') tiles.push([ox + ax, oz + az]);
-        // a two-tile loc lies along x at angle 0 and along z at angle 1
-        const lies = kind === 'wide' ? (along === 'x' ? 'z' : 'x') : along;
-        const angle = kind === 'small' ? (along === 'x' ? 0 : 1) : lies === 'x' ? 0 : 1;
-        locs.push({ x: C + cx + ox, z: C + cz + oz, id, shape: 10, angle: (angle + turn) % 4 });
-        for (const [tx, tz] of tiles) used[C + cx + tx][C + cz + tz] = true;
-        for (const [tx, tz] of tiles) {
-            for (const side of [-1, 1]) {
-                const bx = tx + px * side;
-                const bz = tz + pz * side;
-                if (!tiles.some(([qx, qz]) => qx === bx && qz === bz)) sprop(cx + bx, cz + bz, LM.stump, sint(4));
-            }
-        }
-    };
-    obstacle(-3, -4, LOC.agilityWall, 'x');
-    obstacle(2, -4, LOC.agilityNet, 'x', 'wide');
-    obstacle(7, -1, LOC.agilityPipe, 'z', 'deep');
-    obstacle(2, 4, LOC.agilityRocks, 'x');
-    obstacle(-3, 4, LOC.agilityStile, 'x', 'small', 1);
-    poi('agility', cx, cz, name);
 }
 
 // Mining and Smithing: sure veins of the ores the hills are short of
@@ -2147,10 +2083,8 @@ fs.writeFileSync(
         `^worldgen_spawn = ${coord(C + BRACKENFORD[0] - 4, C + BRACKENFORD[1] - 3)}`,
         `^worldgen_min = ${coord(0, 0)}`,
         `^worldgen_max = 3_${ORIGIN_MX + SQUARES - 1}_${ORIGIN_MZ + SQUARES - 1}_63_63`,
-        '// skills: where the teleport spells land, and the two harder agility courses (worldgen/scripts/skills.rs2)',
+        '// skills: where the teleport spells land (worldgen/scripts/skills.rs2)',
         ...Object.entries(TELEPORTS).map(([name, [dx, dz]]) => `^wm_tele_${name} = ${coord(C + dx, C + dz)}`),
-        `^wm_course2 = ${coord(C + courseAt[1][0], C + courseAt[1][1])}`,
-        `^wm_course3 = ${coord(C + courseAt[2][0], C + courseAt[2][1])}`,
         '// Farming: the four Thornby plots (worldgen/scripts/farming.rs2)',
         ...plotAt.map(([x, z], i) => `^wm_plot${i + 1} = ${coord(C + x, C + z)}`),
         ''
