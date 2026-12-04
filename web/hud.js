@@ -64,13 +64,12 @@
     // single-player: no Quests (they point at the old world), Friends, Ignore or Logout (saves are automatic)
     const GROUPS = [
         { key: 'bag', name: 'Bag', icon: 'inventory', tabs: [3] },
-        { key: 'gear', name: 'Gear', icon: 'equipment', tabs: [4, 0], labels: ['Equipment', 'Combat'] },
+        { key: 'gear', name: 'Gear', icon: 'equipment', tabs: [4, 0, 6], labels: ['Equipment', 'Combat', 'Spells'] },
         { key: 'skills', name: 'Skills', icon: 'stats', tabs: [] }, // the 12 skills: drawn by the HUD, not the classic Stats tab
-        { key: 'spells', name: 'Spells', icon: 'magic', tabs: [6] },
         { key: 'tasks', name: 'Tasks', icon: 'tasks', tabs: [] } // scripts and town jobs: drawn by the HUD, not a game tab
     ];
     const groupOf = id => GROUPS.find(g => g.tabs.includes(id));
-    const MORE = [11, 13]; // under Menu: Options and Music (run is the energy bar on the status box)
+    const MORE = [11, 13]; // Options, with Music as its second page (run is the energy bar on the status box)
 
     // skills in the game's order: name, short label for the badge, colour.
     // Skill overhaul: 12 skills. Merged stats (Strength, Hitpoints, Fletching, Herblore, Runecraft) mirror the skill
@@ -1198,14 +1197,14 @@
         const rendererSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^Renderer/.test(o.text)));
         // the view distance picker (web/fx.js), in the same hidden row; Options drives it
         const distanceSelect = [...document.querySelectorAll('#controls select')].find(sel => [...sel.options].some(o => /^View distance/.test(o.text)));
-        const fanRow = (attrs, ic, name, onclick) => el('button', { class: 'hud-fan-row', ...attrs, onclick }, el('span', {}, name), icon(ic));
+        // Menu: a small grid of icon tiles over the thumb buttons. Spells live in Gear, Music in Options,
+        // the minimap opens the world map, and game messages float up on their own, so four tiles are enough.
+        const fanRow = (attrs, ic, name, onclick) => el('button', { class: 'hud-fan-row', role: 'menuitem', 'aria-label': name, title: name, ...attrs, onclick }, icon(ic));
         const more = el(
             'div',
             { class: 'hud-more', role: 'menu', hidden: '' },
             ...GROUPS.slice(1).map(g => fanRow({ 'data-group': g.key }, g.icon, g.name, () => openGroup(g.key))),
-            fanRow({}, 'map', 'Map', () => (toggleMore(false), setWorldMap(true))),
-            ...MORE.map(id => fanRow({ 'data-tab': id }, tab(id).icon, tab(id).name, () => setTasks(true, id === 11 ? 'options' : 'music'))),
-            fanRow({}, 'chat', 'Chat log', () => (toggleMore(false), setChat(true)))
+            fanRow({ 'data-tab': 11 }, tab(11).icon, 'Options', () => setTasks(true, 'options'))
         );
         hud.append(more);
 
@@ -1281,6 +1280,16 @@
         let sheetMode = 'tasks'; // 'tasks', 'skills', 'options' or 'music': one sheet, four pages
         let sheetKey = '';
         const sheetHead = title => el('div', { class: 'hud-panel-head' }, el('h2', {}, title), el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => setTasks(false) }, icon('close')));
+        // Options and Music share one sheet: a switch under the title picks the page
+        const pageSwitch = () =>
+            el(
+                'div',
+                { class: 'hud-seg hud-sheet-seg', role: 'tablist' },
+                ...[
+                    ['options', 'Options'],
+                    ['music', 'Music']
+                ].map(([mode, name]) => el('button', { role: 'tab', 'aria-selected': String(sheetMode === mode), class: sheetMode === mode ? 'on' : '', onclick: () => sheetMode !== mode && setTasks(true, mode) }, name))
+            );
         // a row of choices; value() is read live so a tap shows at once
         const segRow = (label, choices, current, pick) =>
             el(
@@ -1353,7 +1362,7 @@
                 );
             }
             rows.push(el('button', { class: 'hud-opt-wide', onclick: () => (fullscreen(), setTimeout(renderSheet, 300)) }, document.fullscreenElement ? 'Leave fullscreen' : 'Go fullscreen'));
-            tasks.replaceChildren(sheetHead('Options'), ...rows);
+            tasks.replaceChildren(sheetHead('Options'), pageSwitch(), ...rows);
         };
         // Music: the track list from the classic tab (music.if); unlocked tracks play when tapped
         const MUSIC = { playing: 4439, auto: 6269, manual: 6270, mode: 18 };
@@ -1368,7 +1377,7 @@
         };
         let musicFilter = '';
         const renderMusic = (state = musicState()) => {
-            if (!state) return tasks.replaceChildren(sheetHead('Music'), el('p', { class: 'hud-muted hud-task-empty' }, 'Music is not ready yet.'));
+            if (!state) return tasks.replaceChildren(sheetHead('Options'), pageSwitch(), el('p', { class: 'hud-muted hud-task-empty' }, 'Music is not ready yet.'));
             const open = state.tracks.filter(t => t.open).length;
             const now = state.playing.toLowerCase();
             const list = el('div', { class: 'hud-tracks' });
@@ -1390,7 +1399,8 @@
             const search = el('input', { class: 'hud-track-search', type: 'search', placeholder: 'Find a track', value: musicFilter, 'aria-label': 'Find a track' });
             search.addEventListener('input', () => ((musicFilter = search.value.trim().toLowerCase()), fill()));
             tasks.replaceChildren(
-                sheetHead('Music'),
+                sheetHead('Options'),
+                pageSwitch(),
                 el('div', { class: 'hud-now' }, icon('music'), el('span', {}, el('small', {}, 'Now playing'), el('b', {}, state.playing || 'Nothing'))),
                 segRow(
                     'Play',
@@ -1874,7 +1884,6 @@
         // chat (single-player): no chat button or message box. Recent game messages float at the bottom,
         // and the panel only pops up for NPC dialogues and amount prompts
         const recent = el('div', { class: 'hud-recent hud-glass', 'aria-live': 'polite' });
-        const chatBtn = el('button', { class: 'hud-chat-btn hud-glass', 'aria-label': 'Open chat', onclick: () => setChat(!chatOpen) }, icon('chat'));
         hud.append(el('div', { class: 'hud-chatbar' }, recent));
 
         const input = el('input', { type: 'text', placeholder: 'Amount', inputmode: 'numeric', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'done', 'aria-label': 'Amount' });
@@ -1886,13 +1895,11 @@
             input.value = '';
             input.blur();
         });
-        const log = el('div', { class: 'hud-log' });
         const dialogue = el('div', { class: 'hud-dialogue' }, mirror(CHAT));
         const chat = el(
             'section',
             { class: 'hud-chat hud-glass', 'aria-label': 'Chat', hidden: '' },
             el('button', { class: 'hud-close hud-glass', 'aria-label': 'Close chat', onclick: () => setChat(false, true) }, icon('close')),
-            log,
             dialogue,
             form
         );
@@ -2029,8 +2036,6 @@
             chatDismissed = dismissed;
             chat.hidden = !open;
             hud.classList.toggle('chat-open', open);
-            chatBtn.classList.toggle('on', open);
-            if (open) renderLog();
         }
 
         const colored = text => {
@@ -2089,19 +2094,10 @@
             row.append(colored(text));
             return row;
         };
-        const renderLog = () => {
-            if (!client) return;
-            log.textContent = '';
-            for (let i = 29; i >= 0; i--) {
-                const row = line(i);
-                if (row) log.append(row);
-            }
-            log.scrollTop = log.scrollHeight;
-        };
         let recentTimer = null;
         const renderRecent = () => {
             recent.textContent = '';
-            for (let i = 1; i >= 0; i--) {
+            for (let i = 2; i >= 0; i--) {
                 const row = line(i);
                 if (row) recent.append(row);
             }
@@ -2395,13 +2391,13 @@
             for (const b of hud.querySelectorAll('.hud-seg [data-tab], .hud-fan-row[data-tab]')) {
                 const id = +b.dataset.tab;
                 b.disabled = client.tabInterfaceId[id] === -1;
-                b.classList.toggle('on', panelTab === id && client.selectedTab === id);
-                b.classList.toggle('flash', client.flashingTab === id);
+                b.classList.toggle('on', b.classList.contains('hud-fan-row') ? tasksOpen && (sheetMode === 'options' || sheetMode === 'music') : panelTab === id && client.selectedTab === id);
+                b.classList.toggle('flash', client.flashingTab === id || (id === 11 && client.flashingTab === 13));
             }
             for (const b of hud.querySelectorAll('.hud-tab[data-group], .hud-fan-row[data-group]')) {
                 const g = GROUPS.find(x => x.key === b.dataset.group);
                 if (!g.tabs.length) {
-                    b.classList.toggle('on', tasksOpen && sheetMode === 'tasks');
+                    b.classList.toggle('on', tasksOpen && sheetMode === g.key);
                     continue;
                 }
                 b.disabled = g.tabs.every(t => client.tabInterfaceId[t] === -1);
@@ -2427,7 +2423,6 @@
             // dialogues and number prompts live in the chatbox, so open chat for them
             // (tutorial hints are 'sticky' and stay up for minutes, so those only badge the chat button)
             const chatInterface = (client.chatInterfaceId !== -1 && talk.hidden) || client.chatbackInputOpen || client.showSocialInput; // the talk card shows dialogues itself
-            chatBtn.classList.toggle('badge', !chatOpen && client.stickyChatInterfaceId !== -1);
             if (chatInterface && !lastChatInterface && !chatOpen) setChat(true);
             if (!chatInterface && lastChatInterface && chatOpen && !chatDismissed) setChat(false);
             lastChatInterface = chatInterface;
@@ -2437,10 +2432,7 @@
             // new chat lines
             const msg = client.messageText[0];
             if (msg !== lastMessage) {
-                if (lastMessage !== null) {
-                    if (chatOpen) renderLog();
-                    else renderRecent();
-                }
+                if (lastMessage !== null) renderRecent();
                 lastMessage = msg;
             }
 

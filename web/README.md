@@ -40,8 +40,9 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   gold Pixelify Sans lettering from `fonts/`, 12x12 pixel icons). Only two thin bars (health and run energy; tap
   the energy bar to run), a small button-free round minimap (tap it for the world map, which holds zoom, minimap zoom and
   face-north) and two thumb buttons in the bottom-right corner stay on top of the 3D view, which always fills the screen.
-  Bag opens the 7x4 tile inventory lifted off the classic panel; Menu fans out Gear (Equipment/Combat), Skills
-  (Stats/Prayer/Magic), Tasks (the town job and the bot scripts), Map, Options, Music and the chat log. Options and Music
+  Bag opens the 7x4 tile inventory lifted off the classic panel; Menu opens a 2x2 grid of icon tiles: Gear
+  (Equipment/Combat/Spells), Skills, Tasks (the town job and the bot scripts) and Options (with a Music page). There is
+  no chat log: the last three game messages float up at the bottom left and fade. Options and Music
   are HUD sheets too: brightness, music and effect volume, renderer and fullscreen; now playing, area music or my pick,
   and the track list. They press the classic tabs' buttons through the client (Client.hudAction, Client.hudComs). Shops use the bank's phone screen (tap an item for its price, then Buy or Sell 1/5/10). NPC dialogues and
   "what would you like to make?" menus are a card above the thumb buttons, drawn from the chatbox interface's parts
@@ -129,4 +130,4 @@ content keeps working: `src/engine/entity/PlayerStat.ts` routes xp from a merged
 (Strength to Attack, shown as Melee; Hitpoints to Defence; Fletching to Crafting; Herblore to Cooking; Runecraft to
 Magic) and the merged stat mirrors that skill's level. Prayer, Firemaking, Agility and Thieving are cut: they stay at
 level 1 and earn nothing. Old saves are converted on login (`Player.applySkillOverhaul`). The HUD draws its own Skills
-sheet (Menu > Skills); the spellbook is Menu > Spells.
+sheet (Menu > Skills); the spellbook is Menu > Gear > Spells.
