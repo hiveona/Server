@@ -124,20 +124,6 @@ data=unlocks_jingle,^advance_herblaw_2_jingle
 data=unlocks_jingle_millis,^advance_herblaw_2_millis
 data=unlocks_levels,levelup_unlocks_herblore
 
-[levelup_thieving]
-table=levelup
-data=stat,thieving
-data=interface,levelup_thieving
-data=title,levelup_thieving:line1
-data=body,levelup_thieving:line2
-data=message,"Congratulations, you just advanced a thieving level."
-data=level_prefix,Your thieving level is now
-data=levelup_jingle,^advance_thieving_jingle
-data=levelup_jingle_millis,^advance_thieving_millis
-data=unlocks_jingle,^advance_thieving_2_jingle
-data=unlocks_jingle_millis,^advance_thieving_2_millis
-data=unlocks_levels,levelup_unlocks_thieving
-
 [levelup_crafting]
 table=levelup
 data=stat,crafting

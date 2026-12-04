@@ -1,4 +1,4 @@
-// Island townsfolk, fishing spots and pickpocket targets for skills on Wenmoor (see tools/worldgen/Generate.ts, "skills").
+// Island townsfolk, fishing spots and fighters for skills on Wenmoor (see tools/worldgen/Generate.ts, "skills").
 
 // Net/Bait. No movement enum, so the spot stays where the island put it.
 [wm_saltfish]
@@ -85,7 +85,6 @@ name=Farmhand
 desc=Works the Bracken farms.
 walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
 readyanim=human_ready
-op3=Pickpocket
 op2=Attack
 vislevel=7
 recol1s=2340
@@ -121,7 +120,6 @@ name=Sellsword
 desc=A blade for hire, between jobs.
 walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
 readyanim=human_ready
-op3=Pickpocket
 op2=Attack
 vislevel=9
 recol1s=2340
@@ -170,7 +168,6 @@ desc=Keeps to the shadows by the harbour.
 walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
 readyanim=human_ready
 op2=Attack
-op3=Pickpocket
 vislevel=14
 recol1s=2340
 recol1d=4226
@@ -209,7 +206,6 @@ desc=Keeps the peace on Wenmoor.
 walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
 readyanim=human_ready
 op2=Attack
-op3=Pickpocket
 vislevel=21
 recol1s=2340
 recol1d=4226
@@ -251,7 +247,6 @@ name=Greyspine knight
 desc=Holds the pass at Cragmouth.
 walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
 op2=Attack
-op3=Pickpocket
 readyanim=human_ready
 vislevel=46
 recol1s=25313
@@ -296,7 +291,6 @@ name=Warden
 desc=One of the wardens who watch the Hollow Keep.
 walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
 readyanim=human_ready
-op3=Pickpocket
 op2=Attack
 vislevel=53
 recol1s=7298
@@ -344,7 +338,6 @@ desc=A famous fighter, come to test the Keep.
 walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
 readyanim=human_ready
 op2=Attack
-op3=Pickpocket
 vislevel=63
 recol1s=17969
 recol1d=6476

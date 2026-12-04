@@ -1,7 +1,4 @@
 [opnpc1,silk_merchant]
-if (getqueue(stolen_from_stall_silk) > 0) {
-    @stall_owner_alert_guards;
-}
 if(inv_total(inv, silk) > 0) {
     ~chatplayer("<p,neutral>Hello. I have some fine silk from Al-Kharid to sell to you.");
     ~chatnpc("<p,quiz>Ah I may be interested in that. What sort of price were you looking at per piece of silk?");

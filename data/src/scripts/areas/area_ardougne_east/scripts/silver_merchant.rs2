@@ -1,8 +1,4 @@
 [opnpc1,silver_merchant]
-if (getqueue(stolen_from_stall_silver) > 0) {
-    npc_say("You stole from me. Talk to me when you've considered your actions!");
-    return;
-}
 ~chatnpc("<p,happy>Silver! Silver!|Best prices for buying and selling in all Kandarin!");
 
 def_int $option = ~p_choice2("Yes please.", 1, "No thank you.", 2);
@@ -15,7 +11,4 @@ if($option = 1) {
 
 [opnpc3,silver_merchant]
 // is this correct?? different than op1
-if (getqueue(stolen_from_stall_silver) > 0) {
-    @stall_owner_alert_guards;
-}
 ~openshop_activenpc;

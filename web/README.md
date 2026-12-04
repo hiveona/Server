@@ -88,10 +88,6 @@ world map and area names the phone HUD shows.
     mine) and rune and adamant in the Keep's black seam
   - Runecrafting: the runestone quarry below Stonering Hill, the air altar inside the Stonering, a shrine for each
     other rune further and further out, and the death altar inside the Hollow Keep. No talismans: craft at the altar
-  - Agility: three courses (Thornby scramble, level 1; Cragmouth run, 40; Wardens' gauntlet, 70), each a track with
-    five obstacles and a lap bonus
-  - Thieving: Brackenford market (seven stalls, one guard), and pockets from farmhands to the champions at the
-    Wardens' camp
   - Crafting, Fletching, Herblore: Hesper's workshop in Brackenford (needles, moulds, spinning wheel, potter's wheel
     and oven), the tannery in Gullhaven, a flax field by Thornby, a sand pit on Gullhaven beach, a knife in the
     general store, and Sorrel the herbalist in Thornby (vials and ingredients); chaos druids at the nature shrine
@@ -122,5 +118,6 @@ Defence, Ranged and Magic (Farming and Carpentry come later). The engine still h
 content keeps working: `src/engine/entity/PlayerStat.ts` routes xp from a merged stat to the skill that absorbed it
 (Strength to Attack, shown as Melee; Hitpoints to Defence; Fletching to Crafting; Herblore to Cooking; Runecraft to
 Magic) and the merged stat mirrors that skill's level. Prayer, Firemaking, Agility and Thieving are cut: they stay at
-level 1 and earn nothing. Old saves are converted on login (`Player.applySkillOverhaul`). The HUD draws its own Skills
+level 1 and earn nothing. Thieving is gone from the game (no stalls, pickpocketing or its scripts), the island's
+agility courses and Brackenford market are no longer built, and there is nothing to pray at. Old saves are converted on login (`Player.applySkillOverhaul`). The HUD draws its own Skills
 sheet (Menu > Skills); the spellbook is Menu > Spells.
