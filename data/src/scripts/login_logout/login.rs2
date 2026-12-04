@@ -52,6 +52,8 @@ if(inzone(movecoord(^grandtree_jail_coord, 0, 0, -2), movecoord(^grandtree_jail_
 if (~in_generated_world(coord) = false) {
     ~worldgen_arrive;
 }
+// Farming: show the Thornby plots as you left them and carry on growing (worldgen/scripts/farming.rs2)
+~wm_farm_login;
 ~initalltabs;
 ~update_all(inv_getobj(worn, ^wearpos_rhand));
 cam_reset;

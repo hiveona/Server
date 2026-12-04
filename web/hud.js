@@ -95,7 +95,7 @@
         null,
         null,
         null,
-        null,
+        ['Farming', 'Farm', '#4f9a35'],
         null
     ];
     // the Skills sheet: groups of [stat, what the skill is for]; a null stat is a skill that is still to come
@@ -106,7 +106,7 @@
                 [8, 'Logs for building, bows and fires'],
                 [14, 'Ore, stone and gems'],
                 [10, 'Fish to cook'],
-                [null, 'Farming', 'Crops, herbs and flax. Coming soon']
+                [19, 'Crops, herbs and flax from the Thornby plots']
             ]
         ],
         [
@@ -222,7 +222,24 @@
 
     // map symbols: original 12x12 pixel art in the stonework palette. Kinds match the points of interest that
     // tools/worldgen/Generate.ts writes to worldmap/island.json; the order is the priority when symbols crowd together.
-    const MAP_COLOURS = { k: '#17110b', w: '#fff4d6', y: '#f2c440', Y: '#a8761c', g: '#b4b8bc', G: '#6c7076', n: '#9a6430', N: '#5e3c1c', r: '#d8483a', o: '#f08a24', b: '#4f94dc', B: '#2c5c9c', p: '#a764d8', P: '#6a3a96' };
+    const MAP_COLOURS = {
+        k: '#17110b',
+        w: '#fff4d6',
+        y: '#f2c440',
+        Y: '#a8761c',
+        g: '#b4b8bc',
+        G: '#6c7076',
+        n: '#9a6430',
+        N: '#5e3c1c',
+        r: '#d8483a',
+        o: '#f08a24',
+        b: '#4f94dc',
+        B: '#2c5c9c',
+        p: '#a764d8',
+        P: '#6a3a96',
+        e: '#5cb84a',
+        E: '#2f7a28'
+    };
     const MAP_ICONS = {
         bank: { label: 'Bank', px: ['............', '....kkkk....', '...kywyyk...', '...kYYYYk...', '..kkkkkkkk..', '.kyywyyyyyk.', '.kYYYYYYYYk.', '.kkkkkkkkkk.', '.kyyyyywyyk.', '.kYYYYYYYYk.', '.kkkkkkkkkk.', '............'] },
         altar: { label: 'Altar', px: ['.....kk.....', '....kyyk....', 'kkkkyyyykkkk', 'kyyyywwyyyyk', '.kyyywwyyyk.', '..kyyyyyyk..', '.kyyykkyyyk.', '.kyykkkkyyk.', '..kk....kk..', 'kkkkkkkkkkkk', 'kwgggggggGGk', 'kkkkkkkkkkkk'] },
@@ -243,7 +260,8 @@
         market: { label: 'Market', px: ['............', '.kkkkkkkkkk.', 'krrwwrrwwrrk', 'krrwwrrwwrrk', '.kkkkkkkkkk.', '..kn....nk..', '..kn....nk..', '.kkkkkkkkkk.', '.kyyoyybyyk.', '.kkkkkkkkkk.', '..kn....nk..', '..kk....kk..'] },
         craft: { label: 'Crafting', px: ['............', '.........kk.', '....kkk.kgk.', '..kkyyykgk..', '.kyyYyykgk..', '.kyYyyYgkk..', '.kYyyYgkyk..', '.kyyYgkyyk..', '..kykgkyk...', '...kgkkk....', '..kgk.......', '..kk........'] },
         herbs: { label: 'Herbalist', px: ['............', '....kkkk....', '....kwwk....', '.....kk.....', '....kwwk....', '....kwwk....', '...kwwwwk...', '..kbbbbbbk..', '.kbbwbbbbBk.', '.kbbbbbbBBk.', '..kBBBBBBk..', '...kkkkkk...'] },
-        agility: { label: 'Agility course', px: ['............', '.kk......kk.', '.knkkkkkknk.', '.knwkwkwknk.', '.knkwkwkwnk.', '.knwkwkwknk.', '.knkwkwkwnk.', '.knwkwkwknk.', '.knkkkkkknk.', '.knk....knk.', '.knk....knk.', '.kkk....kkk.'] }
+        agility: { label: 'Agility course', px: ['............', '.kk......kk.', '.knkkkkkknk.', '.knwkwkwknk.', '.knkwkwkwnk.', '.knwkwkwknk.', '.knkwkwkwnk.', '.knwkwkwknk.', '.knkkkkkknk.', '.knk....knk.', '.knk....knk.', '.kkk....kkk.'] },
+        farm: { label: 'Farm', px: ['............', '.kkk....kkk.', 'keeek..keeek', 'keeeEkkEeeek', '.kkeEkkEekk.', '...kkEEkk...', '....kEEk....', '....kEEk....', '..kkkEEkkk..', '.knnnnnnnnk.', 'knNnnNnnNnnk', '.kkkkkkkkkk.'] }
     };
     const MAP_KINDS = Object.keys(MAP_ICONS);
     const mapIcon = kind => {
@@ -876,6 +894,7 @@
             skillIcons = null;
         }
         const skillIcon = i => {
+            if (i === 19) return newSkillIcon('farming'); // Farming: drawn for Wenmoor
             const url = skillIcons?.[i];
             return url ? el('img', { class: 'hud-skill-icon', src: url, alt: '', draggable: 'false' }) : null;
         };
@@ -1420,7 +1439,7 @@
         const skillsKey = () => [...SKILLS.map((sk, i) => (sk ? client?.skillExperience?.[i] : '')), client?.skillLevel?.[3], client?.skillBaseLevel?.[3]].join();
         // the classic Stats tab look: a 3-column grid of stone tiles, icon and "level/level" in yellow, total level last.
         // Columns: fight, gather, make. Tap a tile for its xp and what the skill is for.
-        const SKILL_GRID = [0, 8, 13, 1, 14, 12, 4, 10, 7, 6, 'farming', 'carpentry'];
+        const SKILL_GRID = [0, 8, 13, 1, 14, 12, 4, 10, 7, 6, 19, 'carpentry'];
         let skillPicked = null;
         const renderSkills = () => {
             const exp = client?.skillExperience || [];

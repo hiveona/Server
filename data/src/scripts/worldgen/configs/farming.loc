@@ -1,0 +1,117 @@
+// Farming plots outside Thornby (placed by tools/worldgen/Generate.ts, scripted in worldgen/scripts/farming.rs2).
+// A plot shows one of these as it goes from bare soil to a crop ready to pick.
+[wm_plot]
+name=Farming plot
+desc=Good dark soil, ready for seeds.
+model=model_loc_310
+hillskew=yes
+resizey=25
+width=2
+length=2
+blockwalk=no
+blockrange=no
+op1=Inspect
+
+[wm_plot_seedling]
+name=Farming plot
+desc=Something has just come up.
+model=model_loc_1393
+resizex=60
+resizey=60
+resizez=60
+width=2
+length=2
+blockwalk=no
+blockrange=no
+op1=Inspect
+
+[wm_plot_growing]
+name=Farming plot
+desc=Growing nicely.
+model=model_loc_1392
+resizex=90
+resizey=90
+resizez=90
+width=2
+length=2
+blockwalk=no
+blockrange=no
+op1=Inspect
+
+[wm_plot_potato]
+name=Potatoes
+desc=Ready to harvest.
+model=model_loc_312
+resizex=170
+resizey=170
+resizez=170
+width=2
+length=2
+blockwalk=no
+blockrange=no
+op1=Harvest
+
+[wm_plot_onion]
+name=Onions
+desc=Ready to harvest.
+model=model_loc_312
+resizex=150
+resizey=150
+resizez=150
+width=2
+length=2
+blockwalk=no
+blockrange=no
+op1=Harvest
+
+[wm_plot_cabbage]
+name=Cabbages
+desc=Ready to harvest.
+model=model_loc_1161
+resizex=170
+resizey=170
+resizez=170
+width=2
+length=2
+blockwalk=no
+blockrange=no
+op1=Harvest
+
+[wm_plot_flax]
+name=Flax
+desc=Ready to harvest.
+model=model_loc_2646
+resizex=160
+resizey=160
+resizez=160
+width=2
+length=2
+blockwalk=no
+blockrange=no
+op1=Harvest
+
+[wm_plot_wheat]
+name=Wheat
+desc=Ready to harvest.
+model=model_loc_313
+resizex=150
+resizey=150
+resizez=150
+width=2
+length=2
+blockwalk=no
+blockrange=no
+op1=Harvest
+
+[wm_plot_herb]
+name=Herbs
+desc=Ready to harvest.
+model=model_loc_1391
+resizex=100
+resizey=100
+resizez=100
+width=2
+length=2
+blockwalk=no
+blockrange=no
+op1=Harvest

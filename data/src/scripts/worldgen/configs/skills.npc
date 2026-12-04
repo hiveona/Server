@@ -454,3 +454,35 @@ param=shop_delta,20
 param=shop_title,Sorrel's Herbs
 moverestrict=indoors
 wanderrange=1
+
+// Farming: the seed seller by the Thornby plots
+[wm_wren]
+name=Wren
+desc=She sells seeds and knows every plot in Thornby.
+vislevel=hide
+walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
+readyanim=human_ready
+recol1s=14724
+recol1d=8353
+recol2s=6273
+recol2d=6430
+recol3s=13664
+recol3d=5056
+recol4s=14801
+recol4d=21662
+model1=model_390_idk
+model2=model_456_idk
+model3=model_348_idk
+model4=model_353_idk
+model5=model_435_npc
+head1=model_113_idk_head
+param=death_sound,female_death
+op1=Talk-to
+op3=Trade
+category=shop_keeper
+param=owned_shop,wm_seedshop
+param=shop_sell_multiplier,1000
+param=shop_buy_multiplier,400
+param=shop_delta,10
+param=shop_title,Wren's Seeds
+wanderrange=3

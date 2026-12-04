@@ -5064,7 +5064,7 @@ export class Client extends GameShell {
     // custom: floating combat numbers and XP drops that rise and fade over an entity
     private floaters: { entity: PathingEntity; text: string; color: number; start: number; life: number; xp: boolean }[] = [];
 
-    private static readonly SKILL_NAMES: string[] = ['Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', 'Prayer', 'Magic', 'Cooking', 'Woodcutting', 'Fletching', 'Fishing', 'Firemaking', 'Crafting', 'Smithing', 'Mining', 'Herblore', 'Agility', 'Thieving', 'Stat 18', 'Stat 19', 'Runecraft'];
+    private static readonly SKILL_NAMES: string[] = ['Attack', 'Defence', 'Strength', 'Hitpoints', 'Ranged', 'Prayer', 'Magic', 'Cooking', 'Woodcutting', 'Fletching', 'Fishing', 'Firemaking', 'Crafting', 'Smithing', 'Mining', 'Herblore', 'Agility', 'Thieving', 'Carpentry', 'Farming', 'Runecraft'];
 
     private addDamageFloater(entity: PathingEntity): void {
         // damage type 0 = blocked (blue), 1 = hit (red), 2 = poison (green)
