@@ -196,12 +196,6 @@ export class Client extends GameShell {
 
     private overrideChat: number = 0;
 
-    private colonyCamX: number = NaN; // custom: colony view camera point (scene units)
-    private colonyCamZ: number = NaN;
-    private colonyFollow: PlayerEntity | null = null; // colony view: the character the camera stays with
-    private buildGhost: { w: number; l: number; wall: boolean; angle: number } | null = null; // custom: build mode outline
-    private colonyLastX: number = 0; // where your character was last tick, to notice a new scene
-    private colonyLastZ: number = 0;
     private players: (PlayerEntity | null)[] = new TypedArray1d(Constants.MAX_PLAYER_COUNT, null);
     private playerCount: number = 0;
     private playerIds: Int32Array = new Int32Array(Constants.MAX_PLAYER_COUNT);
@@ -2905,50 +2899,8 @@ export class Client extends GameShell {
         if (!this.localPlayer) {
             return; // custom
         }
-        let orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX;
-        let orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ;
-        if (this.colonyView) {
-            // custom: colony view - the camera hangs over a point you pan around, not over your character
-            // a new scene (switched character, teleport): start over the character
-            if (Math.abs(orbitX - this.colonyLastX) > 1280 || Math.abs(orbitZ - this.colonyLastZ) > 1280) this.colonyCamX = NaN;
-            this.colonyLastX = orbitX;
-            this.colonyLastZ = orbitZ;
-            if (Number.isNaN(this.colonyCamX)) {
-                this.colonyCamX = orbitX;
-                this.colonyCamZ = orbitZ;
-                this.colonyFollow = this.localPlayer; // keep over your character until you pan away
-            }
-            const dx: number = this.colonyDragX;
-            const dy: number = this.colonyDragY;
-            this.colonyDragX = 0;
-            this.colonyDragY = 0;
-            if (dx !== 0 || dy !== 0) this.colonyFollow = null;
-            if (this.colonyFollow && this.players.includes(this.colonyFollow)) {
-                this.colonyCamX = this.colonyFollow.x;
-                this.colonyCamZ = this.colonyFollow.z;
-            } else {
-                this.colonyFollow = null;
-            }
-            if (dx !== 0 || dy !== 0) {
-                // screen pixels -> world units, turned by the camera's yaw (yaw 0 looks north)
-                const scale: number = 2.2 * this.cameraZoom;
-                const sin: number = Pix3D.sin[this.orbitCameraYaw] / 65536;
-                const cos: number = Pix3D.cos[this.orbitCameraYaw] / 65536;
-                this.colonyCamX += (dx * cos + dy * sin) * scale;
-                this.colonyCamZ += (dx * sin - dy * cos) * scale;
-            }
-            // stay over ground the client has loaded: near your character and inside the scene
-            const reach: number = 40 * 128;
-            this.colonyCamX = Math.max(orbitX - reach, Math.min(orbitX + reach, this.colonyCamX));
-            this.colonyCamZ = Math.max(orbitZ - reach, Math.min(orbitZ + reach, this.colonyCamZ));
-            this.colonyCamX = Math.max(8 * 128, Math.min(96 * 128, this.colonyCamX));
-            this.colonyCamZ = Math.max(8 * 128, Math.min(96 * 128, this.colonyCamZ));
-            orbitX = this.colonyCamX | 0;
-            orbitZ = this.colonyCamZ | 0;
-            this.orbitCameraPitch += ((383 - this.orbitCameraPitch) / 4) | 0; // look straight down-ish
-        } else {
-            this.colonyCamX = NaN;
-        }
+        const orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX;
+        const orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ;
         // custom: smooth follow. Ease a float position and publish it rounded, instead of
         // integer steps that made the camera twitch. Resync if something else moved the camera.
         let camX: number = this.orbitCameraFineX;
@@ -4468,7 +4420,6 @@ export class Client extends GameShell {
         this.drawTileHint();
         this.drawGroundItemLabels();
         this.drawDestinationMarker();
-        this.drawBuildGhost();
         this.drawTapRing();
         this.updateTextures(jitter);
         this.draw3DEntityElements();
@@ -5211,48 +5162,6 @@ export class Client extends GameShell {
             Pix2D.drawLine(ax, ay, bx, by, 0x000000);
             Pix2D.drawLine(ax, ay - 1, bx, by - 1, color);
             Pix2D.drawLine(ax + 1, ay - 1, bx + 1, by - 1, color);
-        }
-    }
-
-    // custom: build mode - outline where the thing you're placing will go: the tile under the middle of the view
-    private drawBuildGhost(): void {
-        const g = this.buildGhost;
-        if (!g || !this.localPlayer) {
-            return;
-        }
-        const t = this.hudColonyTile();
-        const x0: number = (t.x - this.sceneBaseTileX) << 7;
-        const z0: number = (t.z - this.sceneBaseTileZ) << 7;
-        const pulse: number = (Math.sin(this.loopCycle / 6) + 1) / 2;
-        const color: number = (0x60 << 16) | ((0xd0 + ((pulse * 0x2f) | 0)) << 8) | 0xff;
-        const line = (ax: number, az: number, bx: number, bz: number, c: number, thick: number): void => {
-            this.projectFromGround(ax, 0, az);
-            if (this.projectX < 0) return;
-            const px: number = this.projectX;
-            const py: number = this.projectY;
-            this.projectFromGround(bx, 0, bz);
-            if (this.projectX < 0) return;
-            for (let i: number = 0; i < thick; i++) {
-                Pix2D.drawLine(px, py - i, this.projectX, this.projectY - i, c);
-                Pix2D.drawLine(px + 1, py - i, this.projectX + 1, this.projectY - i, c);
-            }
-        };
-        const rect = (ax: number, az: number, bx: number, bz: number, c: number, thick: number): void => {
-            line(ax, az, bx, az, c, thick);
-            line(bx, az, bx, bz, c, thick);
-            line(bx, bz, ax, bz, c, thick);
-            line(ax, bz, ax, az, c, thick);
-        };
-        if (g.wall) {
-            rect(x0 + 8, z0 + 8, x0 + 120, z0 + 120, 0x305070, 1);
-            // the side the wall goes on: 0 west, 1 north, 2 east, 3 south
-            const a: number = g.angle & 3;
-            if (a === 0) line(x0 + 4, z0 + 4, x0 + 4, z0 + 124, color, 3);
-            else if (a === 1) line(x0 + 4, z0 + 124, x0 + 124, z0 + 124, color, 3);
-            else if (a === 2) line(x0 + 124, z0 + 4, x0 + 124, z0 + 124, color, 3);
-            else line(x0 + 4, z0 + 4, x0 + 124, z0 + 4, color, 3);
-        } else {
-            rect(x0 + 4, z0 + 4, x0 + (g.w << 7) - 4, z0 + (g.l << 7) - 4, color, 2);
         }
     }
 
@@ -8450,39 +8359,6 @@ export class Client extends GameShell {
         };
         walk(rootId);
         return out;
-    }
-
-    // custom: colony view on or off (the camera looks down over a point you pan around)
-    hudColonyView(on: boolean): void {
-        this.colonyView = on;
-        if (on) this.colonyCamX = NaN; // start over your character
-    }
-
-    // custom: build mode outline (null hides it)
-    hudBuildGhost(g: { w: number; l: number; wall: boolean; angle: number } | null): void {
-        this.buildGhost = g;
-    }
-
-    // custom: the world tile under the middle of the view (colony view), else under your character
-    hudColonyTile(): { x: number; z: number; level: number } {
-        const sx: number = this.colonyView && !Number.isNaN(this.colonyCamX) ? this.colonyCamX : (this.localPlayer?.x ?? 0);
-        const sz: number = this.colonyView && !Number.isNaN(this.colonyCamZ) ? this.colonyCamZ : (this.localPlayer?.z ?? 0);
-        return { x: (sx >> 7) + this.sceneBaseTileX, z: (sz >> 7) + this.sceneBaseTileZ, level: this.currentLevel };
-    }
-
-    // custom: colony view - move the camera over a character in the loaded scene; false if they aren't in it
-    hudLookAt(name: string): boolean {
-        const want: string = name.toLowerCase().replace(/_/g, ' ');
-        for (const p of this.players) {
-            if (p && p.name && p.name.toLowerCase().replace(/_/g, ' ') === want) {
-                if (!this.colonyView) return true;
-                this.colonyCamX = p.x;
-                this.colonyCamZ = p.z;
-                this.colonyFollow = p; // the camera stays with them until you pan
-                return true;
-            }
-        }
-        return false;
     }
 
     hudIcon(id: number, count: number): { width: number; height: number; pixels: Int32Array } {

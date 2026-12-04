@@ -65,7 +65,7 @@
         { key: 'bag', name: 'Bag', icon: 'inventory', tabs: [3] },
         { key: 'gear', name: 'Gear', icon: 'equipment', tabs: [4, 0, 6], labels: ['Equipment', 'Combat', 'Spells'] },
         { key: 'skills', name: 'Skills', icon: 'stats', tabs: [] }, // the 12 skills: drawn by the HUD, not the classic Stats tab
-        { key: 'tasks', name: 'Work', icon: 'tasks', tabs: [] } // work priorities and one-off scripts: drawn by the HUD, not a game tab
+        { key: 'tasks', name: 'Tasks', icon: 'tasks', tabs: [] } // scripts and town jobs: drawn by the HUD, not a game tab
     ];
     const groupOf = id => GROUPS.find(g => g.tabs.includes(id));
     const MORE = [11, 13]; // Options, with Music as its second page (run is the energy bar on the status box)
@@ -501,24 +501,6 @@
         };
         setMmZoom(mmZoom);
         hud.append(el('div', { class: 'hud-mapwrap' }, mapBox, areaLabel));
-        // colony view: the camera looks down over the camp and a finger drag pans it (Client.hudColonyView);
-        // follow view: the classic camera behind the character you control
-        let colonyView = load('hud.colonyView', '1') === '1';
-        const colonyButton = el('button', { class: 'hud-colonybtn hud-glass', onclick: () => setColonyView(!colonyView) }, '');
-        const setColonyView = on => {
-            colonyView = on;
-            store('hud.colonyView', on ? '1' : '0');
-            colonyButton.textContent = on ? 'Follow' : 'Colony';
-            colonyButton.setAttribute('aria-label', on ? 'Follow your character' : 'Colony view');
-            document.documentElement.classList.toggle('colony-view', on);
-            client?.hudColonyView?.(on);
-            if (!on) window.hudStopBuilding?.();
-        };
-        window.hudColonyView = () => colonyView;
-        hud.append(colonyButton);
-        setColonyView(colonyView);
-        // the client may arrive (or log in again) after the HUD: keep it in step
-        setInterval(() => client && client.colonyView !== colonyView && client.hudColonyView?.(colonyView), 1000);
 
         // minimap symbols, placed with the same maths the client uses for its own map dots
         const mmIcons = new Map();
@@ -1970,269 +1952,7 @@
             card.append(go);
             return card;
         };
-        // ---------- Work: survivors pick their own work (src/engine/Colony.ts) ----------
-        // A grid of kinds of work x survivors: 1 is done first, 4 last, – never. Under it, who is doing what, and
-        // "keep in storage" targets that stop work on an item once there's enough of it.
-        // ---------- day and night (src/engine/Needs.ts): a dark wash over the game at night, and the island clock ----------
-        const nightWash = el('div', { class: 'hud-night', 'aria-hidden': 'true' });
-        (document.getElementById('game') || document.body.firstChild)?.after(nightWash); // above the game, under the HUD
-        const clock = el('div', { class: 'hud-clock hud-glass', 'aria-label': 'Time of day' }, '');
-        hud.append(clock);
-        const setNight = (hour, night) => {
-            if (typeof hour !== 'number') return;
-            // dusk 19-21, night 21-5, dawn 5-7
-            const dark = hour >= 21 || hour < 5 ? 1 : hour >= 19 ? (hour - 19) / 2 : hour < 7 ? (7 - hour) / 2 : 0;
-            nightWash.style.opacity = String(dark * 0.6);
-            const h = Math.floor(hour);
-            const mins = Math.floor((hour - h) * 60);
-            clock.textContent = `${night ? '☾' : '☀'} ${String(h).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
-        };
-        const WORK_KEY = 'singleplayer.colony';
-        const WORK_STAT = { Building: 12, Woodcutting: 8, Mining: 14, Fishing: 10, Cooking: 7, Smithing: 13, Crafting: 12, Magic: 6 };
-        const WORK_SHORT = { Building: 'Building', Woodcutting: 'Wood', Mining: 'Mining', Fishing: 'Fishing', Cooking: 'Cooking', Smithing: 'Smithing', Crafting: 'Crafting', Magic: 'Magic' };
-        const TARGET_STEPS = [10, 25, 50, 100, 200, 500, 1000, 2000, 5000];
-        let tasksPage = load('hud.tasksPage', 'work'); // 'work' or 'scripts'
-        let colony = null; // last reply from the world
-        let addingTarget = false;
-        const workState = (() => {
-            try {
-                const v = JSON.parse(load(WORK_KEY, '{}'));
-                return { prio: v.prio || {}, targets: v.targets || {}, auto: v.auto || {}, needs: v.needs || {} };
-            } catch {
-                return { prio: {}, targets: {}, auto: {} };
-            }
-        })();
-        const sendWork = () => {
-            store(WORK_KEY, JSON.stringify(workState));
-            window.singlePlayerColony?.({ type: 'state', ...workState });
-        };
-        window.singlePlayerReady?.then(() => setTimeout(sendWork, 0));
-        window.addEventListener('sp-colony', e => {
-            if (e.detail?.kind !== 'colony') return;
-            colony = e.detail;
-            // needs are kept here too, so a reopened game picks up where it was (sent back with the settings)
-            workState.needs = Object.fromEntries(colony.members.map(m => [m.name, { food: m.food, rest: m.rest, mood: m.mood }]));
-            store(WORK_KEY, JSON.stringify(workState));
-            setNight(colony.hour, colony.night);
-            // what's built and planned (src/engine/Build.ts) is kept here, and sent back when the game opens
-            if (colony.build?.loaded) store(BUILD_KEY, JSON.stringify({ plans: colony.build.plans, built: colony.build.built }));
-            if (building) renderBuild();
-            if (tasksOpen && sheetMode === 'tasks' && tasksPage === 'work') renderTasks();
-        });
-        // ---------- build mode (colony view): pick a thing, drag the map so the outline sits where you want it, Place ----------
-        const BUILD_KEY = 'singleplayer.build';
-        window.singlePlayerReady?.then(() =>
-            setTimeout(() => {
-                let saved = {};
-                try {
-                    saved = JSON.parse(load(BUILD_KEY, '{}')) || {};
-                } catch {
-                    saved = {}; // a broken save: start with an empty camp
-                }
-                window.singlePlayerColony?.({ type: 'build', action: 'load', plans: saved.plans || [], built: saved.built || [] });
-            }, 0)
-        );
-        let building = false;
-        let buildKind = load('hud.buildKind', 'wall');
-        let buildAngle = 0;
-        let buildNote = '';
-        const buildButton = el('button', { class: 'hud-buildbtn hud-glass', 'aria-label': 'Build', onclick: () => setBuilding(!building) }, 'Build');
-        const buildBar = el('div', { class: 'hud-build hud-glass', hidden: '' });
-        hud.append(buildButton, buildBar);
-        const kinds = () => colony?.build?.kinds ?? [];
-        const ghost = () => {
-            if (!building) return null;
-            if (buildKind === 'remove') return { w: 1, l: 1, wall: false, angle: 0 };
-            const k = kinds().find(k => k.id === buildKind);
-            if (!k) return null;
-            return { w: buildAngle & 1 ? k.l : k.w, l: buildAngle & 1 ? k.w : k.l, wall: k.wall, angle: buildAngle };
-        };
-        const setBuilding = on => {
-            building = on;
-            buildNote = '';
-            if (on && !colonyView) setColonyView(true);
-            buildButton.classList.toggle('on', on);
-            buildButton.textContent = on ? 'Done' : 'Build';
-            document.documentElement.classList.toggle('building', on);
-            buildBar.hidden = !on;
-            if (on) renderBuild();
-            client?.hudBuildGhost?.(ghost());
-        };
-        window.hudStopBuilding = () => building && setBuilding(false);
-        const sendBuild = cmd => window.singlePlayerColony?.({ type: 'build', ...cmd });
-        window.addEventListener('sp-colony', e => {
-            if (e.detail?.kind !== 'build' || !building) return;
-            buildNote = e.detail.error || '';
-            renderBuild();
-        });
-        const renderBuild = () => {
-            const b = colony?.build;
-            const chips = el('div', { class: 'hud-build-kinds' });
-            for (const k of [...kinds(), { id: 'remove', name: 'Take down', wood: 0 }]) {
-                chips.append(
-                    el(
-                        'button',
-                        {
-                            class: 'hud-build-kind' + (k.id === buildKind ? ' on' : ''),
-                            onclick: () => {
-                                buildKind = k.id;
-                                store('hud.buildKind', k.id);
-                                buildNote = '';
-                                renderBuild();
-                            }
-                        },
-                        el('b', {}, k.name),
-                        el('small', {}, k.id === 'remove' ? 'wood back' : `${k.wood} logs`)
-                    )
-                );
-            }
-            const kind = kinds().find(k => k.id === buildKind);
-            const plans = b?.plans ?? [];
-            const info = buildNote || (buildKind === 'remove' ? 'Takes down a blueprint or something you built. The wood goes back to storage.' : (kind?.note ?? ''));
-            const turn = el('button', { class: 'hud-build-act', disabled: buildKind === 'remove' || undefined, onclick: () => ((buildAngle = (buildAngle + 1) & 3), client?.hudBuildGhost?.(ghost())) }, 'Turn');
-            const place = el(
-                'button',
-                {
-                    class: 'hud-build-act hud-build-place',
-                    onclick: () => {
-                        const t = client?.hudColonyTile?.();
-                        if (!t) return;
-                        buildNote = '';
-                        if (buildKind === 'remove') sendBuild({ action: 'remove', x: t.x, z: t.z });
-                        else sendBuild({ action: 'place', kind: buildKind, x: t.x, z: t.z, angle: buildAngle });
-                    }
-                },
-                buildKind === 'remove' ? 'Take down' : 'Place'
-            );
-            const waiting = plans.length
-                ? el('span', {}, `${plans.length} blueprint${plans.length === 1 ? '' : 's'} waiting `, el('button', { class: 'hud-build-clear', onclick: () => sendBuild({ action: 'clear' }) }, 'Clear'))
-                : el('span', {}, 'Survivors with Building work put up what you place.');
-            buildBar.replaceChildren(chips, el('p', { class: 'hud-build-info' + (buildNote ? ' bad' : '') }, info), el('div', { class: 'hud-build-row' }, el('small', { class: 'hud-build-waiting' }, waiting), turn, place));
-            client?.hudBuildGhost?.(ghost());
-        };
-        const tasksSwitch = () =>
-            el(
-                'div',
-                { class: 'hud-seg hud-sheet-seg', role: 'tablist' },
-                ...[
-                    ['work', 'Priorities'],
-                    ['scripts', 'One task']
-                ].map(([page, name]) =>
-                    el('button', { role: 'tab', 'aria-selected': String(tasksPage === page), class: tasksPage === page ? 'on' : '', onclick: () => tasksPage !== page && ((tasksPage = page), store('hud.tasksPage', page), renderTasks()) }, name)
-                )
-            );
-        const renderWork = () => {
-            const scroll = tasks.scrollTop;
-            const parts = [sheetHead('Work'), tasksSwitch()];
-            if (!colony) {
-                parts.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Waking everyone up…'));
-                tasks.replaceChildren(...parts);
-                return;
-            }
-            const people = colony.members;
-            const cols = Math.max(1, people.length);
-            const grid = el('div', { class: 'hud-work-grid', style: `grid-template-columns: minmax(0, 1.15fr) repeat(${cols}, minmax(0, 1fr))` });
-            grid.append(el('span'));
-            for (const p of people) grid.append(el('div', { class: 'hud-work-who' + (p.controlled ? ' me' : '') }, el('b', {}, p.display)));
-            for (const w of colony.work) {
-                grid.append(el('div', { class: 'hud-work-kind' }, skillIcon(WORK_STAT[w]) || el('span'), el('span', {}, WORK_SHORT[w] || w)));
-                for (const p of people) {
-                    const v = p.prio[w];
-                    const on = p.work === w;
-                    const cell = el('button', { class: `hud-work-cell p${v}` + (on ? ' now' : ''), 'aria-label': `${p.display} ${w} priority ${v || 'never'}` }, v ? String(v) : '–');
-                    cell.addEventListener('click', () => {
-                        const next = v === 0 ? 1 : v === 4 ? 0 : v + 1;
-                        (workState.prio[p.name] ||= {})[w] = next;
-                        p.prio[w] = next; // show it at once
-                        sendWork();
-                        renderWork();
-                    });
-                    grid.append(cell);
-                }
-            }
-            parts.push(grid);
-            // who is doing what
-            for (const p of people) {
-                let line;
-                let right = null;
-                if (p.manual) {
-                    line = p.doing ? `In your control: ${p.doing}` : 'In your control. Goes back to work after 2 minutes alone.';
-                    right = el('button', { class: 'hud-task-go hud-work-release', onclick: () => window.singlePlayerColony?.({ type: 'release', name: p.name }) }, 'Release');
-                } else if (p.doing) line = p.own ? p.doing : `${p.doing} (you asked)`;
-                else line = p.idle ? `Idle: ${p.idle}` : 'Looking for work…';
-                if (p.state === 'sleeping') line = p.inBed ? 'Asleep in bed' : 'Sleeping';
-                else if (p.state === 'to_bed') line = 'Going to bed';
-                else if (p.state === 'break') line = 'Having a break: sulking';
-                const needs = el(
-                    'span',
-                    { class: 'hud-work-needs' },
-                    el('span', { class: p.food < 25 ? 'low' : '' }, `Food ${p.food}`),
-                    el('span', { class: p.rest < 25 ? 'low' : '' }, `Rest ${p.rest}`),
-                    el('span', { class: p.mood < 30 ? 'low' : '', title: p.moodBits.map(b => `${b.text} ${b.value > 0 ? '+' : ''}${b.value}`).join(', ') }, `${p.moodWord} ${p.mood}`)
-                );
-                const busy = !!p.doing || p.state !== 'awake';
-                const row = el('div', { class: 'hud-work-now' + (busy ? '' : ' idle') }, el('b', {}, p.display), el('small', {}, line, needs));
-                if (right) row.append(right);
-                parts.push(row);
-            }
-            // keep in storage
-            parts.push(el('h3', {}, 'Keep in storage'));
-            const stockOf = id => colony.stock.find(s => s.id === id)?.count ?? 0;
-            const nameOf = id => colony.stock.find(s => s.id === id)?.name ?? workState.targetNames?.[id] ?? 'Item';
-            const ids = Object.keys(workState.targets).map(Number);
-            if (!ids.length) parts.push(el('p', { class: 'hud-muted hud-task-empty' }, 'No targets: everyone keeps going. Add one so nobody gathers more than you need.'));
-            for (const id of ids) {
-                const want = workState.targets[id];
-                const have = stockOf(id);
-                const step = d => {
-                    const i = TARGET_STEPS.indexOf(want);
-                    const ni = (i === -1 ? 3 : i) + d;
-                    if (ni < 0) delete workState.targets[id];
-                    else workState.targets[id] = TARGET_STEPS[Math.min(TARGET_STEPS.length - 1, ni)];
-                    sendWork();
-                    renderWork();
-                };
-                parts.push(
-                    el(
-                        'div',
-                        { class: 'hud-work-target' },
-                        itemIcon(id, 1),
-                        el('span', { class: 'hud-work-tname' }, nameOf(id)),
-                        el('span', { class: have >= want ? 'hud-work-ok' : 'hud-work-low' }, `${have} / ${want}`),
-                        el('button', { class: 'hud-work-step', 'aria-label': 'Less', onclick: () => step(-1) }, '−'),
-                        el('button', { class: 'hud-work-step', 'aria-label': 'More', onclick: () => step(1) }, '+')
-                    )
-                );
-            }
-            if (addingTarget) {
-                const pick = colony.stock.filter(s => !(s.id in workState.targets));
-                const box = el('div', { class: 'hud-work-pick' });
-                if (!pick.length) box.append(el('p', { class: 'hud-muted hud-task-empty' }, 'Nothing in storage yet.'));
-                for (const s of pick) {
-                    const b = el('button', { class: 'hud-work-pickitem', 'aria-label': s.name }, itemIcon(s.id, 1), el('small', {}, s.name));
-                    b.addEventListener('click', () => {
-                        workState.targets[s.id] = TARGET_STEPS.find(n => n > s.count) ?? 5000;
-                        (workState.targetNames ||= {})[s.id] = s.name;
-                        addingTarget = false;
-                        sendWork();
-                        renderWork();
-                    });
-                    box.append(b);
-                }
-                parts.push(box);
-            }
-            const add = el('button', { class: 'hud-task hud-work-add' }, el('span', { class: 'hud-task-icon' }, icon('inventory')), el('span', { class: 'hud-task-text' }, el('b', {}, addingTarget ? 'Done' : 'Add a target'), el('small', {}, 'Pick an item from storage')));
-            add.addEventListener('click', () => {
-                addingTarget = !addingTarget;
-                renderWork();
-            });
-            parts.push(add);
-            parts.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a number to change it: 1 first, 4 last, – never. Everyone picks the most important work that has something to do. Tap to walk or act and that survivor is yours until you release them.'));
-            tasks.replaceChildren(...parts);
-            tasks.scrollTop = scroll;
-        };
-        const renderTasks = () => (tasksPage === 'work' ? renderWork() : renderScripts());
-        const renderScripts = () => {
+        const renderTasks = () => {
             const scroll = tasks.scrollTop;
             const bot = window.hudBot;
             const row = (ic, title, sub, right, onclick, skill) =>
@@ -2288,10 +2008,9 @@
                 }
             }
             tasks.replaceChildren(
-                sheetHead('Work'),
-                tasksSwitch(),
+                sheetHead('Tasks'),
                 ...scriptRows,
-                el('p', { class: 'hud-muted hud-task-empty' }, 'Give the survivor you control one task. When it ends, they go back to their own work. Tap ⚙ to choose when it stops, food for fights, and what to do next. It stores what it gets in the nearest storage chest when the bag is full, uses your own tools from the bag or storage, and stops and says why if it gets stuck.')
+                el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a script and it starts. Tap ⚙ to choose when it stops, food for fights, and what to do next. It stores what it gets in the nearest storage chest when the bag is full, uses your own tools from the bag or storage, and stops and says why if it gets stuck.')
             );
             tasks.scrollTop = scroll;
         };
@@ -2300,7 +2019,7 @@
             tasksOpen = open;
             if (open) sheetMode = mode;
             tasks.hidden = !open;
-            tasks.setAttribute('aria-label', sheetMode === 'tasks' ? 'Work' : sheetMode === 'skills' ? 'Skills' : sheetMode === 'options' ? 'Options' : 'Music');
+            tasks.setAttribute('aria-label', sheetMode === 'tasks' ? 'Tasks' : sheetMode === 'skills' ? 'Skills' : sheetMode === 'options' ? 'Options' : 'Music');
             hud.classList.toggle('tasks-open', open);
             dockButtons.tasks?.classList.toggle('on', open && sheetMode === 'tasks');
             if (open) {
@@ -2309,10 +2028,9 @@
                 musicFilter = '';
                 renderSheet();
                 if (sheetMode === 'tasks') window.hudBot?.refresh(); // levels and tools may have changed
-                if (sheetMode === 'tasks') window.singlePlayerColony?.({ type: 'list' });
             }
         };
-        window.addEventListener('sp-bot', () => tasksOpen && sheetMode === 'tasks' && tasksPage === 'scripts' && renderTasks());
+        window.addEventListener('sp-bot', () => tasksOpen && sheetMode === 'tasks' && renderTasks());
 
         // ---------- bank: a phone bank drawn by the HUD over the classic window ----------
         // Reads the bank and bag through the client (Client.hudInv) and acts like taps on the classic window would

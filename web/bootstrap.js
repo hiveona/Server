@@ -36,10 +36,6 @@
             window.dispatchEvent(new CustomEvent('sp-party', { detail: msg.reply }));
             return;
         }
-        if (msg.type === 'colony') {
-            window.dispatchEvent(new CustomEvent('sp-colony', { detail: msg.reply }));
-            return;
-        }
         if (msg.type === 'fog') {
             window.dispatchEvent(new CustomEvent('sp-fog', { detail: msg.reply }));
             return;
@@ -58,8 +54,6 @@
     window.singlePlayerBot = cmd => ready && world.postMessage({ type: 'bot', cmd });
     // several characters in the same world (web/party.js)
     window.singlePlayerParty = cmd => ready && world.postMessage({ type: 'party', cmd });
-    // colony work priorities (web/hud.js Work sheet)
-    window.singlePlayerColony = cmd => ready && world.postMessage({ type: 'colony', cmd });
     // fog of war over the map (web/hud.js)
     window.singlePlayerFog = cmd => ready && world.postMessage({ type: 'fog', cmd });
 
