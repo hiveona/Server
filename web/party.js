@@ -7,7 +7,8 @@
 (() => {
     const KEY = 'singleplayer.party';
     const RUN_KEY = 'singleplayer.party.scripts'; // { name: script id } running when the game was last open
-    const MAX = 3;
+    const MOST = 4; // the most ever (the world says how many are open now: 3, or 4 once the footbridge is built)
+    let MAX = 3;
     const send = cmd => window.singlePlayerParty && window.singlePlayerParty(cmd);
     const el = (tag, cls, text) => {
         const n = document.createElement(tag);
@@ -267,7 +268,8 @@
         const r = e.detail || {};
         if (r.kind === 'party') {
             // only redraw when something changed, so a finger on a button never loses it
-            const key = JSON.stringify(r.members || []);
+            const key = JSON.stringify([r.members || [], r.max]);
+            if (r.max) MAX = r.max;
             if (key === lastKey && !switching) return;
             lastKey = key;
             members = r.members || [];
@@ -307,7 +309,7 @@
             const me = safe(window.singlePlayerName ? window.singlePlayerName() : '');
             let names = loadNames().map(safe).filter(Boolean);
             if (me && !names.includes(me)) names.unshift(me);
-            names = [...new Set(names)].slice(0, MAX);
+            names = [...new Set(names)].slice(0, MOST);
             saveNames(names);
             // the first time, also which scripts were running, so everyone picks up where they left off
             send({ type: 'roster', names, me, scripts: rosterSent ? undefined : loadRuns() });

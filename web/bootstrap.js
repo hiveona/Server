@@ -40,6 +40,10 @@
             window.dispatchEvent(new CustomEvent('sp-fog', { detail: msg.reply }));
             return;
         }
+        if (msg.type === 'island') {
+            window.dispatchEvent(new CustomEvent('sp-island', { detail: msg.reply }));
+            return;
+        }
         const sock = sockets.get(msg.id);
         if (!sock) return;
         if (msg.type === 'data') {
@@ -56,6 +60,8 @@
     window.singlePlayerParty = cmd => ready && world.postMessage({ type: 'party', cmd });
     // fog of war over the map (web/hud.js)
     window.singlePlayerFog = cmd => ready && world.postMessage({ type: 'fog', cmd });
+    // island projects and the upgrade board (web/hud.js, Menu > Island)
+    window.singlePlayerIsland = cmd => ready && world.postMessage({ type: 'island', cmd });
 
     world.onerror = e => {
         console.error('[single-player] world error', e.message || e);

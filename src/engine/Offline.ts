@@ -14,6 +14,7 @@ import InvType from '#/cache/config/InvType.js';
 import ObjType from '#/cache/config/ObjType.js';
 import type Player from '#/engine/entity/Player.js';
 import { PlayerStat, PlayerStatCut, PlayerStatMirrors } from '#/engine/entity/PlayerStat.js';
+import { awayBonusMs } from '#/engine/Island.js';
 
 export const MAX_AWAY_MS = 12 * 60 * 60 * 1000;
 export const RATE = 0.7;
@@ -120,14 +121,15 @@ function itemName(obj: number): string {
 export function catchUp(player: Player, awayMs: number, display: string): AwayReport | null {
     const l = player.offlineLedger;
     if (!l || !(awayMs >= MIN_AWAY_MS)) return null;
-    const report: AwayReport = { name: player.username, display, script: l.name, awayMs, workedMs: 0, capped: awayMs > MAX_AWAY_MS, stopped: null, xp: [], made: [], used: [], lost: 0 };
+    const maxMs = MAX_AWAY_MS + awayBonusMs(player.island); // camp stores (Island.ts) keep it going longer
+    const report: AwayReport = { name: player.username, display, script: l.name, awayMs, workedMs: 0, capped: awayMs > maxMs, stopped: null, xp: [], made: [], used: [], lost: 0 };
     // too new to know its pace, or nothing came of it yet (still walking over, say): nothing to pay out
     if (l.ticks < MIN_LEDGER_TICKS || !Object.values(l.xp).some(x => x > 0)) {
         report.tooShort = true;
         return report;
     }
 
-    const creditMs = Math.min(awayMs, MAX_AWAY_MS);
+    const creditMs = Math.min(awayMs, maxMs);
     const work = (creditMs / TICK_MS) * RATE; // ticks of running at live speed
     const r = work / l.ticks;
     let f = 1; // share of the time it could keep going

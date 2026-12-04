@@ -1,0 +1,4 @@
+// Island projects: the work itself happens in src/engine/Island.ts (Menu > Island on the phone HUD).
+[oploc1,wm_footbridge_site]
+mes("The footbridge out to Saltwind islet starts here.");
+mes("Menu > Island shows what it takes to build.");

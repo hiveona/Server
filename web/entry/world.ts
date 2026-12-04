@@ -5,6 +5,7 @@ import World from '#/engine/World.js';
 import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
 import Fog from '#/engine/Fog.js';
+import Island from '#/engine/Island.js';
 import WorkerServer from '#/server/worker/WorkerServer.js';
 
 const world = World as any;
@@ -34,6 +35,8 @@ AutoPlay.onReply = reply => self.postMessage({ type: 'bot', reply });
 Party.onReply = reply => self.postMessage({ type: 'party', reply });
 // fog of war: what has been seen of the island, and where your characters are
 Fog.onReply = reply => self.postMessage({ type: 'fog', reply });
+// island projects and the upgrade board (Menu > Island)
+Island.onReply = reply => self.postMessage({ type: 'island', reply });
 
 const serverHandler = self.onmessage!;
 self.onmessage = (e: MessageEvent) => {
@@ -51,6 +54,10 @@ self.onmessage = (e: MessageEvent) => {
     }
     if (e.data?.type === 'fog') {
         Fog.command(e.data.cmd);
+        return;
+    }
+    if (e.data?.type === 'island') {
+        Island.command(e.data.cmd);
         return;
     }
     serverHandler.call(self, e);

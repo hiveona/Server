@@ -3,6 +3,7 @@ import { isClientConnected, NetworkPlayer } from '#/engine/entity/NetworkPlayer.
 import Player from '#/engine/entity/Player.js';
 import World from '#/engine/World.js';
 import AutoPlay from '#/engine/AutoPlay.js';
+import Island from '#/engine/Island.js';
 import { AwayReport, catchUp, formatAway } from '#/engine/Offline.js';
 import ChatFilterSettings from '#/network/game/server/model/ChatFilterSettings.js';
 import UpdateUid192 from '#/network/game/server/model/UpdatePid.js';
@@ -26,7 +27,7 @@ import * as rsbuf from '@2004scape/rsbuf';
 //   { type: 'remove', name }    a character leaves the party (it is saved and logged out)
 // Replies also include { kind: 'away', report } when a character catches up on time away (Offline.ts).
 
-export const MAX_PARTY = 3;
+export const MAX_PARTY = 4; // the most a party can ever have; the footbridge opens the 4th place (Island.partyMax)
 
 // names for characters added without one (safe names: lower case, _ for a space)
 const NAMES = [
@@ -256,13 +257,14 @@ class PartyManager {
                 resume: this.pending.get(name)?.id ?? (p ? AutoPlay.resumeId(p) : null)
             };
         });
-        this.onReply?.({ kind: 'party', members, max: MAX_PARTY });
+        this.onReply?.({ kind: 'party', members, max: Island.partyMax() });
     }
 
     private create(raw: string): void {
         const name = raw.trim() ? toSafeName(raw.trim()) : this.randomName();
         const error = (message: string) => this.onReply?.({ kind: 'party-error', message });
-        if (this.names.length >= MAX_PARTY) return error(`You can have up to ${MAX_PARTY} characters.`);
+        const max = Island.partyMax();
+        if (this.names.length >= max) return error(max < MAX_PARTY ? `You can have up to ${max} characters. Build the footbridge (Menu > Island) for room for one more.` : `You can have up to ${max} characters.`);
         if (!/^[a-z0-9_]{1,12}$/.test(name) || /^_|_$/.test(name)) return error('Use 1 to 12 letters, numbers or spaces.');
         if (this.names.includes(name)) return error('You already have a character called that.');
         if (World.getPlayerByUsername(name)) return error('That name is taken.');
