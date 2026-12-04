@@ -2485,3 +2485,8 @@ html.bank-open .bot {
     min-width: 148px;
     justify-content: space-between;
 }
+
+/* auto-play scripts you can't run yet (level or tool missing) */
+#hud .hud-task.off {
+    opacity: 0.55;
+}

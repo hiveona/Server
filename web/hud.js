@@ -1166,35 +1166,36 @@
             const bot = window.hudBot;
             const row = (ic, title, sub, right, onclick, skill) =>
                 el('button', { class: 'hud-task', onclick }, el('span', { class: 'hud-task-icon' }, (skill !== undefined && skillIcon(skill)) || icon(ic)), el('span', { class: 'hud-task-text' }, el('b', {}, title), el('small', {}, sub)), right);
+            // auto-play scripts, grouped by skill; ones you can't run yet say why
+            const SKILL_ICON = { Woodcutting: 'axe', Mining: 'pick', Fishing: 'fish', Combat: 'sword' };
             const scriptRow = sc => {
-                const state = bot.running ? (bot.current === sc.name ? 'Running' : '') : 'Set up';
+                const isOn = bot.running && bot.current === sc.name;
+                const right = el('span', { class: 'hud-task-go' }, isOn ? 'Running' : bot.running ? '' : sc.ready ? 'Start' : sc.locked ? 'Locked' : '');
                 const start = () => {
                     if (bot.running) return;
-                    setTasks(false);
-                    bot.setup(sc.id);
+                    if (sc.ready) setTasks(false);
+                    bot.start(sc.id);
                 };
-                return row(sc.icon, sc.name, sc.blurb, el('span', { class: 'hud-task-go' }, state), start, sc.skill);
+                const r = row(SKILL_ICON[sc.skill] || 'tasks', sc.name, sc.note, right, start, sc.stat);
+                if (!sc.ready) r.classList.add('off');
+                return r;
             };
-            const goalRow = k => {
-                const go = () => {
-                    if (bot.running) return;
-                    setTasks(false);
-                    bot.goal(k.skill);
-                };
-                return row(k.icon, k.skill, `Train to a level or collect ${k.what}.`, el('span', { class: 'hud-task-go' }, bot.running ? '' : 'Set goal'), go, k.id);
-            };
-            const goalRows = bot?.goals ? bot.goals.map(goalRow) : [];
-            const scriptRows = bot ? bot.scripts.map(scriptRow) : [el('p', { class: 'hud-muted hud-task-empty' }, 'Auto-play is still loading.')];
+            const scriptRows = [];
+            if (!bot || !bot.scripts) scriptRows.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Loading scripts…'));
+            else {
+                for (const skill of ['Woodcutting', 'Mining', 'Fishing', 'Combat']) {
+                    const list = bot.scripts.filter(x => x.skill === skill);
+                    if (list.length) scriptRows.push(el('h3', {}, `Scripts: ${skill}`), ...list.map(scriptRow));
+                }
+            }
             tasks.replaceChildren(
                 sheetHead('Tasks'),
                 el('h3', {}, 'Town job'),
                 job
                     ? row(job.icon, job.long, job.need ? `${job.done} of ${job.need} done` : 'Talk to them again when it is done', el('span', { class: 'hud-task-count' }, job.need ? `${job.done}/${job.need}` : ''), undefined, job.skill)
                     : el('p', { class: 'hud-muted hud-task-empty' }, 'No job right now. Shopkeepers and the job board in Brackenford hand them out.'),
-                ...(goalRows.length ? [el('h3', {}, 'Auto: set a goal'), ...goalRows] : []),
-                el('h3', {}, 'Auto: something nearby'),
                 ...scriptRows,
-                el('p', { class: 'hud-muted hud-task-empty' }, 'It uses the tool in your bag or takes one from the bank, and stops and says why if it gets stuck. Tapping to walk stops it.')
+                el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a script and it starts. It banks when the bag is full, uses your own tools from the bag or bank, and stops and says why if it gets stuck. Tap Stop or walk somewhere to stop it.')
             );
         };
         const setTasks = (open, mode = 'tasks') => {
@@ -1209,6 +1210,7 @@
                 showPanel(null);
                 musicFilter = '';
                 renderSheet();
+                if (sheetMode === 'tasks') window.hudBot?.refresh(); // levels and tools may have changed
             }
         };
         window.addEventListener('sp-bot', () => tasksOpen && sheetMode === 'tasks' && renderTasks());

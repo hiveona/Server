@@ -27,8 +27,8 @@ for (const [name, id] of PlayerStatMap) STAT_NAMES[id] = name.charAt(0) + name.s
 
 export type AutoTarget = { kind: 'loc' | 'npc'; name: string; op: number; label: string; level?: number; distance?: number; types?: number[] };
 // a goal: train a skill to a level, or collect a number of one item; auto-play picks what to do
-export type Goal = { skill: GoalSkill; level?: number; item?: number; count?: number };
-export type AutoSettings = { target: AutoTarget; goal?: Goal; full: 'bank' | 'drop' | 'stop'; radius: number; stopMinutes: number; stopLevel: number; stopItems: number; breaks: boolean };
+export type Goal = { skill: GoalSkill; level?: number; item?: number; count?: number; activity?: string }; // activity: stick to one tree, rock or spot
+export type AutoSettings = { target: AutoTarget; goal?: Goal; script?: string; full: 'bank' | 'drop' | 'stop'; radius: number; stopMinutes: number; stopLevel: number; stopItems: number; breaks: boolean };
 type Phase = 'working' | 'waiting' | 'to_bank' | 'banking' | 'returning' | 'break';
 
 type Session = {
@@ -70,8 +70,13 @@ type Session = {
     actionTick: number;
 };
 
+// one entry in the script list: a tree, rock or fishing spot to work, or a monster to fight
+type ScriptDef = { id: string; name: string; skill: string; stat: number; level: number; activity?: Activity; npc?: { name: string; op: number } };
+export type ScriptInfo = { id: string; name: string; skill: string; stat: number; level: number; locked: boolean; ready: boolean; note: string };
+
 type Status = {
     running: boolean;
+    script?: string;
     reason?: string;
     label?: string;
     phase?: Phase;
@@ -137,6 +142,8 @@ class AutoPlayManager {
                 this.start(player, cmd.settings);
             } else if (cmd.type === 'stop') {
                 this.stop(player, 'Stopped.');
+            } else if (cmd.type === 'scripts') {
+                this.onReply?.({ kind: 'scripts', scripts: this.scriptList(player) });
             } else if (cmd.type === 'goals') {
                 this.onReply?.({ kind: 'goals', goals: this.goalOptions(player) });
             } else if (cmd.type === 'status') {
@@ -194,7 +201,20 @@ class AutoPlayManager {
     }
 
     // ---- start / stop
-    start(player: Player, settings: AutoSettings): void {
+    start(player: Player, settings: AutoSettings & { id?: string }): void {
+        if (settings?.id) {
+            // a script from the list: fill in what it does
+            const def = this.catalog(player).find(d => d.id === settings.id);
+            if (!def) return;
+            settings.script = def.name;
+            settings.radius = settings.radius || 12;
+            settings.full = settings.full || 'bank';
+            if (def.activity) {
+                settings.goal = { skill: def.activity.skill, activity: def.activity.name };
+            } else if (def.npc) {
+                settings.target = { kind: 'npc', name: def.npc.name, op: def.npc.op, label: `Attack ${def.npc.name}` };
+            }
+        }
         if (settings?.goal) {
             const g = settings.goal;
             if (!(g.skill in SKILL_STAT)) return;
@@ -252,11 +272,11 @@ class AutoPlayManager {
                 return;
             }
             if (!this.plan(player, session)) return;
-            player.messageGame(`Auto: ${this.goalText(settings.goal)}.`);
+            player.messageGame(`Auto: ${settings.script ?? this.goalText(settings.goal)}.`);
             this.sendStatus(player);
             return;
         }
-        const first = this.findTarget(player, session, 30);
+        const first = this.findTarget(player, session, 200);
         if (!first) {
             this.sessions.delete(player);
             this.onStatus?.({ running: false, reason: `no ${settings.target.name} nearby.` });
@@ -268,7 +288,7 @@ class AutoPlayManager {
             session.homeZ = first.z;
         }
         this.lastStopped.delete(player);
-        player.messageGame(`Auto: ${settings.target.label}.`);
+        player.messageGame(`Auto: ${settings.script ?? settings.target.label}.`);
         this.sendStatus(player);
     }
 
@@ -751,7 +771,7 @@ class AutoPlayManager {
         const level = player.baseLevels[SKILL_STAT[g.skill]];
         s.skillLevel = level;
         const fits = allActivities()
-            .filter(a => a.skill === g.skill && (g.item === undefined || a.products.includes(g.item)))
+            .filter(a => a.skill === g.skill && (g.item === undefined || a.products.includes(g.item)) && (g.activity === undefined || a.name === g.activity))
             .sort((a, b) => b.level - a.level);
         const levelOk = fits.filter(a => a.level <= level);
         if (!levelOk.length) {
@@ -926,6 +946,72 @@ class AutoPlayManager {
         }));
     }
 
+    // ---- the script list: every tree, rock and fishing spot type on the map, plus monsters to fight
+    private scripts: ScriptDef[] | null = null;
+
+    private catalog(player: Player): ScriptDef[] {
+        if (this.scripts) return this.scripts;
+        const present = new Set<Activity>();
+        const acts = allActivities();
+        for (const loc of this.locsAround(player.level, player.x, player.z, 260)) {
+            for (const a of acts) if (a.kind === 'loc' && !present.has(a) && a.types.includes(loc.type)) present.add(a);
+        }
+        const monsters = new Map<string, { level: number; op: number }>();
+        for (const npc of World.npcs) {
+            if (!npc.isActive) continue;
+            for (const a of acts) if (a.kind === 'npc' && !present.has(a) && a.types.includes(npc.type)) present.add(a);
+            const type = NpcType.get(npc.type);
+            const op = type.op?.findIndex(o => o === 'Attack') ?? -1;
+            if (!type.name || op === -1 || type.vislevel <= 0 || monsters.has(type.name)) continue;
+            monsters.set(type.name, { level: type.vislevel, op: op + 1 });
+        }
+        const IRREGULAR: Record<string, string> = { man: 'men', woman: 'women', wolf: 'wolves', tuna: 'tuna', trout: 'trout', pike: 'pike', salmon: 'salmon', swordfish: 'swordfish' };
+        const plural = (n: string) => {
+            const lower = n.toLowerCase();
+            const last = lower.split(' ').pop()!;
+            const head = lower.slice(0, lower.length - last.length);
+            if (IRREGULAR[last]) return head + IRREGULAR[last];
+            if (/s$/.test(last)) return lower;
+            if (/(sh|ch|x)$/.test(last)) return `${lower}es`;
+            if (/[^aeiou]y$/.test(last)) return `${lower.slice(0, -1)}ies`;
+            return `${lower}s`;
+        };
+        const lower = (n: string) => n.toLowerCase();
+        const defs: ScriptDef[] = [];
+        for (const a of acts) {
+            if (!present.has(a)) continue;
+            let name: string;
+            if (a.skill === 'Woodcutting') name = a.name === 'Tree' ? 'Chop trees' : `Chop ${plural(a.name.replace(/ tree$/i, ''))}`;
+            else if (a.skill === 'Mining') name = `Mine ${lower(a.name.replace(/ rocks$/i, ''))}`;
+            else name = `${a.opName} ${plural((ObjType.get(a.products[0]).name ?? 'fish').replace(/^Raw /i, ''))}`;
+            defs.push({ id: `${a.skill}:${a.name}:${a.op}`, name, skill: a.skill, stat: SKILL_STAT[a.skill], level: a.level, activity: a });
+        }
+        for (const [n, m] of monsters) defs.push({ id: `Fight:${n}`, name: `Fight ${plural(n)}`, skill: 'Combat', stat: PlayerStat.ATTACK, level: m.level, npc: { name: n, op: m.op } });
+        const order = ['Woodcutting', 'Mining', 'Fishing', 'Combat'];
+        defs.sort((a, b) => order.indexOf(a.skill) - order.indexOf(b.skill) || a.level - b.level || a.name.localeCompare(b.name));
+        this.scripts = defs;
+        return defs;
+    }
+
+    // the list with your levels and tools: what you can start right now, and why not
+    scriptList(player: Player): ScriptInfo[] {
+        const combat = player.getCombatLevel();
+        return this.catalog(player).map(d => {
+            if (d.activity) {
+                const a = d.activity;
+                const have = player.baseLevels[d.stat];
+                if (have < a.level) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: true, ready: false, note: `Needs ${a.skill} ${a.level}` };
+                const tool = this.usableTools(player, a).some(t => this.owned(player, t));
+                if (!tool) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: false, ready: false, note: `No ${a.tool.name.replace(/^an? /, '')} in bag or bank` };
+                if (a.bait !== -1 && !this.owned(player, a.bait))
+                    return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: false, ready: false, note: `No ${(ObjType.get(a.bait).name ?? 'bait').toLowerCase()} in bag or bank` };
+                return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: false, ready: true, note: `${a.skill} ${a.level}+` };
+            }
+            const strong = d.level > combat + 4;
+            return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: strong, ready: !strong, note: strong ? `Level ${d.level}, too strong for you` : `Level ${d.level} monster` };
+        });
+    }
+
     // ---- status for the HUD
     private sendStatus(player: Player): void {
         if (!this.onStatus) return;
@@ -948,7 +1034,8 @@ class AutoPlayManager {
         this.onStatus({
             running: true,
             label: s.settings.target.label,
-            goal: s.settings.goal ? this.goalStatus(player, s) : undefined,
+            goal: s.settings.goal && !s.settings.goal.activity ? this.goalStatus(player, s) : undefined,
+            script: s.settings.script,
             note: s.note || undefined,
             breakSeconds: s.phase === 'break' ? Math.max(0, (s.breakEnd - World.currentTick) * 0.6) : undefined,
             phase: s.phase,
