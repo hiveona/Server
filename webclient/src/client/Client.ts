@@ -7048,6 +7048,7 @@ export class Client extends GameShell {
                 const zoom: number = this.in.g2();
                 const obj: ObjType = ObjType.get(objId);
                 Component.instances[com].model = obj.getInterfaceModel(50);
+                this.hudObj.set(com, objId);
                 Component.instances[com].xan = obj.xan2d;
                 Component.instances[com].yan = obj.yan2d;
                 Component.instances[com].zoom = ((obj.zoom2d * 100) / zoom) | 0;
@@ -8327,14 +8328,17 @@ export class Client extends GameShell {
     }
 
     // every text and button in an interface, with whether its script says it is active (unlocked tune, chosen option)
-    hudComs(rootId: number): { id: number; text: string | null; button: number; active: boolean }[] {
-        const out: { id: number; text: string | null; button: number; active: boolean }[] = [];
+    // the objects the server showed on interface models (IF_SETOBJECT), so the phone HUD can draw them as item icons
+    private hudObj: Map<number, number> = new Map();
+
+    hudComs(rootId: number): { id: number; text: string | null; button: number; active: boolean; type: number; obj: number; colour: number; hidden: boolean }[] {
+        const out: { id: number; text: string | null; button: number; active: boolean; type: number; obj: number; colour: number; hidden: boolean }[] = [];
         const walk = (id: number): void => {
             const com: Component | undefined = Component.instances[id];
             if (!com) {
                 return;
             }
-            out.push({ id, text: com.text, button: com.buttonType, active: this.executeInterfaceScript(com) });
+            out.push({ id, text: com.text, button: com.buttonType, active: this.executeInterfaceScript(com), type: com.comType, obj: com.model ? (this.hudObj.get(id) ?? -1) : -1, colour: com.colour, hidden: com.hide });
             if (com.childId) {
                 for (const child of com.childId) {
                     walk(child);

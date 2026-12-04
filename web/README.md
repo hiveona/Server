@@ -42,7 +42,9 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   Bag opens the 7x4 tile inventory lifted off the classic panel; Menu fans out Gear (Equipment/Combat), Skills
   (Stats/Prayer/Magic), Tasks (the town job and the bot scripts), Map, Options, Music and the chat log. Options and Music
   are HUD sheets too: brightness, music and effect volume, renderer and fullscreen; now playing, area music or my pick,
-  and the track list. They press the classic tabs' buttons through the client (Client.hudAction, Client.hudComs). Every panel is the same stone card: above the thumb
+  and the track list. They press the classic tabs' buttons through the client (Client.hudAction, Client.hudComs). Shops use the bank's phone screen (tap an item for its price, then Buy or Sell 1/5/10). NPC dialogues and
+  "what would you like to make?" menus are a card above the thumb buttons, drawn from the chatbox interface's parts
+  (Client.hudComs): big answer buttons, item tiles, tap anywhere to continue. Every panel is the same stone card: above the thumb
   buttons in portrait, beside them in landscape. An active town job shows as a strip with its
   progress under the status box (the job varps are transmitted for this). Game messages are a few lines of text that fade.
   XP drops and level-ups use the game's own skill icons, cut out of the Stats tab once after login and kept in
