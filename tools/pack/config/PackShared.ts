@@ -28,6 +28,12 @@ import { packVarpConfigs, parseVarpConfig } from '#tools/pack/config/VarpConfig.
 import { packVarsConfigs, parseVarsConfig } from '#tools/pack/config/VarsConfig.js';
 import { listFilesExt } from '#tools/pack/Parse.js';
 
+
+// a config packed before the current param.dat may hold old param ids
+function paramsNewer(out: string): boolean {
+    return shouldBuildFile('data/pack/server/param.dat', out);
+}
+
 export function isConfigBoolean(input: string): boolean {
     return input === 'yes' || input === 'no' || input === 'true' || input === 'false' || input === '1' || input === '0';
 }
@@ -312,7 +318,11 @@ export async function packConfigs() {
     const dirTree = new Set<string>();
     readDirTree(dirTree, `${Environment.BUILD_SRC_DIR}/scripts`);
 
-    // We have to pack params for other configs to parse correctly
+    // We have to pack params for other configs to parse correctly.
+    // Adding or removing a param can renumber the others, so everything that stores param ids
+    // (structs, enums, db rows, locs, npcs, objs) has to be packed again too, or it keeps the old
+    // numbers and reads the wrong values (smelting read tin ore as "how many tin ore"). Anything
+    // packed before the current param.dat is rebuilt (see paramsNewer).
     if (shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.param', 'data/pack/server/param.dat')) {
         await readConfigs(
             dirTree,
@@ -391,6 +401,7 @@ export async function packConfigs() {
 
     // todo: rebuild when any referenceable type changes
     if (
+        paramsNewer('data/pack/server/dbrow.dat') ||
         shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.dbrow', 'data/pack/server/dbrow.dat') ||
         shouldBuild('tools/pack/config', '.ts', 'data/pack/server/dbrow.dat') ||
         shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.dbtable', 'data/pack/server/dbtable.dat') ||
@@ -413,7 +424,7 @@ export async function packConfigs() {
         });
     }
 
-    if (shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.enum', 'data/pack/server/enum.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/enum.dat')) {
+    if (paramsNewer('data/pack/server/enum.dat') || shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.enum', 'data/pack/server/enum.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/enum.dat')) {
         await readConfigs(dirTree, '.enum', [], parseEnumConfig, packEnumConfigs, noOp, (dat: Packet, idx: Packet) => {
             dat.save('data/pack/server/enum.dat');
             idx.save('data/pack/server/enum.idx');
@@ -440,7 +451,7 @@ export async function packConfigs() {
         });
     }
 
-    if (shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.struct', 'data/pack/server/struct.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/struct.dat')) {
+    if (paramsNewer('data/pack/server/struct.dat') || shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.struct', 'data/pack/server/struct.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/struct.dat')) {
         await readConfigs(dirTree, '.struct', [], parseStructConfig, packStructConfigs, noOp, (dat: Packet, idx: Packet) => {
             dat.save('data/pack/server/struct.dat');
             idx.save('data/pack/server/struct.idx');
@@ -474,7 +485,7 @@ export async function packConfigs() {
         );
     }
 
-    if (rebuildClient || shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.loc', 'data/pack/server/loc.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/loc.dat')) {
+    if (rebuildClient || paramsNewer('data/pack/server/loc.dat') || shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.loc', 'data/pack/server/loc.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/loc.dat')) {
         await readConfigs(
             dirTree,
             '.loc',
@@ -543,7 +554,7 @@ export async function packConfigs() {
         );
     }
 
-    if (rebuildClient || shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.npc', 'data/pack/server/npc.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/npc.dat')) {
+    if (rebuildClient || paramsNewer('data/pack/server/npc.dat') || shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.npc', 'data/pack/server/npc.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/npc.dat')) {
         await readConfigs(
             dirTree,
             '.npc',
@@ -566,7 +577,7 @@ export async function packConfigs() {
         );
     }
 
-    if (rebuildClient || shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.obj', 'data/pack/server/obj.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/obj.dat')) {
+    if (rebuildClient || paramsNewer('data/pack/server/obj.dat') || shouldBuild(`${Environment.BUILD_SRC_DIR}/scripts`, '.obj', 'data/pack/server/obj.dat') || shouldBuild('tools/pack/config', '.ts', 'data/pack/server/obj.dat')) {
         await readConfigs(
             dirTree,
             '.obj',

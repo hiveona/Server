@@ -1,4 +1,5 @@
-// Shops stocked for the island, so every skill has its tools and supplies on Wenmoor.
+// Shops stocked for the island. Since the wild-island rework only a few traders are left: the pedlar
+// (wm_generalstore, at the hearth camp), Old Tam (fishing gear), Sorrel (herb supplies) and Wren (seeds).
 [wm_generalstore]
 scope=shared
 size=40
@@ -15,6 +16,18 @@ stock7=hammer,5,100
 stock8=knife,3,100
 stock9=bowl_empty,2,100
 stock10=cake_tin,2,100
+stock11=bronze_axe,5,100
+stock12=iron_axe,3,100
+stock13=bronze_pickaxe,5,100
+stock14=iron_pickaxe,3,100
+stock15=needle,5,100
+stock16=thread,100,10
+stock17=ring_mould,3,100
+stock18=necklace_mould,3,100
+stock19=amulet_mould,3,100
+stock20=glassblowingpipe,3,100
+stock21=soda_ash,50,20
+stock22=ball_of_wool,20,50
 
 [wm_runeshop]
 scope=shared

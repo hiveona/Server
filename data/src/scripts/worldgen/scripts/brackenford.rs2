@@ -1,34 +1,46 @@
-// Brackenford shopkeepers: talk for their shop or a town job (see townjobs.rs2). Trade still opens the shop directly.
+// The island's few traders (most shops went with the villages). Talk or Trade opens their stock.
+// Only the pedlar and Old Tam are still placed on the island; the rest are kept so old saves and configs still resolve.
 
 [opnpc1,bf_shopkeeper]
-~townjob_talk(10, "Welcome to the Brackenford store! A bit of everything, as they say.");
+~chatnpc("<p,happy>I walk the whole island with this pack. Tools, needles, thread. Anything better, you make yourself.");
+~openshop_activenpc;
 
 [opnpc1,bf_corwin]
-~townjob_talk(1, "Need a good axe? Every one of these was ground on my own wheel.");
+~chatnpc("<p,happy>Need a good axe? Every one of these was ground on my own wheel.");
+~openshop_activenpc;
 
 [opnpc1,bf_dorran]
-~townjob_talk(2, "Picks for every rock on Wenmoor. Have a look.");
+~chatnpc("<p,happy>Picks for every rock on Wenmoor. Have a look.");
+~openshop_activenpc;
 
 [opnpc1,bf_greta]
-~townjob_talk(4, "Looking for something with a bit of weight to it?");
+~chatnpc("<p,happy>Looking for something with a bit of weight to it?");
+~openshop_activenpc;
 
 [opnpc1,bf_tam]
-~townjob_talk(3, "Nets, rods, bait. All you need to bring is patience.");
+~chatnpc("<p,happy>Nets, rods and bait. The big fish keep to the deep water out past the point, if you have a harpoon.");
+~openshop_activenpc;
 
 [opnpc1,bf_elwyn]
-~townjob_talk(7, "Welcome! Every bow here is strung by hand.");
+~chatnpc("<p,happy>Welcome! Every bow here is strung by hand.");
+~openshop_activenpc;
 
 [opnpc1,bf_isolde]
-~townjob_talk(8, "A good staff makes all the difference. Care to browse?");
+~chatnpc("<p,happy>A good staff makes all the difference. Care to browse?");
+~openshop_activenpc;
 
 [opnpc1,bf_mervyn]
-~townjob_talk(9, "Runestones are made by hand now. I sell chisels, and I buy any stones you carve.");
+~chatnpc("<p,happy>Runestones are made by hand now. I sell chisels, and I buy any stones you carve.");
+~openshop_activenpc;
 
 [opnpc1,bf_marta]
-~townjob_talk(6, "Welcome to the Bracken Arms! Hungry?");
+~chatnpc("<p,happy>Welcome to the Bracken Arms! Hungry?");
+~openshop_activenpc;
 
 [opnpc1,bf_rosalind]
-~townjob_talk(5, "Fancy a new look? I have just the thing.");
+~chatnpc("<p,happy>Fancy a new look? I have just the thing.");
+~openshop_activenpc;
 
 [opnpc1,bf_nell]
-~townjob_talk(11, "Fresh off the boats this morning! What'll it be?");
+~chatnpc("<p,happy>Fresh off the boats this morning! What'll it be?");
+~openshop_activenpc;

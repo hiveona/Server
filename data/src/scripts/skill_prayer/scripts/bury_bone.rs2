@@ -15,6 +15,3 @@ inv_delslot(inv, $slot);
 stat_advance(prayer, oc_param($last_item, bone_exp));
 mes("You bury the bones.");
 
-if (afk_event = ^true) {
-    @macro_event_prayer;
-}

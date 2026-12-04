@@ -1,0 +1,45 @@
+name: Check
+
+# Type check, lint, pack the cache, build the web game, then boot it in a headless phone browser.
+# The same steps work locally: npm run check && npm run build && npm run build:web && npm run shot -- --check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: npm ci
+
+      - name: Type check and lint
+        run: npm run check
+
+      - name: Pack the cache
+        run: npm run build
+
+      - name: Build the web game
+        run: npm run build:web
+
+      - name: Boot the game (smoke test)
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          npm run shot -- --check --timeout 180000

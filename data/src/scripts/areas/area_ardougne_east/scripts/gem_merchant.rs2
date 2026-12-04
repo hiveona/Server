@@ -1,6 +1,0 @@
-[opnpc1,gem_merchant]
-~chatnpc("<p,neutral>Here, look at my lovely gems.");
-~openshop_activenpc;
-
-[opnpc3,gem_merchant]
-~openshop_activenpc;

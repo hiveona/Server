@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3';
 import { Kysely, MysqlDialect, SqliteDialect } from 'kysely';
-import type { Dialect, LogEvent } from 'kysely';
+import type { Dialect, LogEvent, MysqlPool } from 'kysely';
 import { createPool } from 'mysql2';
 
 import { DB } from '#/db/types.js';
@@ -14,6 +14,7 @@ if (Environment.DB_BACKEND === 'sqlite') {
     });
 } else {
     dialect = new MysqlDialect({
+        // mysql2's own types drifted from kysely's MysqlPool; the runtime API is the same
         pool: async () =>
             createPool({
                 database: Environment.DB_NAME,
@@ -22,7 +23,7 @@ if (Environment.DB_BACKEND === 'sqlite') {
                 user: Environment.DB_USER,
                 password: Environment.DB_PASS,
                 timezone: 'Z'
-            })
+            }) as unknown as MysqlPool
     });
 }
 

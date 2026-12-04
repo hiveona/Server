@@ -26,6 +26,7 @@ if(~trail_hasclue_all = false) {
 }
 
 [proc,trail_easycluedrop](int $rarity, coord $coord)
+return; // Wenmoor: no clue scrolls, their trails lead to the old 2004 map
 if_close;
 if (p_finduid(uid) = true) {
     if (map_members = ^false | ~trail_hasclue_all = true) {
@@ -41,6 +42,7 @@ if (p_finduid(uid) = true) {
 
 
 [proc,trail_mediumcluedrop](int $rarity, coord $coord)
+return; // Wenmoor: no clue scrolls, their trails lead to the old 2004 map
 if_close;
 if (p_finduid(uid) = true) {
     if (map_members = ^false | ~trail_hasclue_all = true) {
@@ -56,6 +58,7 @@ if (p_finduid(uid) = true) {
 
 
 [proc,trail_hardcluedrop](int $rarity, coord $coord) // Name leaked from bronze dragon droptable script.
+return; // Wenmoor: no clue scrolls, their trails lead to the old 2004 map
 if_close;
 if (p_finduid(uid) = true) {
     if (map_members = ^false | ~trail_hasclue_all = true) {
