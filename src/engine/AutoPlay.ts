@@ -29,7 +29,7 @@ import ServerTriggerType from '#/engine/script/ServerTriggerType.js';
 import World from '#/engine/World.js';
 import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import { Activity, allActivities, collectables, GoalSkill, SKILL_STAT } from '#/engine/AutoPlayKnowledge.js';
-import { allRecipes, Choice, isStation, plural, Recipe, Station } from '#/engine/AutoPlayRecipes.js';
+import { allRecipes, Choice, isStation, plural, Recipe, Station, stationName } from '#/engine/AutoPlayRecipes.js';
 import { findRoute, RouteTile } from '#/engine/AutoPlayRoute.js';
 import Fog from '#/engine/Fog.js';
 import { COUNTED_STAT, newLedger, trimLedger } from '#/engine/Offline.js';
@@ -511,7 +511,7 @@ class AutoPlayManager {
             return;
         }
         if (r.station && !this.findStation(player, r.station)) {
-            this.refuse(player, `there's no ${r.station === 'spring' ? 'Frost spring' : r.station} nearby.`);
+            this.refuse(player, `there's no ${stationName(r.station)} nearby.`);
             return;
         }
         settings.target = { kind: 'loc', name: '', op: 1, label: r.name };
@@ -596,12 +596,12 @@ class AutoPlayManager {
         if (r.station) {
             const loc = this.findStation(player, r.station);
             if (!loc) {
-                this.stop(player, `there's no ${r.station === 'spring' ? 'Frost spring' : r.station} nearby.`);
+                this.stop(player, `there's no ${stationName(r.station)} nearby.`);
                 return;
             }
             if (CoordGrid.distanceTo(player, loc) > 12) {
-                s.note = `Walking to the ${r.station === 'spring' ? 'Frost spring' : r.station}`;
-                this.walkTo(player, s, loc.x, loc.z, 3, `the ${r.station === 'spring' ? 'Frost spring' : r.station}`);
+                s.note = `Walking to the ${stationName(r.station)}`;
+                this.walkTo(player, s, loc.x, loc.z, 3, `the ${stationName(r.station)}`);
                 return;
             }
             // use the item on the station, like a tap with the item selected
