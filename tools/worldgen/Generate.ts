@@ -59,7 +59,17 @@ const UNDER = {
     snow: 89, // the Greyspine's peaks
     heath: 90, // heather moor on the coast
     fieldsoil: 91, // ploughed fields
-    pinefloor: 92 // under Thornwood's pines
+    pinefloor: 92, // under Thornwood's pines
+    // the wild island's biomes (underlay.flo)
+    redgrass: 93,
+    redgrass2: 94,
+    redfloor: 95,
+    goldgrass: 96,
+    goldgrass2: 97,
+    ash: 98,
+    ash2: 99,
+    sporemoss: 100,
+    sporemoss2: 101
 };
 
 // locs
@@ -103,12 +113,38 @@ const LOC = {
     sandPit: 2645,
     flax: 2646,
     plot: 3393, // Farming plot (worldgen/configs/farming.loc)
-    frostSpring: 3402 // Magic: soak plain runestones with frost scales here (skill_magic/configs/runestones.loc)
+    frostSpring: 3402, // Magic: soak plain runestones with frost scales here (skill_magic/configs/runestones.loc)
+    // the biomes' own trees (worldgen/configs/biomes.loc)
+    redwood: 3404,
+    redwoodYoung: 3405,
+    redTree: 3406,
+    redOak: 3407,
+    birch: 3408,
+    birch2: 3409,
+    charred: 3410,
+    charredLarge: 3411,
+    sporeWillow: 3412
+};
+// the biomes' plants, and things to forage that grow back (worldgen/scripts/biomes.rs2)
+const BIO = {
+    redGrass: 3413,
+    redFerns: [3414, 3415],
+    redBush: 3416,
+    goldGrass: 3417,
+    goldFern: 3418,
+    ashGrass: 3419,
+    violetGrass: 3420,
+    glowFungus: 3421,
+    giantMushroom: 3422,
+    berryBush: 3423,
+    wildOnions: 3424,
+    wildHerbs: 3425,
+    seedheads: 3426
 };
 // the old rune altars: since the Magic rework they are quiet shrines (skill_runecraft/configs/runecraft.loc), kept so
 // the island doesn't move. Runestones are made by hand (skill_magic/scripts/runestones.rs2).
 const RUNE_ALTARS = { air: 2478, mind: 2479, water: 2480, earth: 2481, fire: 2482, body: 2483, cosmic: 2484, law: 2485, nature: 2486, chaos: 2487, death: 2488 };
-const TREES = [LOC.tree, LOC.tree2, LOC.oak, LOC.willow, LOC.maple, LOC.yew, LOC.magic, LOC.dead, LOC.pine, LOC.bigPine, LOC.snowPine, LOC.snowPine2, LOC.deadLarge, LOC.deadThin, LOC.deadTwisted];
+const TREES = [LOC.tree, LOC.tree2, LOC.oak, LOC.willow, LOC.maple, LOC.yew, LOC.magic, LOC.dead, LOC.pine, LOC.bigPine, LOC.snowPine, LOC.snowPine2, LOC.deadLarge, LOC.deadThin, LOC.deadTwisted, LOC.redwood, LOC.redwoodYoung, LOC.redTree, LOC.redOak, LOC.birch, LOC.birch2, LOC.charred, LOC.charredLarge, LOC.sporeWillow];
 const ORES = [LOC.copper, LOC.tin, LOC.clay, LOC.iron, LOC.silver, LOC.coal, LOC.gold, LOC.mithril, LOC.adamant, LOC.rune];
 // decoration: ground cover (shape 22, can share a tile) and small scenery
 const DECOR = {
@@ -154,6 +190,17 @@ const SIZE: Record<number, number> = {
     [LOC.deadLarge]: 2,
     [LOC.deadThin]: 1,
     [LOC.deadTwisted]: 2,
+    [LOC.redwood]: 3,
+    [LOC.redwoodYoung]: 2,
+    [LOC.redTree]: 2,
+    [LOC.redOak]: 3,
+    [LOC.birch]: 2,
+    [LOC.birch2]: 2,
+    [LOC.charred]: 2,
+    [LOC.charredLarge]: 2,
+    [LOC.sporeWillow]: 2,
+    [BIO.redBush]: 1,
+    [BIO.berryBush]: 2,
     1297: 3,
     1333: 2,
     296: 3,
@@ -691,15 +738,27 @@ const isBeach = (x: number, z: number) => elev[x][z] >= 0 && shoreTile(x, z) && 
 //   the farms: hedged fields of wheat and cabbages
 //   the coast: open heather moor, few trees
 //   the heartland round Brackenford: the green meadows and mixed woods it always had
-type Region = 'thornwood' | 'fen' | 'greyspine' | 'farms' | 'coast' | 'heart';
-const FARMS: P = [-44, -48];
+//   the Redwood grove (where the Bracken farms were): red trees, red ferns and red grass
+//   the Birch woods east of the Bracken: white trunks and golden leaves
+//   the Ash fields on the way to the Keep: charred trees and grey ground
+// (Fenmarsh is the Spore marsh now: violet willows, giant mushrooms and glowing fungus.)
+type Region = 'thornwood' | 'fen' | 'greyspine' | 'redwood' | 'birch' | 'ash' | 'coast' | 'heart';
+const REDWOOD: P = [-42, -46];
+const BIRCH: P = [58, 40];
+const ASH: P = [118, 104];
+const regionWarp = fbm(SEED + 91, 2, 28);
 const regionAt = (x: number, z: number): Region => {
     const dx = x - C;
     const dz = z - C;
-    if (near(dx, dz, FEN, 70) > 0.3) return 'fen';
+    // ragged edges, so the biomes don't read as circles
+    const wx = dx + (regionWarp(x, z) - 0.5) * 60;
+    const wz = dz + (regionWarp(z + 97, x + 31) - 0.5) * 60;
+    if (near(wx, wz, FEN, 70) > 0.3) return 'fen';
+    if (near(wx, wz, ASH, 46) > 0.3) return 'ash';
     if (lineDist(dx, dz, GREYSPINE) < 30 || elev[x][z] > 0.47) return 'greyspine';
     if (near(dx, dz, THORNWOOD, 100) > 0.3) return 'thornwood';
-    if (near(dx, dz, FARMS, 46) > 0.3) return 'farms';
+    if (near(wx, wz, REDWOOD, 62) > 0.3) return 'redwood';
+    if (near(wx, wz, BIRCH, 50) > 0.3) return 'birch';
     if (coastD[x][z] <= 18) return 'coast';
     return 'heart';
 };
@@ -1096,6 +1155,10 @@ const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n:
 const landmarkLabels: { x: number; z: number; name: string }[] = [];
 const label = (dx: number, dz: number, name: string) => landmarkLabels.push({ x: C + dx, z: C + dz, name });
 label(-58, 30, 'Stonering Hill');
+label(REDWOOD[0], REDWOOD[1] + 6, 'Redwood grove');
+label(BIRCH[0], BIRCH[1] + 6, 'Birch woods');
+label(FEN[0] - 6, FEN[1] + 14, 'Spore marsh');
+label(ASH[0] - 10, ASH[1] - 14, 'Ash fields');
 label(121, -22, 'Sunken chapel');
 label(160, 156, 'The Hollow Keep');
 // the nearest spot (tiles from the centre) within r where every tile of a w x l footprint is dry, free and off the roads
@@ -1472,7 +1535,8 @@ const DEAD_TREES = [LOC.dead, LOC.deadLarge, LOC.deadThin, LOC.deadTwisted];
 const treeFor = (x: number, z: number) => {
     const b = biome(x, z);
     const region = regionAt(x, z);
-    if (b === 'swamp' || region === 'fen') return rand() < 0.7 ? pick(DEAD_TREES) : LOC.willow;
+    if (b === 'swamp' || region === 'fen') return rand() < 0.6 ? pick(DEAD_TREES) : LOC.sporeWillow;
+    if (region === 'ash') return rand() < 0.6 ? LOC.charred : LOC.charredLarge;
     if (nearWater(x, z, 2, true) || (nearWater(x, z, 3) && dist(x, z) > 0.25 && rand() < 0.5)) return LOC.willow;
     // mostly the local species, sometimes the tier below
     const d = dist(x, z);
@@ -1483,6 +1547,15 @@ const treeFor = (x: number, z: number) => {
         if (region === 'thornwood') return rand() < 0.75 ? (rand() < 0.6 ? LOC.pine : LOC.bigPine) : t;
     }
     if (region === 'thornwood' && (t === LOC.oak || t === LOC.maple) && rand() < 0.4) return LOC.bigPine;
+    if (region === 'redwood') {
+        // redwoods tower over red oaks and red trees; the grove keeps its better trees too
+        const r = rand();
+        if (t === LOC.tree || t === LOC.tree2) return r < 0.25 ? LOC.redwood : r < 0.5 ? LOC.redwoodYoung : LOC.redTree;
+        if (t === LOC.oak) return r < 0.35 ? LOC.redwood : LOC.redOak;
+        if (t === LOC.maple) return r < 0.7 ? LOC.redwood : t;
+        return t;
+    }
+    if (region === 'birch' && (t === LOC.tree || t === LOC.tree2 || t === LOC.oak)) return rand() < 0.85 ? (rand() < 0.5 ? LOC.birch : LOC.birch2) : t;
     return t;
 };
 for (let x = 2; x < N - 3; x++) {
@@ -1495,7 +1568,9 @@ for (let x = 2; x < N - 3; x++) {
         if (b === 'hills') chance *= 0.4;
         const region = regionAt(x, z);
         if (region === 'coast' && b !== 'forest') chance *= 0.35; // the coast is open and windswept
-        if (region === 'farms') chance *= 0.3; // cleared for fields
+        if (region === 'redwood') chance = Math.max(chance, 0.035) * 1.6; // a dense grove
+        if (region === 'birch') chance = Math.max(chance, 0.02) * 1.3;
+        if (region === 'ash') chance *= 0.6;
         if (region === 'greyspine' && b === 'hills') chance *= 2; // pines climb the slopes
         if (nearWater(x, z, 2, true)) chance += 0.03; // trees line the rivers
         if (rand() < chance) putLoc(x, z, treeFor(x, z), Math.floor(rand() * 4), 1);
@@ -1546,27 +1621,51 @@ for (let x = 1; x < N - 1; x++) {
             else if (r < 0.064) putLoc(x, z, DECOR.stump, Math.floor(rand() * 4));
             else if (r < 0.2) putGround(x, z, DECOR.pineNeedles);
         } else if (region === 'fen' && b !== 'beach') {
-            // the marsh: reeds by the water, fungus and the odd vine-choked tree
-            if (nearWater(x, z, 1) && r < 0.25) putLoc(x, z, DECOR.bullrushes, Math.floor(rand() * 4));
+            // the Spore marsh: reeds by the water, giant mushrooms, glowing fungus and violet moss
+            if (nearWater(x, z, 1) && r < 0.2) putLoc(x, z, DECOR.bullrushes, Math.floor(rand() * 4));
             else if (r < 0.004) putLoc(x, z, DECOR.vineTree, Math.floor(rand() * 4));
-            else if (r < 0.03) putLoc(x, z, pick(DECOR.fungus), Math.floor(rand() * 4));
-            else if (r < 0.22) putGround(x, z, pick(DECOR.swampGrass));
-        } else if (region === 'greyspine' && elev[x][z] > 0.55 && b !== 'beach') {
-            // snow lying on the high ground
+            else if (r < 0.011) putLoc(x, z, BIO.giantMushroom, Math.floor(rand() * 4));
+            else if (r < 0.04) putLoc(x, z, BIO.glowFungus, Math.floor(rand() * 4));
+            else if (r < 0.055) putLoc(x, z, pick(DECOR.fungus), Math.floor(rand() * 4));
+            else if (r < 0.25) putGround(x, z, rand() < 0.6 ? BIO.violetGrass : pick(DECOR.swampGrass));
+        } else if (region === 'redwood' && b !== 'beach' && b !== 'hills') {
+            // the Redwood grove: red ferns and bushes, berry bushes, red grass everywhere
+            if (r < 0.004) putLoc(x, z, BIO.berryBush, Math.floor(rand() * 4));
+            else if (r < 0.007) putLoc(x, z, BIO.wildHerbs, Math.floor(rand() * 4));
+            else if (r < 0.05) putLoc(x, z, pick(BIO.redFerns), Math.floor(rand() * 4));
+            else if (r < 0.065) putLoc(x, z, BIO.redBush, Math.floor(rand() * 4));
+            else if (r < 0.07) putLoc(x, z, DECOR.fallenTree, Math.floor(rand() * 4));
+            else if (r < 0.3) putGround(x, z, BIO.redGrass);
+        } else if (region === 'birch' && b !== 'beach') {
+            // the Birch woods: golden ferns, wild onions and seedheads in the clearings
+            if (r < 0.004) putLoc(x, z, BIO.wildOnions, Math.floor(rand() * 4));
+            else if (r < 0.007) putLoc(x, z, BIO.seedheads, Math.floor(rand() * 4));
+            else if (r < 0.04) putLoc(x, z, BIO.goldFern, Math.floor(rand() * 4));
+            else if (r < 0.05) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
+            else if (r < 0.24) putGround(x, z, BIO.goldGrass);
+        } else if (region === 'ash' && b !== 'beach') {
+            // the Ash fields: grey grass, stones and the odd boulder
             if (r < 0.01) putLoc(x, z, pick(DECOR.boulders), Math.floor(rand() * 4));
-            else if (r < 0.3) putGround(x, z, pick(DECOR.snow));
+            else if (r < 0.05) putGround(x, z, pick(DECOR.stones));
+            else if (r < 0.2) putGround(x, z, BIO.ashGrass);
+        } else if (region === 'greyspine' && elev[x][z] > 0.45 && b !== 'beach') {
+            // snow lying on the high ground, thicker the higher you go
+            if (r < 0.01) putLoc(x, z, pick(DECOR.boulders), Math.floor(rand() * 4));
+            else if (r < (elev[x][z] > 0.55 ? 0.45 : 0.2)) putGround(x, z, pick(DECOR.snow));
         } else if (region === 'coast' && b === 'grass') {
             // heather moor above the beaches
             if (heathNoise(x, z) > 0.5 && r < 0.12) putLoc(x, z, pick(DECOR.heather), Math.floor(rand() * 4));
             else if (r < 0.1) putGround(x, z, pick(DECOR.grass));
         } else if (b === 'forest' || f > 0.3) {
-            if (r < 0.03) putLoc(x, z, pick(DECOR.ferns), Math.floor(rand() * 4));
+            if (r < 0.002) putLoc(x, z, rand() < 0.6 ? BIO.berryBush : BIO.wildHerbs, Math.floor(rand() * 4));
+            else if (r < 0.03) putLoc(x, z, pick(DECOR.ferns), Math.floor(rand() * 4));
             else if (r < 0.045) putLoc(x, z, pick(DECOR.bushes), Math.floor(rand() * 4));
             else if (r < 0.055) putLoc(x, z, pick(DECOR.mushrooms), Math.floor(rand() * 4));
             else if (r < 0.06) putLoc(x, z, DECOR.stump, Math.floor(rand() * 4));
             else if (r < 0.12) putGround(x, z, pick(DECOR.grass));
         } else if (b === 'grass') {
-            if (flowerNoise(x, z) > 0.68 && r < 0.12) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
+            if (r < 0.0015) putLoc(x, z, rand() < 0.5 ? BIO.wildOnions : BIO.seedheads, Math.floor(rand() * 4));
+            else if (flowerNoise(x, z) > 0.68 && r < 0.12) putLoc(x, z, pick(DECOR.flowers), Math.floor(rand() * 4));
             else if (r < 0.006) putLoc(x, z, pick(DECOR.bushes), Math.floor(rand() * 4));
             else if (r < 0.14) putGround(x, z, pick(DECOR.grass));
         } else if (b === 'swamp') {
@@ -1726,7 +1825,11 @@ const under = (x: number, z: number) => {
     if (field[x][z]) return UNDER.fieldsoil;
     if (b !== 'sea' && b !== 'town' && b !== 'beach' && !verge[x][z]) {
         const region = regionAt(x, z);
-        if (region === 'greyspine' && elev[x][z] > 0.68) return p > 0.35 ? UNDER.snow : UNDER.cliffrock; // snowfields on the peaks
+        if (region === 'greyspine' && elev[x][z] > 0.58) return p > 0.3 ? UNDER.snow : UNDER.cliffrock; // snowfields on the peaks
+        if (region === 'redwood' && b !== 'hills') return b === 'forest' || forestDensity(x, z) > 0.3 ? (p > 0.6 ? UNDER.redfloor : UNDER.redgrass2) : p > 0.5 ? UNDER.redgrass : UNDER.redgrass2;
+        if (region === 'birch') return p > 0.55 ? UNDER.goldgrass : UNDER.goldgrass2;
+        if (region === 'ash' && b !== 'mountain') return p > 0.5 ? UNDER.ash : UNDER.ash2;
+        if (region === 'fen' && b === 'swamp') return p > 0.5 ? UNDER.sporemoss : p < 0.3 ? UNDER.mud2 : UNDER.sporemoss2;
         if (region === 'thornwood' && (b === 'forest' || forestDensity(x, z) > 0.3)) return p > 0.7 ? UNDER.forestfloor : p < 0.25 ? UNDER.grass : UNDER.pinefloor;
         if (region === 'coast' && b === 'grass') return heathNoise(x, z) > 0.5 ? UNDER.heath : p > 0.5 ? UNDER.meadow2 : UNDER.meadow;
     }
@@ -1821,6 +1924,37 @@ const plotAt: P[] = [];
     }
     sfolk(px, pz + 3, NPC.wren);
     poi('farm', px, pz, 'Thornby farm');
+}
+
+// ---- rare spots: places where a golden tree, an ancient oak or a gem rock can turn up for a while (src/engine/RareSpots.ts
+// moves them about). Picked last, with their own random numbers, so nothing else on the island moves.
+{
+    const rr = rng(SEED ^ 0x7a2e);
+    const want: { kind: string; size: number; ok: (x: number, z: number) => boolean }[] = [
+        { kind: 'golden_tree', size: 3, ok: (x, z) => biome(x, z) === 'forest' || forestDensity(x, z) > 0.25 },
+        { kind: 'ancient_oak', size: 3, ok: (x, z) => biome(x, z) === 'grass' && dist(x, z) < 0.6 },
+        { kind: 'gem_rock', size: 1, ok: (x, z) => biome(x, z) === 'hills' || biome(x, z) === 'mountain' }
+    ];
+    const spots: Record<string, [number, number][]> = {};
+    for (const w of want) {
+        const list: [number, number][] = [];
+        for (let tries = 0; tries < 20000 && list.length < 12; tries++) {
+            const x = 8 + Math.floor(rr() * (N - 16));
+            const z = 8 + Math.floor(rr() * (N - 16));
+            if (townDist(x, z) < TOWN_R + 12 || !w.ok(x, z)) continue;
+            let clear = true;
+            for (let dx = -1; dx <= w.size && clear; dx++) for (let dz = -1; dz <= w.size && clear; dz++) if (!free(x + dx, z + dz) || onRoad[x + dx][z + dz]) clear = false;
+            if (!clear || list.some(([lx, lz]) => Math.hypot(lx - x - ORIGIN_MX * 64, lz - z - ORIGIN_MZ * 64) < 30)) continue;
+            take(x, z, w.size, 1);
+            list.push([ORIGIN_MX * 64 + x, ORIGIN_MZ * 64 + z]);
+        }
+        spots[w.kind] = list;
+    }
+    fs.writeFileSync(
+        'src/engine/RareSpotsData.ts',
+        `// written by tools/worldgen/Generate.ts (seed ${SEED}): where each rare spot can appear (absolute tile coords)\nexport const RARE_SPOTS: Record<string, [number, number][]> = ${JSON.stringify(spots)};\n`
+    );
+    console.log('rare spots:', Object.entries(spots).map(([k, v]) => `${k} ${v.length}`).join(', '));
 }
 
 // remove any old generated squares first
@@ -1949,6 +2083,16 @@ for (let x = 0; x < N; x++) {
         else if (treeTiles.has(x * N + z)) [r, g, bl] = [38, 84, 34];
         else if (oreTiles.has(x * N + z)) [r, g, bl] = [226, 146, 48];
         if (b === 'mountain' && elev[x][z] > 0.75 && !oreTiles.has(x * N + z)) [r, g, bl] = [112, 110, 104];
+        // the biomes show in their own colours
+        if (b !== 'sea' && b !== 'beach' && !isBridge[x][z] && !fresh[x][z]) {
+            const region = regionAt(x, z);
+            const tree = treeTiles.has(x * N + z);
+            if (region === 'redwood') [r, g, bl] = tree ? [112, 30, 26] : [150, 58, 46];
+            else if (region === 'birch') [r, g, bl] = tree ? [150, 120, 40] : [176, 156, 70];
+            else if (region === 'ash' && b !== 'mountain') [r, g, bl] = tree ? [40, 36, 34] : [86, 82, 78];
+            else if (region === 'fen' && b === 'swamp') [r, g, bl] = tree ? [70, 40, 86] : [96, 70, 110];
+            else if (region === 'greyspine' && elev[x][z] > 0.58 && b !== 'grass') [r, g, bl] = [226, 230, 234];
+        }
         // light from the north-west
         if (b !== 'sea' && x > 0 && z < N - 1) {
             const shade = 1 + (elev[x - 1][z + 1] - elev[x][z]) * -6 + (patchNoise(x, z) - 0.5) * 0.08;

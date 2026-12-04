@@ -17,7 +17,9 @@ export default class Pix3D extends Pix2D {
     static cos: Int32Array = new Int32Array(2048);
     static hslPal: Int32Array = new Int32Array(65536);
 
-    static textures: (Pix8 | null)[] = new TypedArray1d(50, null);
+    // 50 textures in the 2004 cache, plus Wenmoor's own (redleaves, goldleaves, sporeleaves...): room for 64
+    static readonly TEXTURE_LIMIT: number = 64;
+    static textures: (Pix8 | null)[] = new TypedArray1d(64, null);
     static textureCount: number = 0;
 
     static lineOffset: Int32Array = new Int32Array();
@@ -29,15 +31,15 @@ export default class Pix3D extends Pix2D {
     static alpha: number = 0;
 
     static texelPool: (Int32Array | null)[] | null = null;
-    static activeTexels: (Int32Array | null)[] = new TypedArray1d(50, null);
+    static activeTexels: (Int32Array | null)[] = new TypedArray1d(64, null);
     static poolSize: number = 0;
     static cycle: number = 0;
-    static textureCycle: Int32Array = new Int32Array(50);
-    static texPal: (Int32Array | null)[] = new TypedArray1d(50, null);
+    static textureCycle: Int32Array = new Int32Array(64);
+    static texPal: (Int32Array | null)[] = new TypedArray1d(64, null);
 
     private static opaque: boolean = false;
-    private static textureTranslucent: boolean[] = new TypedArray1d(50, false);
-    private static averageTextureRGB: Int32Array = new Int32Array(50);
+    private static textureTranslucent: boolean[] = new TypedArray1d(64, false);
+    private static averageTextureRGB: Int32Array = new Int32Array(64);
 
     static {
         for (let i: number = 1; i < 512; i++) {
@@ -82,7 +84,7 @@ export default class Pix3D extends Pix2D {
     static unpackTextures(textures: Jagfile): void {
         this.textureCount = 0;
 
-        for (let i: number = 0; i < 50; i++) {
+        for (let i: number = 0; i < this.TEXTURE_LIMIT; i++) {
             try {
                 this.textures[i] = Pix8.fromArchive(textures, i.toString());
                 if (this.lowMemory && this.textures[i]?.cropW === 128) {
@@ -188,7 +190,7 @@ export default class Pix3D extends Pix2D {
                 this.hslPal[offset++] = this.setGamma(rgb, randomBrightness);
             }
         }
-        for (let id: number = 0; id < 50; id++) {
+        for (let id: number = 0; id < this.TEXTURE_LIMIT; id++) {
             const texture: Pix8 | null = this.textures[id];
             if (!texture) {
                 continue;
@@ -204,7 +206,7 @@ export default class Pix3D extends Pix2D {
             }
         }
 
-        for (let id: number = 0; id < 50; id++) {
+        for (let id: number = 0; id < this.TEXTURE_LIMIT; id++) {
             this.pushTexture(id);
         }
     }
