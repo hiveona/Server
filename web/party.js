@@ -164,16 +164,16 @@
             const input = el('input');
             input.type = 'text';
             input.maxLength = 12;
-            input.placeholder = 'New character name';
+            input.placeholder = 'Name (or leave empty)';
             input.autocomplete = 'off';
             input.setAttribute('autocapitalize', 'words');
             const add = el('button', 'party-btn', 'Add');
+            add.setAttribute('aria-label', 'Add a character');
             add.type = 'submit';
             form.append(input, add);
             form.onsubmit = e => {
                 e.preventDefault();
-                const name = input.value.trim();
-                if (!name) return;
+                const name = input.value.trim(); // empty: the world picks a random name
                 error = '';
                 send({ type: 'create', name });
                 input.value = '';
@@ -200,7 +200,7 @@
             lastKey = key;
             members = r.members || [];
             renderBar();
-            if (!sheet.hidden && !sheet.contains(document.activeElement)) renderSheet();
+            if (!sheet.hidden && !(document.activeElement?.tagName === 'INPUT' && sheet.contains(document.activeElement))) renderSheet();
         } else if (r.kind === 'party-created' || r.kind === 'party-removed') {
             saveNames(r.names);
             if (r.kind === 'party-created') showToast(`${title(r.name)} joined. They start in Brackenford.`);

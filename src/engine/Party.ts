@@ -26,6 +26,46 @@ import * as rsbuf from '@2004scape/rsbuf';
 
 export const MAX_PARTY = 3;
 
+// names for characters added without one (safe names: lower case, _ for a space)
+const NAMES = [
+    'aldric',
+    'bryn',
+    'cael',
+    'dorran',
+    'edda',
+    'fenna',
+    'garrick',
+    'hale',
+    'ilse',
+    'jory',
+    'kestrel',
+    'linnet',
+    'maren',
+    'nell',
+    'osric',
+    'pell',
+    'quill',
+    'rowan',
+    'sabel',
+    'tamsin',
+    'ulric',
+    'vesper',
+    'wren',
+    'yarrow',
+    'brannoc',
+    'corin',
+    'elspeth',
+    'fallow',
+    'gideon',
+    'hester',
+    'isolde',
+    'merrow',
+    'odell',
+    'perrin',
+    'ashby',
+    'thistle'
+];
+
 export type PartyMember = {
     name: string;
     display: string;
@@ -125,7 +165,7 @@ class PartyManager {
     }
 
     private create(raw: string): void {
-        const name = toSafeName(raw.trim());
+        const name = raw.trim() ? toSafeName(raw.trim()) : this.randomName();
         const error = (message: string) => this.onReply?.({ kind: 'party-error', message });
         if (this.names.length >= MAX_PARTY) return error(`You can have up to ${MAX_PARTY} characters.`);
         if (!/^[a-z0-9_]{1,12}$/.test(name) || /^_|_$/.test(name)) return error('Use 1 to 12 letters, numbers or spaces.');
@@ -136,6 +176,13 @@ class PartyManager {
         World.loginHeadless(name);
         this.onReply?.({ kind: 'party-created', name, names: this.names });
         this.list();
+    }
+
+    // a free name for a character added without one
+    private randomName(): string {
+        const free = NAMES.filter(n => !this.names.includes(n) && !World.getPlayerByUsername(n));
+        if (free.length) return free[Math.floor(Math.random() * free.length)];
+        return 'hand_' + Math.floor(1000 + Math.random() * 9000);
     }
 
     private remove(name: string): void {
