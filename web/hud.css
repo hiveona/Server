@@ -3485,3 +3485,144 @@ p.hud-skill-info {
     font-size: 15px;
     text-shadow: none;
 }
+
+/* Work sheet: priorities grid, who is doing what, storage targets (hud.js renderWork, src/engine/Colony.ts) */
+#hud .hud-work-grid {
+    display: grid;
+    gap: 5px;
+    align-items: stretch;
+    margin-bottom: 10px;
+}
+.hud-work-who {
+    text-align: center;
+    padding: 4px 2px;
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hud-work-who.me b {
+    color: var(--accent);
+}
+.hud-work-kind {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    min-width: 0;
+}
+.hud-work-kind .hud-skill-icon {
+    width: 22px;
+    height: 24px;
+    flex: none;
+}
+#hud .hud-work-cell {
+    height: 36px;
+    border: none;
+    font-size: 17px;
+    font-weight: 700;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+}
+#hud .hud-work-cell.p1 {
+    background: #a8741e;
+    color: #fff6cc;
+}
+#hud .hud-work-cell.p2 {
+    background: var(--on);
+    color: #ffe6a0;
+}
+#hud .hud-work-cell.p4 {
+    background: #3a3126;
+    color: var(--muted);
+}
+#hud .hud-work-cell.p0 {
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    color: var(--stone-hi);
+}
+#hud .hud-work-cell.now {
+    outline: var(--px) solid var(--accent);
+    outline-offset: 1px;
+}
+.hud-work-now {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    padding: 5px 8px;
+    margin-bottom: 4px;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+}
+.hud-work-now small {
+    color: var(--ink);
+    font-size: 12px;
+}
+.hud-work-now.idle small {
+    color: #ff9a7a;
+}
+#hud .hud-work-release {
+    border: none;
+}
+.hud-work-target {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr) auto 32px 32px;
+    gap: 6px;
+    align-items: center;
+    padding: 3px 6px;
+    margin-bottom: 5px;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+}
+.hud-work-target .hud-item-icon {
+    width: 32px;
+    height: 28px;
+    object-fit: contain;
+}
+.hud-work-tname {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.hud-work-ok {
+    color: #8fd16a;
+}
+.hud-work-low {
+    color: #ff9a7a;
+}
+#hud .hud-work-step {
+    height: 30px;
+    border: none;
+    background: var(--stone);
+    box-shadow: var(--bevel);
+    font-size: 18px;
+}
+.hud-work-pick {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 6px;
+}
+#hud .hud-work-pickitem {
+    border: none;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    padding: 4px 2px;
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+}
+.hud-work-pickitem small {
+    font-size: 10px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 100%;
+}
+.hud-work-pickitem .hud-item-icon {
+    width: 32px;
+    height: 28px;
+    object-fit: contain;
+}
