@@ -9,7 +9,7 @@ as a static site (for example GitHub Pages) and play it on your phone.
 ```sh
 npm install
 npm run build        # pack the cache (needs Java 17)
-npm run build:web    # writes the static site to dist/web/
+npm run build:web    # builds the client (needs Bun) and writes the static site to dist/web/
 ```
 
 To test locally, serve `dist/web/` with any static file server, e.g. `npx serve dist/web`.

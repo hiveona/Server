@@ -1,4 +1,4 @@
-// Brackenford town jobs (see worldgen/scripts/townjobs.rs2). One active job per player.
+// Town jobs were removed with the villages (wild-island rework). These varps stay so old saves load.
 // The job varps are transmitted so the phone HUD can show the job (web/hud.js, Tasks).
 // 0 none, 1 gather, 2 slay, 3 deliver
 [tj_type]

@@ -1,14 +1,3 @@
-[keyprint]
-name=Key print
-desc=An imprint of a key in a lump of clay.
-model=model_2389_obj
-2dyof=-9
-2dzoom=900
-2dyan=1988
-2dxan=268
-weight=10g
-tradeable=no
-
 [plainwig]
 model=model_2783_obj
 recol1s=29476
@@ -33,20 +22,6 @@ model=model_2783_obj
 weight=1lb
 name=Wig
 desc=A wig that has been dyed slightly blonde.
-tradeable=no
-
-[skinpaste]
-name=Paste
-desc=A bottle of skin coloured paste.
-cost=5
-model=model_2705_obj
-recol1s=15855
-recol1d=30385
-2dyof=-2
-2dzoom=760
-2dyan=1920
-2dxan=124
-weight=15g
 tradeable=no
 
 [princeskey]

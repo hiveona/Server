@@ -132,3 +132,31 @@ colour=0x6E5232
 
 [wn_pinefloor]
 colour=0x3A4A22
+
+// ---- the wild island's biomes (tools/worldgen/Generate.ts, "regions")
+[wn_redgrass]
+colour=0x8A2A22
+
+[wn_redgrass2]
+colour=0x6E2018
+
+[wn_redfloor]
+colour=0x4E1E14
+
+[wn_goldgrass]
+colour=0xA08A30
+
+[wn_goldgrass2]
+colour=0x8A7A2E
+
+[wn_ash]
+colour=0x3A3836
+
+[wn_ash2]
+colour=0x26201E
+
+[wn_sporemoss]
+colour=0x4A3058
+
+[wn_sporemoss2]
+colour=0x3A2A44

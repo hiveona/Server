@@ -1,0 +1,2 @@
+// Storage chests: one tap opens your storage (the same one at every chest, shared by your party).
+[oploc1,wm_storage_chest] @openbank;

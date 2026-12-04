@@ -40,3 +40,18 @@ data=log,magic_logs
 data=objchoices,magic_shortbow,magic_longbow
 data=shortbow,unstrung_magic_shortbow,80,833
 data=longbow,unstrung_magic_longbow,85,915
+
+// Wenmoor's own woods: birch fletches like oak, redwood like maple
+[fletching_wm_birch]
+table=fletch_bow_table
+data=log,wm_birch_logs
+data=objchoices,oak_shortbow,oak_longbow
+data=shortbow,unstrung_oak_shortbow,20,180
+data=longbow,unstrung_oak_longbow,25,270
+
+[fletching_wm_redwood]
+table=fletch_bow_table
+data=log,wm_redwood_logs
+data=objchoices,maple_shortbow,maple_longbow
+data=shortbow,unstrung_maple_shortbow,50,560
+data=longbow,unstrung_maple_longbow,55,650

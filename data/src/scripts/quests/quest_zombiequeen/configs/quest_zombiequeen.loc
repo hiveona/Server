@@ -128,26 +128,6 @@ model=model_loc_1987
 length=2
 op2=Disembark
 
-[zq_waterfall]
-model=model_loc_2228
-
-[zq_tribal_statue]
-name=Tribal Statue
-desc=A statue to mark Taie Bwo Wannai sacred grounds.
-model=model_loc_567
-width=2
-length=2
-op1=Investigate
-
-[brimhavencart]
-name=Travel cart
-desc=A sturdy cart for travelling in.
-model=model_loc_307
-width=2
-length=3
-op1=Look-at
-op2=Board
-
 [zqclimbingrocks]
 name=Rocks
 desc=A rocky outcrop.
@@ -156,20 +136,6 @@ hillskew=yes
 op1=Climb
 ambient=25
 contrast=25
-
-[zqclimbingrocks_inactive]
-model=model_loc_2232
-hillskew=yes
-ambient=25
-contrast=25
-forcedecor=yes
-
-[zqclimbingrocks_falloff]
-model=model_loc_2233
-hillskew=yes
-ambient=25
-contrast=25
-forcedecor=yes
 
 [zqrocks]
 name=Well stacked rocks
@@ -356,23 +322,6 @@ recol2s=1024
 recol2d=29562
 recol3s=2048
 recol3d=29562
-
-[hillsideexitl]
-name=Tomb exit
-desc=Perhaps you should give them a push.
-model=model_loc_2240
-length=2
-op1=Open
-op2=Search
-
-[hillsideexitr]
-name=Tomb exit
-desc=Perhaps you should give them a push.
-model=model_loc_2240
-length=2
-mirror=yes
-op1=Open
-op2=Search
 
 [zombiequeengateclosedl]
 name=Ancient metal gate

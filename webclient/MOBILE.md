@@ -1,11 +1,7 @@
 # Web client source (Lost City Client-TS, branch 225 @ 3c6d999) with mobile controls
 
-This is the TypeScript source of `public/client/client.js`. Edit here, then rebuild:
-
-    cd webclient
-    bun install
-    bun run build
-    cp out/client.js ../public/client/client.js
+This is the TypeScript source of `public/client/client.js`. Edit here; `npm run build:web` (or
+`npm run build:client` from the repo root) rebuilds it. The built file is not committed.
 
 ## Mobile controls (custom)
 - Tap: left click (walk / default action)

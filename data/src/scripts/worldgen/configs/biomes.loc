@@ -1,0 +1,349 @@
+// The wild island's biomes (placed by tools/worldgen/Generate.ts, "regions"):
+//   the Redwood grove: red trees, red ferns and red grass; redwoods give redwood logs and now and then red resin
+//   the Birch woods: white trunks and golden leaves; birches give birch logs and birch bark
+//   the Spore marsh (Fenmarsh): violet willows, giant glowing mushrooms you can pick spores from
+//   the Ash fields: charred trees and grey grass on the way to the Keep
+// Leaf colours are the textures redleaves, goldleaves and sporeleaves (data/src/textures, ids 50-52).
+// recol values are RGB15; the source colours are the models' own.
+
+// ---- trees (chopped through skill_woodcutting/configs/trees.dbrow)
+[wm_redwood]
+name=Redwood
+desc=A towering red tree. Its sap runs like blood.
+model=model_loc_1316
+width=3
+length=3
+mapscene=0
+op1=Chop down
+op3=hidden
+recol1s=5218
+recol1d=14499
+retex1s=leafytree
+retex1d=redleaves
+category=tree
+param=next_loc_stage,evergreen_large_stump
+param=ent,macro_ent_tree2
+
+[wm_redwood_young]
+name=Young redwood
+desc=It'll be a giant one day.
+model=model_loc_1315
+width=2
+length=2
+mapscene=0
+op1=Chop down
+op3=hidden
+recol1s=5218
+recol1d=14499
+retex1s=leafytree
+retex1d=redleaves
+category=tree
+param=next_loc_stage,treestump2
+param=ent,macro_ent_tree1
+
+[wm_red_tree]
+name=Red tree
+desc=Even the common trees grow red here.
+model=model_loc_1276
+width=2
+length=2
+mapscene=0
+op1=Chop down
+op3=hidden
+recol1s=5218
+recol1d=14499
+retex1s=leafytree
+retex1d=redleaves
+category=tree
+param=next_loc_stage,treestump2
+param=ent,macro_ent_tree1
+
+[wm_red_oak]
+name=Red oak
+desc=An old oak gone red in the grove.
+model=model_loc_1281
+width=3
+length=3
+mapscene=1
+op1=Chop down
+op3=hidden
+recol1s=5218
+recol1d=14499
+retex1s=leafytree
+retex1d=redleaves
+category=tree
+param=next_loc_stage,evergreen_large_stump
+param=ent,macro_ent_oak
+
+[wm_birch]
+name=Birch
+desc=A slim white tree with golden leaves.
+model=model_loc_1276
+width=2
+length=2
+mapscene=0
+op1=Chop down
+op3=hidden
+recol1s=5218
+recol1d=27446
+retex1s=leafytree
+retex1d=goldleaves
+category=tree
+param=next_loc_stage,treestump2
+param=ent,macro_ent_tree1
+
+[wm_birch2]
+name=Birch
+desc=A slim white tree with golden leaves.
+model=model_loc_1278
+width=2
+length=2
+mapscene=1
+op1=Chop down
+op3=hidden
+recol1s=5218
+recol1d=27446
+retex1s=leafytree
+retex1d=goldleaves
+category=tree
+param=next_loc_stage,treestump2
+param=ent,macro_ent_tree1
+
+[wm_charred_tree]
+name=Charred tree
+desc=Burnt black, but still standing.
+model=model_loc_154
+width=2
+length=2
+mapscene=6
+op1=Chop down
+op3=hidden
+recol1s=4194
+recol1d=4228
+category=tree
+param=next_loc_stage,deadtree1_stump
+param=ent,macro_ent_dead_tree1
+
+[wm_charred_tree_large]
+name=Charred tree
+desc=Burnt black, but still standing.
+model=model_loc_1283
+width=2
+length=2
+mapscene=6
+op1=Chop down
+op3=hidden
+recol1s=4194
+recol1d=3171
+category=tree
+param=next_loc_stage,deadtree1_stump
+param=ent,macro_ent_dead_tree1
+
+[wm_spore_willow]
+name=Spore willow
+desc=A willow hung with violet growth.
+model=model_loc_1308
+width=2
+length=2
+mapscene=3
+op1=Chop down
+op3=hidden
+retex1s=leafytree
+retex1d=sporeleaves
+retex2s=willowtex3
+retex2d=sporeleaves
+category=tree
+param=next_loc_stage,treestump2_green
+param=ent,macro_ent_willow
+
+// ---- ground cover and plants
+[wm_red_grass]
+model=model_loc_1253
+hillskew=yes
+recol1s=352
+recol1d=24708
+
+[wm_red_fern]
+name=Red fern
+desc=Ferns as red as the trees.
+model=model_loc_1298
+blockwalk=no
+blockrange=no
+recol1s=288
+recol1d=20579
+
+[wm_red_smallfern]
+name=Red fern
+desc=Ferns as red as the trees.
+model=model_loc_1173
+blockwalk=no
+blockrange=no
+recol1s=160
+recol1d=26821
+
+[wm_red_bush]
+name=Red bush
+desc=A thick red bush.
+model=model_loc_1124
+mapscene=9
+blockrange=no
+retex1s=leafytree
+retex1d=redleaves
+
+[wm_gold_grass]
+model=model_loc_1253
+hillskew=yes
+recol1s=352
+recol1d=25190
+
+[wm_gold_fern]
+name=Golden fern
+desc=Golden fronds under the birches.
+model=model_loc_1298
+blockwalk=no
+blockrange=no
+recol1s=288
+recol1d=20964
+
+[wm_ash_grass]
+model=model_loc_1253
+hillskew=yes
+recol1s=352
+recol1d=8456
+
+[wm_violet_grass]
+model=model_loc_1253
+hillskew=yes
+recol1s=352
+recol1d=14546
+
+[wm_glow_fungus]
+name=Glowing fungus
+desc=It glows a soft blue in the gloom.
+model=model_loc_1170
+blockwalk=no
+blockrange=no
+resizex=256
+resizey=256
+resizez=256
+recol1s=31302
+recol1d=6998
+recol2s=30415
+recol2d=11226
+
+// ---- things to forage (worldgen/scripts/biomes.rs2): tap to pick, and they grow back
+[wm_giant_mushroom]
+name=Giant mushroom
+desc=A violet mushroom taller than you. Spores drift off its cap.
+model=model_loc_1166
+resizex=512
+resizey=640
+resizez=512
+recol1s=18594
+recol1d=20698
+recol2s=21764
+recol2d=16566
+recol3s=22855
+recol3d=24924
+active=yes
+op1=Pick spores
+
+[wm_berry_bush]
+name=Berry bush
+desc=A wild bush heavy with red berries.
+model=model_loc_1126
+width=2
+active=yes
+op1=Pick
+blockrange=no
+
+[wm_wild_onions]
+name=Wild onions
+desc=Onions growing wild.
+model=model_loc_312
+active=yes
+op1=Pick
+blockwalk=no
+blockrange=no
+
+[wm_wild_herbs]
+name=Wild herbs
+desc=Leafy herbs. Some of them might be useful.
+model=model_loc_1298
+active=yes
+op1=Pick
+blockwalk=no
+blockrange=no
+recol1s=288
+recol1d=13126
+
+[wm_seedheads]
+name=Seedheads
+desc=Wild flowers gone to seed.
+model=model_loc_1189
+active=yes
+op1=Gather seeds
+blockwalk=no
+blockrange=no
+
+// what's left after picking, until it grows back
+[wm_forage_picked]
+name=Picked over
+desc=Nothing left here for now. It'll grow back.
+model=model_loc_1253
+hillskew=yes
+blockwalk=no
+blockrange=no
+
+[wm_bush_picked]
+name=Bush
+desc=Picked clean. The berries will grow back.
+model=model_loc_1124
+mapscene=9
+blockrange=no
+
+[wm_mushroom_picked]
+name=Giant mushroom
+desc=Its spores are spent for now.
+model=model_loc_1166
+resizex=512
+resizey=640
+resizez=512
+recol1s=18594
+recol1d=16566
+recol2s=21764
+recol2d=14546
+recol3s=22855
+recol3d=16566
+
+// ---- rare spots: one of each grows somewhere on the island for a while, then moves on (src/engine/RareSpots.ts)
+[wm_golden_tree]
+name=Golden tree
+desc=Its leaves shine like coins. It won't be here for long.
+model=model_loc_1309
+width=3
+length=3
+mapscene=3
+op1=Chop down
+op3=hidden
+retex1s=yewtree
+retex1d=goldleaves
+category=tree
+param=next_loc_stage,yewtree_stump
+param=ent,macro_ent_yew
+
+[wm_ancient_oak]
+name=Ancient oak
+desc=An enormous old oak. Nobody remembers it growing here.
+model=model_loc_1281
+width=3
+length=3
+mapscene=1
+resizex=200
+resizey=220
+resizez=200
+op1=Chop down
+op3=hidden
+category=tree
+param=next_loc_stage,evergreen_large_stump
+param=ent,macro_ent_oak

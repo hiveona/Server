@@ -103,6 +103,7 @@ import DbTableIndex from '#/cache/config/DbTableIndex.js';
 // last on purpose: AutoPlay uses the entity classes, so they must be loaded first
 import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
+import RareSpots from '#/engine/RareSpots.js';
 import NullClientSocket from '#/server/NullClientSocket.js';
 
 const priv = forge.pki.privateKeyFromPem(Environment.STANDALONE_BUNDLE ? await (await fetch('data/config/private.pem')).text() : fs.readFileSync('data/config/private.pem', 'ascii'));
@@ -397,6 +398,7 @@ class World {
             // switching characters (single-player party), then bot scripts, which act like client input
             Party.tick();
             AutoPlay.tick();
+            RareSpots.tick(); // the wild island's moving rare spots
 
             // Spawn triggers, despawn triggers
             this.processNpcEventQueue();

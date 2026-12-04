@@ -48,21 +48,6 @@ cost=1
 weight=275g
 members=yes
 
-[burnt_uw_oomlie]
-name=Burnt oomlie
-desc=Oh dear, it's totally burnt!
-cost=1
-members=yes
-model=model_2498_obj
-recol1s=15619
-recol1d=5285
-2dxof=-3
-2dzoom=870
-2dyan=1748
-2dxan=88
-weight=4oz
-
-//guess
 [cooked_oomlie]
 name=Cooked oomlie wrap
 desc=Deliciously cooked oomlie meat in a palm leaf pouch.

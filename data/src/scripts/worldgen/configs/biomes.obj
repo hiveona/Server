@@ -1,0 +1,73 @@
+// The wild island's biome goods (see worldgen/configs/biomes.loc and worldgen/scripts/biomes.rs2).
+// Models come from tools/models/log-models.mjs and tools/models/biome-models.mjs.
+
+[wm_redwood_logs]
+name=Redwood logs
+desc=Heavy red logs from the redwood grove.
+cost=120
+model=model_logs_redwood
+2dxof=3
+2dyof=66
+2dzoom=670
+2dyan=120
+2dxan=280
+op4=Light
+weight=2kg
+category=category_22
+param=levelrequire,50
+param=productexp,1600
+
+[wm_birch_logs]
+name=Birch logs
+desc=Light white logs from the birch woods.
+cost=30
+model=model_logs_birch
+2dxof=3
+2dyof=66
+2dzoom=670
+2dyan=120
+2dxan=280
+op4=Light
+weight=2kg
+category=category_22
+param=levelrequire,20
+param=productexp,700
+
+[wm_red_resin]
+name=Red resin
+desc=A sticky lump of resin from a redwood. Pedlars pay well for it.
+cost=300
+model=model_red_resin
+2dxof=0
+2dyof=0
+2dzoom=900
+2dyan=0
+2dxan=300
+stackable=yes
+weight=100g
+
+[wm_birch_bark]
+name=Birch bark
+desc=A curl of white bark from a birch tree.
+cost=60
+model=model_birch_bark
+2dxof=0
+2dyof=0
+2dzoom=900
+2dyan=200
+2dxan=300
+stackable=yes
+weight=50g
+
+[wm_spores]
+name=Glowing spores
+desc=Faintly glowing spores from the marsh mushrooms.
+cost=90
+model=model_spores
+2dxof=0
+2dyof=0
+2dzoom=800
+2dyan=0
+2dxan=300
+stackable=yes
+weight=10g
