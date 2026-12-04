@@ -131,8 +131,3 @@ recol1d=17697
 2dxan=88
 weight=10kg
 tradeable=no
-
-[chompy_bird_obj]
-model=model_3445_obj
-// there's a cert, so it must be tradeable and therefore not a dummyitem?
-//dummyitem=graphic_only

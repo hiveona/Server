@@ -136,40 +136,6 @@ manwear=model_185_obj_wear,0
 womanwear=model_361_obj_wear,0
 tradeable=no
 
-[thkebabinstructs]
-name=Scrumpled paper
-desc=A piece of paper with barely legible writing - looks like a recipe!
-cost=10
-model=model_2746_obj
-recol1s=29494
-recol1d=24319
-2dxof=3
-2dyof=1
-2dzoom=1720
-2dyan=156
-2dxan=472
-members=yes
-iop1=Read
-weight=10g
-tradeable=no
-
-[thshantaydisc]
-name=Shantay disclaimer
-desc=Very important information.
-cost=1
-model=model_2746_obj
-recol1s=30918
-recol1d=32767
-members=yes
-2dxof=3
-2dyof=1
-2dzoom=1720
-2dyan=156
-2dxan=472
-iop1=Read
-weight=10g
-tradeable=no
-
 [thprotodart]
 name=Prototype dart
 desc=An experimental type of weapon.

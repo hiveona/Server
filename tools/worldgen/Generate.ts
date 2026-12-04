@@ -1109,7 +1109,7 @@ const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n:
     scatter(lx + 8, lz + 5, LM.logpile, 1);
     scatter(lx + 8, lz - 1, LM.logpile, 0);
     scatter(lx + 8, lz + 2, CHEST, 1);
-    poi('bank', lx + 8, lz + 2, 'Storage chest');
+    poi('chest', lx + 8, lz + 2, 'Storage chest');
     scatter(lx - 2, lz + 6, LM.stump);
     scatter(lx + 3, lz - 3, LM.stump);
     scatter(lx + 6, lz + 7, LM.stump);
@@ -1127,7 +1127,7 @@ const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n:
     }
     scatter(cx - 3, cz + 7, LM.logpile, 1);
     scatter(cx - 3, cz + 3, CHEST, 1);
-    poi('bank', cx - 3, cz + 3, 'Storage chest');
+    poi('chest', cx - 3, cz + 3, 'Storage chest');
 }
 
 // Fenmarsh ruins: a sunken chapel with a graveyard, where the dead walk
@@ -1466,7 +1466,7 @@ for (const [tx, tz] of [
     const at = nearFree(tx, tz);
     if (!at) continue;
     putLoc(C + at[0], C + at[1], CHEST, sint(4));
-    poi('bank', at[0], at[1], 'Storage chest');
+    poi('chest', at[0], at[1], 'Storage chest');
 }
 
 // where the teleport spells land (worldgen/scripts/skills.rs2)
@@ -1952,9 +1952,30 @@ const plotAt: P[] = [];
     }
     fs.writeFileSync(
         'src/engine/RareSpotsData.ts',
-        `// written by tools/worldgen/Generate.ts (seed ${SEED}): where each rare spot can appear (absolute tile coords)\nexport const RARE_SPOTS: Record<string, [number, number][]> = ${JSON.stringify(spots)};\n`
+        `/* eslint-disable quotes */\n// written by tools/worldgen/Generate.ts (seed ${SEED}): where each rare spot can appear (absolute tile coords)\nexport const RARE_SPOTS: Record<string, [number, number][]> = ${JSON.stringify(spots)};\n`
     );
     console.log('rare spots:', Object.entries(spots).map(([k, v]) => `${k} ${v.length}`).join(', '));
+}
+
+// ---- XP balance (2026-12): one more coal and mithril vein, on Stonering Hill's quiet east side.
+// Coal and mithril were too scarce (and too near monsters) to train on. Placed last, with its own
+// random numbers, so nothing else on the island moves.
+{
+    const vrand = rng(SEED ^ 0xc0a1);
+    const vint = (n: number) => Math.floor(vrand() * n);
+    const ores = [LOC.coal, LOC.coal, LOC.coal, LOC.coal, LOC.coal, LOC.coal, LOC.mithril, LOC.mithril, LOC.mithril, LOC.mithril, LOC.mithril];
+    let placed = 0;
+    for (const id of ores) {
+        for (let tries = 0; tries < 60; tries++) {
+            const x = C - 46 + vint(15) - 7;
+            const z = C + 30 + vint(15) - 7;
+            if (inBounds(x, z) && !isWater(x, z) && !onRoad[x]?.[z] && townDist(x, z) > TOWN_R + 4 && putLoc(x, z, id, vint(4))) {
+                placed++;
+                break;
+            }
+        }
+    }
+    console.log(`Stonering vein: ${placed}/${ores.length} rocks`);
 }
 
 // remove any old generated squares first
@@ -2165,6 +2186,17 @@ for (const c of clusters(
     if (c.members.length < 3) continue; // a lone rock or two is not a mine
     const ores = ORES.filter(id => c.members.some(l => l.id === id)).map(id => ORE_NAME[id]);
     pois.push({ kind: 'mine', x: c.x, z: c.z, name: 'Rocks: ' + ores.join(', ') });
+}
+// stands of the better woodcutting trees (one icon per stand); plain trees are everywhere, so they get none
+const TREE_NAME: Record<number, string> = { [LOC.willow]: 'willow', [LOC.maple]: 'maple', [LOC.yew]: 'yew', [LOC.magic]: 'magic' };
+const GOOD_TREES = [LOC.willow, LOC.maple, LOC.yew, LOC.magic];
+for (const c of clusters(
+    locs.filter(l => GOOD_TREES.includes(l.id)),
+    5
+)) {
+    if (c.members.length < 3 && !c.members.some(l => l.id === LOC.magic)) continue;
+    const kinds = GOOD_TREES.filter(id => c.members.some(l => l.id === id)).map(id => TREE_NAME[id]);
+    pois.push({ kind: 'trees', x: c.x, z: c.z, name: 'Trees: ' + kinds.join(', ') });
 }
 // village names sit just north of each village on the world map
 const VILLAGE_NAMES = ['Hearth camp', 'Gullhaven shore', 'Thornby ruins'];

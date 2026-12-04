@@ -71,7 +71,7 @@ data=rock_output,coal
 data=rock_level,30
 data=rock_exp,500
 data=rock_successchance,16,100
-data=rock_respawnrate,100
+data=rock_respawnrate,50
 
 [gold_rock_table]
 table=mining_table
@@ -110,7 +110,7 @@ data=rock_output,mithril_ore
 data=rock_level,55
 data=rock_exp,800
 data=rock_successchance,5,50
-data=rock_respawnrate,400
+data=rock_respawnrate,200
 
 [adamantite_rock_table]
 table=mining_table
@@ -123,7 +123,7 @@ data=rock_output,adamantite_ore
 data=rock_level,70
 data=rock_exp,950
 data=rock_successchance,2,25
-data=rock_respawnrate,800
+data=rock_respawnrate,400
 
 [runite_rock_table]
 table=mining_table

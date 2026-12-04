@@ -9,29 +9,6 @@ model=model_2794_obj
 weight=200g
 tradeable=no
 
-[phoenixkey1]
-name=Key
-desc=The key to get into the Phoenix Gang HQ.
-model=model_2372_obj
-2dxof=-3
-2dyof=5
-2dzoom=700
-2dyan=20
-2dxan=328
-weight=10g
-tradeable=no
-
-[phoenixkey2]
-name=Key
-desc=The key to the Phoenix Gang's weapons store.
-model=model_2372_obj
-2dxof=-3
-2dyof=5
-2dzoom=700
-2dyan=20
-2dxan=328
-weight=10g
-
 [intelligence_report]
 name=Scroll
 desc=An intelligence report.
@@ -43,29 +20,6 @@ model=model_2600_obj
 2dyan=120
 2dxan=380
 weight=20g
-
-[arravshield1]
-name=Broken shield
-desc=Half of the Shield of Arrav.
-model=model_2757_obj
-2dxof=18
-2dyof=-29
-2dzoom=1070
-2dyan=172
-2dxan=220
-weight=6lb
-param=no_alchemy,1
-
-[arravshield2]
-name=Broken shield
-desc=Half of the Shield of Arrav.
-model=model_2757_obj
-2dxof=-18
-2dzoom=990
-2dyan=1160
-2dxan=192
-weight=6lb
-param=no_alchemy,1
 
 [phoenix_crossbow]
 name=Phoenix crossbow
@@ -91,14 +45,3 @@ param=attackrange,5
 param=rangeattack_anim,human_crossbow
 param=defend_anim,human_unarmedblock
 param=rangeattack_sound,crossbow
-
-[arravcertificate]
-name=Certificate
-desc=I can use this to claim a reward from the King.
-model=model_2600_obj
-2dxof=1
-2dyof=7
-2dzoom=1040
-2dyan=120
-2dxan=380
-weight=20g

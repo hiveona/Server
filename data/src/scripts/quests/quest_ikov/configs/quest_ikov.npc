@@ -47,33 +47,6 @@ param=attack_sound,stabsword_stab
 // https://oldschool.runescape.wiki/w/Lucien#Attackable_(disguised)
 // https://raw.githubusercontent.com/Joshua-F/osrs-dumps/refs/heads/master/config/dump.npc npc_13607
 
-[ikov_lucien1]
-name=Lucien
-desc=He walks with a slight limp.
-walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
-readyanim=human_ready
-vislevel=hide
-op1=Talk-to
-recol1s=2340
-recol1d=4228
-recol2s=14724
-recol2d=4228
-recol3s=6273
-recol3d=4228
-recol4s=15855
-recol4d=4228
-recol5s=24075
-recol5d=4228
-recol6s=15360
-recol6d=4228
-model1=model_218_obj_wear
-model2=model_181_idk
-model3=model_292_idk
-model4=model_170_idk
-model5=model_179_obj_wear
-model6=model_265_obj_wear
-head1=model_56_obj_wear
-
 [ikov_guardianmale]
 name=Guardian of Armadyl
 desc=A guard who has devoted their life to Armadyl.
@@ -184,38 +157,6 @@ category=guardian_of_armadyl
 // this npc havent female_death sound...
 // Stats match osrs version but our version Vislvl is different.
 // https://raw.githubusercontent.com/Joshua-F/osrs-dumps/refs/heads/master/config/dump.npc npc_3446
-
-[ikov_winelda]
-name=Winelda
-desc=A witch.
-walkanim=human_walk_f,human_walk_b,human_walk_l,human_walk_r
-readyanim=human_staffready
-vislevel=hide
-op1=Talk-to
-recol1s=14724
-recol1d=15360
-recol2s=2340
-recol2d=6152
-recol3s=239
-recol3d=4228
-recol4s=9408
-recol4d=8
-recol5s=31649
-recol5d=14444
-recol6s=24075
-recol6d=22164
-model1=model_393_idk
-model2=model_377_obj_wear
-model3=model_462_npc
-model4=model_348_idk
-model5=model_353_idk
-model6=model_481_obj_wear
-model7=model_440_npc
-model8=model_454_obj_wear
-model9=model_534_obj_wear
-head1=model_115_idk_head
-head2=model_102_obj_wear
-param=death_sound,female_death
 
 [ikov_firewarrior]
 name=Fire Warrior of Lesarkus

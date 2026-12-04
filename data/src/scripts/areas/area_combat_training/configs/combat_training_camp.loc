@@ -1,10 +1,3 @@
-[biohazarddummy]
-name=Dummy
-desc=I've met less intelligent conversationalists.
-model=model_loc_823
-op1=Hit
-forceapproach=south
-
 [lathastraining_gatel]
 name=Gate
 desc=It's closed.
