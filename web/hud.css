@@ -3016,6 +3016,170 @@ p.hud-skill-info {
     text-align: center;
 }
 
+/* a skill still to come shows "Soon" where the level would be */
+#hud .hud-skilltile-soon {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+/* ---------- skill guide: everything a skill unlocks, by level ---------- */
+#hud .hud-guide-head {
+    gap: 8px;
+}
+
+#hud .hud-guide-head h2 {
+    flex: 1;
+    min-width: 0;
+}
+
+#hud .hud-guide-back {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--accent);
+    font: inherit;
+    font-size: 24px;
+    line-height: 1;
+}
+
+#hud .hud-guide-icon .hud-skill-icon {
+    width: 25px;
+    height: 27px;
+    display: block;
+}
+
+#hud .hud-guide-next {
+    color: var(--accent);
+}
+
+#hud .hud-guide-tabs {
+    flex-wrap: wrap;
+    margin: 8px 0 4px;
+}
+
+#hud .hud-guide-tabs button {
+    flex: 1 0 auto;
+    min-height: 34px;
+}
+
+#hud .hud-guide-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+#hud .hud-guide-row {
+    width: 100%;
+    min-height: 46px;
+    padding: 4px 10px 4px 6px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    gap: 8px;
+    align-items: center;
+    text-align: left;
+    color: var(--ink);
+    font: inherit;
+}
+
+#hud .hud-guide-row.open {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+
+/* rows you can't do yet are dim, with their level in red */
+#hud .hud-guide-row.off .hud-guide-ic,
+#hud .hud-guide-row.off .hud-task-text {
+    opacity: 0.5;
+}
+
+.hud-guide-ic {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 32px;
+}
+
+#hud .hud-guide-ic .hud-item-icon {
+    width: 36px;
+}
+
+.hud-guide-lv {
+    min-width: 28px;
+    text-align: right;
+    color: #ffff00;
+    font-size: 15px;
+    text-shadow: 1px 1px 0 #000;
+}
+
+.hud-guide-lv.locked {
+    color: #ff5a4a;
+}
+
+#hud .hud-guide-more {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: -2px 0 4px;
+    padding: 8px 10px;
+    background: var(--stone-lo);
+    box-shadow: var(--sunk);
+}
+
+#hud .hud-guide-more small {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+#hud .hud-guide-more .hud-guide-said {
+    color: var(--accent);
+}
+
+.hud-guide-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+#hud .hud-guide-btn {
+    min-height: 38px;
+    padding: 0 12px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#hud .hud-skill-info .hud-guide-btn {
+    align-self: flex-start;
+    margin-top: 4px;
+}
+
+#hud .hud-guide-btn.go {
+    background: var(--on-hi);
+    color: #2a1e0a;
+}
+
+#hud .hud-guide-btn:disabled {
+    opacity: 0.45;
+}
+
+#hud .hud-guide-btn svg.hud-px {
+    width: 14px;
+    height: 14px;
+}
+
 /* the Pick up loot switch above the fight scripts */
 #hud .hud-task-toggle[aria-pressed='false'] .hud-task-go {
     background: #6d5d47;

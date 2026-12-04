@@ -13,6 +13,8 @@ import ejs from 'ejs';
 
 import Packet from '#/io/Packet.js';
 
+import { buildSkillGuide } from '#tools/guide/SkillGuide.js';
+
 const ROOT = process.cwd();
 // Every build gets an id; it is added to file URLs so phones never run a stale copy.
 const BUILD = process.env.WEB_BUILD ?? String(Date.now());
@@ -206,6 +208,8 @@ fs.copyFileSync('web/party.css', path.join(OUT, 'party.css'));
 fs.cpSync('web/fonts', path.join(OUT, 'fonts'), { recursive: true }); // the HUD's pixel font (SIL OFL, see web/fonts/OFL.txt)
 // world map of the generated island (written by tools/worldgen)
 if (fs.existsSync('web/worldmap')) fs.cpSync('web/worldmap', path.join(OUT, 'worldmap'), { recursive: true });
+// the skill guides: what each skill unlocks by level, read from the game's content (see tools/guide/SkillGuide.ts)
+fs.writeFileSync(path.join(OUT, 'skillguide.json'), JSON.stringify(buildSkillGuide()));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 
 console.log('done: dist/web');
