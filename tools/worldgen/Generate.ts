@@ -2041,6 +2041,27 @@ const plotAt: P[] = [];
     poi('farm', px, pz, 'Thornby farm');
 }
 
+// ---- XP balance (2026-12): one more coal and mithril vein, on Stonering Hill's quiet east side.
+// Coal and mithril were too scarce (and too near monsters) to train on. Placed last, with its own
+// random numbers, so nothing else on the island moves.
+{
+    const vrand = rng(SEED ^ 0xc0a1);
+    const vint = (n: number) => Math.floor(vrand() * n);
+    const ores = [LOC.coal, LOC.coal, LOC.coal, LOC.coal, LOC.coal, LOC.coal, LOC.mithril, LOC.mithril, LOC.mithril, LOC.mithril, LOC.mithril];
+    let placed = 0;
+    for (const id of ores) {
+        for (let tries = 0; tries < 60; tries++) {
+            const x = C - 46 + vint(15) - 7;
+            const z = C + 30 + vint(15) - 7;
+            if (inBounds(x, z) && !isWater(x, z) && !onRoad[x]?.[z] && townDist(x, z) > TOWN_R + 4 && putLoc(x, z, id, vint(4))) {
+                placed++;
+                break;
+            }
+        }
+    }
+    console.log(`Stonering vein: ${placed}/${ores.length} rocks`);
+}
+
 // remove any old generated squares first
 for (const f of fs.readdirSync(MAPS_DIR)) {
     const m = /^m(\d+)_(\d+)\.jm2$/.exec(f);

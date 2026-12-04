@@ -131,7 +131,8 @@ switch_int($damagestyle) {
         stat_advance(ranged, scale($multiplier, 1000, scale(200, 100, $base)));
         stat_advance(defence, scale($multiplier, 1000, scale(200, 100, $base)));
     case ^style_magic_normal :
-        stat_advance(magic, scale($multiplier, 1000, scale(200, 100, $base)));
+        // Wenmoor: spells pay 4 xp per damage like melee (was 2), XP balance 2026-12
+        stat_advance(magic, scale($multiplier, 1000, scale(400, 100, $base)));
     case ^style_magic_defensive :
         stat_advance(magic, scale($multiplier, 1000, scale(133, 100, $base)));
         stat_advance(defence, scale($multiplier, 1000, scale(100, 100, $base)));

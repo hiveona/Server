@@ -103,7 +103,7 @@ while (.npc_huntnext = true) {
     if (.npc_uid ! $target & .npc_hasop(2) = true) {
         def_int $damage = randominc($maxhit);
         .npc_queue(2, $damage, calc($duration / 30 + 1));
-        stat_advance(magic, calc($damage * 20));
+        stat_advance(magic, calc($damage * 40));
     }
 }
 

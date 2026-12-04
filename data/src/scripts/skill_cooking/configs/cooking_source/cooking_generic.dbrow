@@ -320,7 +320,7 @@ data=cooked,tuna
 data=burnt,burntfish4
 data=levelrequired,30
 data=experience,500
-data=successchance,58,372
+data=successchance,58,340
 
 [cooking_generic_bass]
 table=cooking_generic
@@ -338,8 +338,8 @@ data=cooked,swordfish
 data=burnt,burnt_swordfish
 data=levelrequired,45
 data=experience,700
-data=successchance,18,292
-data=successchance_range,30,310
+data=successchance,18,275
+data=successchance_range,30,290
 
 [cooking_generic_lobster]
 table=cooking_generic
@@ -348,7 +348,7 @@ data=cooked,lobster
 data=burnt,burnt_lobster
 data=levelrequired,40
 data=experience,600
-data=successchance,38,332
+data=successchance,38,305
 data=successchance_gauntlets,55,368
 
 [cooking_generic_shark]
