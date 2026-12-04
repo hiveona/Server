@@ -5534,8 +5534,11 @@ export class Client extends GameShell {
         }
     }
 
+    // the phone HUD draws this text itself (web/hud.js), because a cropped portrait view cuts off the top-left corner
+    hudTooltip: boolean = false;
+
     private drawTooltip(): void {
-        if (this.menuSize < 2 && this.objSelected === 0 && this.spellSelected === 0) {
+        if (this.hudTooltip || (this.menuSize < 2 && this.objSelected === 0 && this.spellSelected === 0)) {
             return;
         }
 

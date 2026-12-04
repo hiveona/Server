@@ -1575,6 +1575,36 @@
             return out;
         };
 
+        // what a tap would do ("Chop down Tree", "Use Logs with..."), as the classic top-left text; the client's own copy
+        // is switched off because a portrait view crops that corner. It sits under the health bars and any strips.
+        const tooltip = el('div', { class: 'hud-tooltip', 'aria-live': 'polite', hidden: '' });
+        hud.append(tooltip);
+        let lastTip = '';
+        const updateTooltip = () => {
+            client.hudTooltip = true;
+            const c = client;
+            let tip = '';
+            if (!c.menuVisible && (c.menuSize >= 2 || c.objSelected === 1 || c.spellSelected === 1)) {
+                if (c.objSelected === 1 && c.menuSize < 2) tip = 'Use ' + c.objSelectedName + ' with...';
+                else if (c.spellSelected === 1 && c.menuSize < 2) tip = c.spellCaption + '...';
+                else tip = c.menuOption[c.menuSize - 1] || '';
+                if (c.menuSize > 2) tip += '@whi@ / ' + (c.menuSize - 2) + ' more options';
+            }
+            if (/^(Walk here|Cancel)$/.test(tip)) tip = ''; // nothing worth reading
+            if (tip !== lastTip) {
+                lastTip = tip;
+                tooltip.replaceChildren(colored(tip));
+                tooltip.hidden = !tip;
+            }
+            if (!tip) return;
+            let top = 0;
+            for (const n of document.querySelectorAll('#hud .hud-status, #hud .hud-strip, .bot-paint')) {
+                if (n.hidden || !n.getClientRects().length) continue; // the bot strip is position: fixed
+                top = Math.max(top, n.getBoundingClientRect().bottom);
+            }
+            tooltip.style.top = Math.round(top + 6) + 'px';
+        };
+
         // chat lines from the client's message history (index 0 is the newest)
         const line = i => {
             const text = client.messageText[i];
@@ -1850,6 +1880,7 @@
             }
             // (not while a menu is open: the game draws its own small menu over the panel)
             if (tiles && !client.menuVisible && frameNo % 3 === 0) updateInventory();
+            updateTooltip();
             // the item picked with "Use" gets a white outline, like the classic panel draws it
             const usingSlot = client.objSelected === 1 && client.objSelectedInterface === 3214 ? client.objSelectedSlot : -1; // 3214 = inventory:inv
             if (usingSlot !== lastUsingSlot) {

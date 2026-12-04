@@ -2554,3 +2554,26 @@ html.bank-open .bot {
 #hud .hud-slot.using .hud-slot-icon {
     filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff);
 }
+
+/* the classic top-left action text ("Chop down Tree"), under the health bars so a cropped view can't hide it */
+.hud-tooltip {
+    position: absolute;
+    left: var(--l);
+    top: 60px;
+    max-width: calc(100% - var(--l) - var(--r) - var(--map) - 12px);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #fff;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000,
+        0 -1px 0 #000,
+        1px 0 0 #000;
+    pointer-events: none !important;
+}
+
+#hud.bank-open .hud-tooltip,
+#hud.window-open .hud-tooltip {
+    display: none;
+}
