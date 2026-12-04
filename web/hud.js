@@ -494,8 +494,13 @@
         const wmImg = el('img', { class: 'hud-wm-img', src: 'worldmap/island.png?v=' + build, alt: 'Map of the island', draggable: 'false' });
         const wmLayer = el('div', { class: 'hud-wm-layer' });
         const youMarker = el('div', { class: 'hud-wm-you' }, el('span', {}, 'You'));
-        const wmTip = el('div', { class: 'hud-wm-tip', hidden: '' });
-        wmView.append(wmImg, wmLayer, youMarker, wmTip);
+        // tap a symbol or any spot: its name and a Walk here button; the walk itself is auto-play's (bot.js)
+        const wmTipName = el('span', {});
+        const wmWalk = el('button', { class: 'hud-wm-walk', type: 'button' }, 'Walk here');
+        const wmTip = el('div', { class: 'hud-wm-tip', hidden: '' }, wmTipName, wmWalk);
+        const wmPin = el('div', { class: 'hud-wm-pin', hidden: '' });
+        const wmDest = el('div', { class: 'hud-wm-dest', hidden: '' });
+        wmView.append(wmImg, wmLayer, wmDest, youMarker, wmPin, wmTip);
         const zoomBtn = (label, text, fn) => el('button', { class: 'hud-wm-btn', 'aria-label': label, onclick: fn }, text);
         const wmLegend = el('div', { class: 'hud-wm-legend' });
         const worldMap = el(
@@ -570,16 +575,60 @@
             wmLegend.append(mmZoomButton); // the minimap's own zoom lives here now, off the minimap
         };
         let tipFor = null;
+        let tipAt = null; // { x, z, name, walkName, pin } in island tiles
+        let walkingTo = null; // where a walk from the map is going, shown as a flag while it lasts
+        const canWalk = () => typeof window.singlePlayerBot === 'function';
         const showTip = (p, node) => {
             tipFor = p;
-            wmTip.textContent = p.name;
-            wmTip.hidden = false;
+            openTip({ x: p.x - island.originX + 0.5, z: p.z - island.originZ + 0.5, name: p.name, walkName: p.name, pin: false });
             placeTip(node);
+        };
+        const openTip = at => {
+            tipAt = at;
+            wmTipName.textContent = at.name;
+            wmWalk.hidden = !canWalk();
+            wmTip.hidden = false;
+            wmPin.hidden = !at.pin;
+            drawWorld();
+        };
+        const closeTip = () => {
+            tipFor = null;
+            tipAt = null;
+            wmTip.hidden = true;
+            wmPin.hidden = true;
         };
         const placeTip = node => {
             wmTip.style.left = node.style.left;
             wmTip.style.top = node.style.top;
+            keepTipInView();
         };
+        // the tip is centred over its spot; near an edge, slide it back inside the map
+        const keepTipInView = () => {
+            const half = wmTip.offsetWidth / 2;
+            const x = parseFloat(wmTip.style.left) || 0;
+            if (half && wm.w > half * 2 + 8) wmTip.style.left = Math.max(half + 4, Math.min(wm.w - half - 4, x)) + 'px';
+        };
+        // a name for a plain spot: the village it's in, or the kind of land
+        const spotName = (x, z) => {
+            const t = { x: Math.floor(x) + island.originX, z: Math.floor(z) + island.originZ };
+            for (const l of island.labels || []) if (Math.hypot(l.x - t.x, l.z - 20 - t.z) < 22) return l.name;
+            const a = areaName(t);
+            return a ? 'the ' + a.charAt(0).toLowerCase() + a.slice(1) : 'the marked spot';
+        };
+        wmWalk.addEventListener('click', e => {
+            e.stopPropagation();
+            if (!tipAt || !island) return;
+            const to = { x: Math.floor(tipAt.x) + island.originX, z: Math.floor(tipAt.z) + island.originZ, name: tipAt.walkName };
+            window.singlePlayerBot({ type: 'start', settings: { walk: to } });
+            walkingTo = { x: Math.floor(tipAt.x) + 0.5, z: Math.floor(tipAt.z) + 0.5 };
+            closeTip();
+            setWorldMap(false);
+        });
+        wmWalk.addEventListener('pointerdown', e => e.stopPropagation());
+        window.addEventListener('sp-bot', e => {
+            const st = e.detail && e.detail.status;
+            if (st && !(st.running && st.walk)) walkingTo = null;
+        });
         const drawWorld = () => {
             if (!island || worldMap.hidden) return;
             const r = wmView.getBoundingClientRect();
@@ -617,6 +666,18 @@
                     if (show) placeTip(it.node);
                     else wmTip.hidden = true;
                 }
+            }
+            if (tipAt && !tipFor) {
+                const p = toView(tipAt.x, tipAt.z);
+                wmTip.style.left = wmPin.style.left = p.x + 'px';
+                wmTip.style.top = wmPin.style.top = p.y + 'px';
+                keepTipInView();
+            }
+            wmDest.hidden = !walkingTo;
+            if (walkingTo) {
+                const p = toView(walkingTo.x, walkingTo.z);
+                wmDest.style.left = p.x + 'px';
+                wmDest.style.top = p.y + 'px';
             }
             const t = playerTile();
             youMarker.hidden = !t;
@@ -686,9 +747,18 @@
         const lift = e => {
             fingers.delete(e.pointerId);
             pinch = null;
-            if (!dragged && fingers.size === 0 && !e.target.closest('.hud-wm-poi')) {
-                tipFor = null;
-                wmTip.hidden = true;
+            if (!dragged && fingers.size === 0 && !e.target.closest('.hud-wm-poi, .hud-wm-tip')) {
+                // tap an empty spot to mark it (and walk there); tap again to clear the mark
+                if (tipAt || !island) closeTip();
+                else {
+                    const r = wmView.getBoundingClientRect();
+                    const x = wm.cx + (e.clientX - r.left - wm.w / 2) / wm.scale;
+                    const z = wm.cz - (e.clientY - r.top - wm.h / 2) / wm.scale;
+                    if (x >= 0 && z >= 0 && x < island.size && z < island.size) {
+                        const name = spotName(x, z);
+                        openTip({ x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5, name: name.charAt(0).toUpperCase() + name.slice(1), walkName: name, pin: true });
+                    }
+                }
             }
         };
         wmView.addEventListener('pointerup', lift);
@@ -705,7 +775,7 @@
         // double tap zooms in
         let lastTap = 0;
         wmView.addEventListener('pointerup', e => {
-            if (dragged || e.target.closest('.hud-wm-poi')) return;
+            if (dragged || e.target.closest('.hud-wm-poi, .hud-wm-tip')) return;
             const now = performance.now();
             if (now - lastTap < 300) {
                 const r = wmView.getBoundingClientRect();
@@ -722,8 +792,7 @@
             hud.classList.toggle('world-open', open);
             if (open) {
                 wm.ready = false; // open on where you are
-                tipFor = null;
-                wmTip.hidden = true;
+                closeTip();
                 requestAnimationFrame(drawWorld);
             }
         };

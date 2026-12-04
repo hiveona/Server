@@ -418,10 +418,56 @@ html.hud-on #hide-message {
     font-size: 13px;
     pointer-events: none;
     z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-.hud-wm-tip[hidden] {
+.hud-wm-tip[hidden],
+.hud-wm-walk[hidden],
+.hud-wm-pin[hidden],
+.hud-wm-dest[hidden] {
     display: none;
+}
+
+/* Walk here: big enough for a thumb */
+.hud-wm-walk {
+    pointer-events: auto;
+    min-height: 36px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 0;
+    font: inherit;
+    font-weight: 700;
+    color: #ffd54a;
+    background: #7a5518;
+    box-shadow:
+        inset 0 0 0 2px #c08a2e,
+        0 0 0 2px #0c0a07;
+    cursor: pointer;
+}
+
+/* the tapped spot, and where a walk is heading */
+.hud-wm-pin,
+.hud-wm-dest {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    background: #ffd54a;
+    box-shadow:
+        0 0 0 2px #0c0a07,
+        0 0 0 4px rgba(255, 213, 74, 0.5);
+    transform: rotate(45deg);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.hud-wm-dest {
+    background: #e2553f;
+    box-shadow:
+        0 0 0 2px #0c0a07,
+        0 0 0 4px rgba(226, 85, 63, 0.5);
 }
 
 .hud-wm-you {

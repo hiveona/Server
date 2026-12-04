@@ -34,7 +34,8 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   level it needs, or whether the tool is missing from your bag and bank. Tap one and it starts: it plays live, banks
   when the bag is full, uses only your own tools (bag, then bank), never buys anything, and stops and says why when it
   can't go on. The list and the work live in the world (`src/engine/AutoPlay.ts`; `AutoPlayKnowledge.ts` reads the
-  game's skill tables)
+  game's skill tables). Tapping a symbol or any spot on the world map offers "Walk here": the world finds a route
+  across the island around water and walls (`AutoPlayRoute.ts`) and walks it in short legs. Tapping to walk stops it
 - `hud.js` / `hud.css` are the game's only interface ("Clean frame"), styled as pixel-art stonework (carved-stone panels,
   gold Pixelify Sans lettering from `fonts/`, 12x12 pixel icons). Only three thin bars (hitpoints, prayer, run energy; tap
   the energy bar to run), a small button-free round minimap (tap it for the world map, which holds zoom, minimap zoom and
