@@ -91,7 +91,7 @@
     const doing = m => {
         if (!m.online) return '…'; // coming in
         if (!m.script) return 'Idle';
-        if (m.phase === 'to_bank' || m.phase === 'banking') return 'Bank';
+        if (m.phase === 'to_bank' || m.phase === 'banking') return 'Storing';
         if (m.phase === 'walking' || m.phase === 'returning') return 'Walk';
         if (m.phase === 'break') return 'Rest';
         const word = m.script.split(' ')[0];
@@ -268,7 +268,7 @@
             lastList = performance.now();
             send({ type: 'list' });
         }
-        // under the status box, the town job strip and the running script strip
+        // under the status box and the running script strip
         let top = 10;
         let left = 12;
         for (const n of document.querySelectorAll('#hud .hud-status, #hud .hud-strip, .bot-paint')) {

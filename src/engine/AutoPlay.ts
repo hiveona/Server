@@ -1129,12 +1129,17 @@ class AutoPlayManager {
     }
 
     // ---- banking
+    // the island's storage chests (worldgen/configs/camps.loc); bank booths still count wherever one is left
+    private static isStorage(type: LocType): boolean {
+        return (type.name === 'Storage chest' && type.op?.[0] === 'Open') || (type.name === 'Bank booth' && type.op?.[1] === 'Use-quickly');
+    }
+
     private findBooth(player: Player): Loc | null {
         let best: Loc | null = null;
         let bestDist = Infinity;
         for (const loc of this.locsAround(player.level, player.x, player.z, 200)) {
             const type = LocType.get(loc.type);
-            if (type.name !== 'Bank booth' || type.op?.[1] !== 'Use-quickly') continue;
+            if (!AutoPlayManager.isStorage(type)) continue;
             const d = CoordGrid.distanceTo(player, loc);
             if (d < bestDist) {
                 best = loc;
@@ -1147,16 +1152,16 @@ class AutoPlayManager {
     private toBank(player: Player, s: Session): void {
         const booth = this.findBooth(player);
         if (!booth) {
-            this.stop(player, 'there is no bank nearby.');
+            this.stop(player, 'there is no storage chest nearby.');
             return;
         }
         if (CoordGrid.distanceTo(player, booth) > 12) {
-            this.walkTo(player, s, booth.x, booth.z, 0, 'the bank');
+            this.walkTo(player, s, booth.x, booth.z, 0, 'the storage chest');
             return;
         }
-        // open the bank like a tap on "Use-quickly" would
+        // open storage like a tap would: "Open" on a chest, "Use-quickly" on a booth
         player.clearPendingAction();
-        player.setInteraction(Interaction.ENGINE, booth, ServerTriggerType.APLOC2);
+        player.setInteraction(Interaction.ENGINE, booth, LocType.get(booth.type).name === 'Storage chest' ? ServerTriggerType.APLOC1 : ServerTriggerType.APLOC2);
         player.pathToTarget();
         s.phase = 'banking';
         s.bankWait = 0;
@@ -1176,7 +1181,7 @@ class AutoPlayManager {
                 return;
             }
             if (s.bankTries > 4 || (booth && CoordGrid.distanceTo(player, booth) <= 12)) {
-                this.stop(player, "can't get to the bank booth. Something is in the way.");
+                this.stop(player, "can't get to the storage chest. Something is in the way.");
                 return;
             }
             s.phase = 'to_bank';

@@ -6,7 +6,7 @@
 //   window.singlePlayerBot({ type: 'scripts' | 'start' (settings: { id }) | 'stop' | 'status' })
 //   replies and status arrive as 'sp-bot' events ({ status } or { reply }).
 (() => {
-    const PHASES = { working: 'Working', waiting: 'Waiting for respawn', to_bank: 'Walking to the bank', banking: 'Banking', returning: 'Walking back', break: 'On a break', walking: 'Walking' };
+    const PHASES = { working: 'Working', waiting: 'Waiting for respawn', to_bank: 'Walking to a storage chest', banking: 'Storing', returning: 'Walking back', break: 'On a break', walking: 'Walking' };
     const SAVE_KEY = 'singleplayer.bot';
 
     const send = cmd => window.singlePlayerBot && window.singlePlayerBot(cmd);
