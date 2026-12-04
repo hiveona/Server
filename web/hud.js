@@ -843,7 +843,7 @@
             xpColumn.append(drop);
             setTimeout(() => drop.remove(), 2200);
         };
-        // items you gain: a small stone pill per item ("+5 Logs"), bottom left; the same item again adds to its pill,
+        // items you gain: a line per item (icon, +count, name; no box) ("+5 Logs"), bottom left; the same item again adds to its pill,
         // so auto-play stays one line per item instead of a stream
         const lootColumn = el('div', { class: 'hud-loot', 'aria-live': 'polite' });
         hud.append(lootColumn);
