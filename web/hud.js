@@ -1518,7 +1518,7 @@
         const AMOUNTS = ['1', '5', '10', 'All', 'X'];
         const BANK_TABS = [
             { key: 'all', name: 'All', test: () => true },
-            { key: 'gather', name: 'Gathered', test: n => /\b(logs?|ore|coal|raw|clay|essence|bar|uncut|feather|bones|hide|wool|flax)\b/i.test(n) },
+            { key: 'gather', name: 'Gathered', test: n => /\b(logs?|ore|coal|raw|clay|essence|bar|uncut|feather|hide|wool|flax)\b/i.test(n) },
             {
                 key: 'food',
                 name: 'Food',

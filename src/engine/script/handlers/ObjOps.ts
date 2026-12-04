@@ -1,3 +1,4 @@
+import CategoryType from '#/cache/config/CategoryType.js';
 import InvType from '#/cache/config/InvType.js';
 import ObjType from '#/cache/config/ObjType.js';
 import { ParamHelper } from '#/cache/config/ParamHelper.js';
@@ -13,6 +14,9 @@ import { check, CoordValid, DurationValid, InvTypeValid, ObjStackValid, ObjTypeV
 import World from '#/engine/World.js';
 import { WealthEventType } from '#/server/logger/WealthEventType.js';
 import Environment from '#/util/Environment.js';
+
+// Wenmoor has no bones: Prayer was cut, so nothing drops them on the ground.
+const isBones = (objType: ObjType): boolean => objType.category !== -1 && objType.category === CategoryType.getId('bones');
 
 const ObjOps: CommandHandlers = {
     // https://x.com/JagexAsh/status/1679942100249464833
@@ -34,6 +38,10 @@ const ObjOps: CommandHandlers = {
         }
 
         if (objType.members && !Environment.NODE_MEMBERS) {
+            return;
+        }
+
+        if (isBones(objType)) {
             return;
         }
 
@@ -72,6 +80,10 @@ const ObjOps: CommandHandlers = {
         }
 
         if (objType.members && !Environment.NODE_MEMBERS) {
+            return;
+        }
+
+        if (isBones(objType)) {
             return;
         }
 
@@ -148,11 +160,11 @@ const ObjOps: CommandHandlers = {
 
         const value = obj.count * objType.cost;
         state.activePlayer.addWealthEvent({
-            event_type: WealthEventType.PICKUP, 
-            account_items: [{ id: objType.id, name: objType.debugname, count: obj.count }], 
+            event_type: WealthEventType.PICKUP,
+            account_items: [{ id: objType.id, name: objType.debugname, count: obj.count }],
             account_value: value
         });
-        
+
         if (obj.lifecycle === EntityLifeCycle.RESPAWN) {
             World.removeObj(obj, objType.respawnrate);
         } else if (obj.lifecycle === EntityLifeCycle.DESPAWN) {
