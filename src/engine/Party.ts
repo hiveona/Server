@@ -100,9 +100,15 @@ class PartyManager {
         this.commands.push(cmd);
     }
 
-    // party members without a client never time out or idle out: they are your characters
+    // your characters are never timed out or idled out (see below)
     keepAlive(player: Player): void {
-        if (!isClientConnected(player) && this.isMember(player)) {
+        if (!this.isMember(player)) return;
+        // The engine logs idle players out: the client reports no input for a while, or (every few minutes)
+        // the input report it asks for never comes, which is always the case with no client. A logged-out
+        // party member showed as "Away" until the game was reopened, so party members are never idled out.
+        // Logging out yourself (requestLogout) still works.
+        player.requestIdleLogout = false;
+        if (!isClientConnected(player)) {
             player.lastResponse = World.currentTick;
             player.lastConnected = World.currentTick;
         }
@@ -116,6 +122,7 @@ class PartyManager {
 
     tick(): void {
         this.resumeScripts();
+        if (World.currentTick % 10 === 0) this.loginMissing(false);
         const list = this.commands.splice(0);
         for (const cmd of list) {
             try {
@@ -131,9 +138,9 @@ class PartyManager {
         if (cmd?.type === 'roster') {
             const names = (Array.isArray(cmd.names) ? cmd.names : []).map((n: unknown) => toSafeName(String(n))).filter((n: string) => n.length > 0 && n.length <= 12);
             this.names = [...new Set<string>(names)].slice(0, MAX_PARTY);
-            for (const name of this.names) {
-                if (!World.getPlayerByUsername(name)) World.loginHeadless(name);
-            }
+            // the character the page logs the game client in as; everyone else comes in without one
+            if (typeof cmd.me === 'string') this.clientName = toSafeName(cmd.me);
+            this.loginMissing(true);
             for (const p of World.players) this.shareBank(p);
             this.resume(cmd.scripts);
             this.list();
@@ -154,6 +161,21 @@ class PartyManager {
         for (const [raw, id] of Object.entries(scripts as Record<string, unknown>)) {
             const name = toSafeName(String(raw));
             if (this.names.includes(name) && typeof id === 'string' && id) this.pending.set(name, { id, since: World.currentTick });
+        }
+    }
+
+    // It's one game with all your characters in it: anyone not in the world (still loading, or dropped out
+    // for any reason) is logged in again, except the one the game client is about to log in as.
+    private clientName = '';
+    private loginTried = new Map<string, number>();
+
+    private loginMissing(now: boolean): void {
+        for (const name of this.names) {
+            if (name === this.clientName || World.getPlayerByUsername(name)) continue;
+            const tried = this.loginTried.get(name);
+            if (!now && tried !== undefined && World.currentTick - tried < 20) continue;
+            this.loginTried.set(name, World.currentTick);
+            World.loginHeadless(name);
         }
     }
 
@@ -330,6 +352,7 @@ class PartyManager {
         to.buildAppearance(InvType.WORN);
         to.messageGame(`You are now playing as ${to.displayName}.`);
 
+        this.clientName = to.username;
         this.onReply?.({ kind: 'party-switched', name: to.username, display: to.displayName });
         AutoPlay.command({ type: 'status' });
         this.list();

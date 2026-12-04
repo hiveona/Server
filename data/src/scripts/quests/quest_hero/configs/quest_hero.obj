@@ -40,32 +40,6 @@ recol1d=22945
 weight=10g
 members=yes
 
-[master_thief_armband]
-name=Thieves' armband
-desc=This denotes a Master Thief.
-cost=2
-model=model_2820_obj
-2dxof=1
-2dyof=17
-2dzoom=450
-2dyan=1924
-2dxan=296
-weight=25g
-members=yes
-tradeable=no
-
-[petecandlestick]
-name=Pete's candlestick
-desc=Scarface Pete's Candlestick.
-cost=5
-model=model_2505_obj
-2dyof=-3
-2dzoom=620
-2dyan=1628
-2dxan=184
-weight=500g
-members=yes
-
 [hot_feather]
 name=Fire feather
 desc=Firebird feather.

@@ -90,28 +90,3 @@ wanderrange=13
 param=damagetype,^stab_style
 param=death_anim,dwarf_death
 // https://raw.githubusercontent.com/Joshua-F/osrs-dumps/refs/heads/master/config/dump.npc npc_8686
-
-[boot_the_dwarf]
-vislevel=hide
-walkanim=dwarf_walk
-readyanim=dwarf_ready
-name=Boot
-desc=A short angry guy.
-op1=Talk-to
-model1=model_2971_npc
-model2=model_2981_npc
-model3=model_2979_npc
-model4=model_2983_npc
-model5=model_2985_npc
-model6=model_2990_npc
-head1=model_1_npc_head
-hitpoints=16
-attack=8
-strength=8
-defence=7
-param=attackrate,5
-// param=attackbonus=
-param=strengthbonus,5
-param=damagetype,^stab_style
-param=death_anim,dwarf_death
-// https://raw.githubusercontent.com/Joshua-F/osrs-dumps/refs/heads/master/config/dump.npc npc_4985

@@ -53,32 +53,3 @@ param=stabdefence,9
 param=slashdefence,11
 param=crushdefence,10
 tradeable=no
-
-[khazard_cellkeys]
-members=yes
-name=Khazard cell keys
-desc=These keys open the cells at the Khazard fight arena.
-model=model_2424_obj
-2dxof=6
-2dyof=7
-2dzoom=890
-2dyan=228
-2dxan=508
-weight=10g
-param=no_alchemy,1
-tradeable=no
-
-[khali_brew]
-members=yes
-cost=5
-name=Khali brew
-desc=A bottle of Khazard's worst brew.
-model=model_2660_obj
-recol1s=11328
-recol1d=384
-2dyof=-1
-2dzoom=970
-2dyan=1888
-2dxan=104
-weight=4oz
-tradeable=no
