@@ -102,6 +102,8 @@ import { ObjDelayedRequest } from './entity/ObjDelayedRequest.js';
 import DbTableIndex from '#/cache/config/DbTableIndex.js';
 // last on purpose: AutoPlay uses the entity classes, so they must be loaded first
 import AutoPlay from '#/engine/AutoPlay.js';
+import Party from '#/engine/Party.js';
+import NullClientSocket from '#/server/NullClientSocket.js';
 
 const priv = forge.pki.privateKeyFromPem(Environment.STANDALONE_BUNDLE ? await (await fetch('data/config/private.pem')).text() : fs.readFileSync('data/config/private.pem', 'ascii'));
 
@@ -385,7 +387,8 @@ class World {
             // - client input tracking
             this.processClientsIn();
 
-            // bot scripts act like client input, right after it
+            // switching characters (single-player party), then bot scripts, which act like client input
+            Party.tick();
             AutoPlay.tick();
 
             // Spawn triggers, despawn triggers
@@ -790,6 +793,7 @@ class World {
         const start: number = Date.now();
 
         for (const player of this.players) {
+            Party.keepAlive(player);
             let force = false;
             if (this.shutdown || this.currentTick - player.lastResponse >= World.TIMEOUT_NO_RESPONSE) {
                 // world shutdown or x-logged / timed out for 60s: force logout
@@ -973,6 +977,7 @@ class World {
 
             this.gameMap.getZone(player.x, player.z, player.level).enter(player);
             player.onLogin();
+            Party.onLogin(player);
 
             if (this.shutdownTick != -1) {
                 player.write(new UpdateRebootTimer(this.shutdownTick - this.currentTick));
@@ -1645,6 +1650,8 @@ class World {
             player.logout();
             player.client.close();
         }
+
+        Party.onLogout(player);
 
         rsbuf.removePlayer(player.pid);
         this.gameMap.getZone(player.x, player.z, player.level).leave(player);
@@ -2342,6 +2349,24 @@ class World {
             session_uuid,
             timestamp: Date.now(),
             blobs
+        });
+    }
+
+    // log a character in with no game client (single-player party members that play on their own)
+    loginHeadless(username: string): void {
+        const socket = new NullClientSocket();
+        socket.remoteAddress = 'party';
+        this.loginRequests.set(socket.uuid, socket);
+        this.loginThread.postMessage({
+            type: 'player_login',
+            socket: socket.uuid,
+            remoteAddress: socket.remoteAddress,
+            username: toSafeName(username),
+            password: 'singleplayer',
+            uid: 0,
+            lowMemory: false,
+            reconnecting: false,
+            hasSave: false
         });
     }
 

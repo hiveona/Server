@@ -32,6 +32,10 @@
             window.dispatchEvent(new CustomEvent('sp-bot', { detail: msg }));
             return;
         }
+        if (msg.type === 'party') {
+            window.dispatchEvent(new CustomEvent('sp-party', { detail: msg.reply }));
+            return;
+        }
         const sock = sockets.get(msg.id);
         if (!sock) return;
         if (msg.type === 'data') {
@@ -44,6 +48,8 @@
     };
     // bot scripts (web/bot.js) talk to the world through this
     window.singlePlayerBot = cmd => ready && world.postMessage({ type: 'bot', cmd });
+    // several characters in the same world (web/party.js)
+    window.singlePlayerParty = cmd => ready && world.postMessage({ type: 'party', cmd });
 
     world.onerror = e => {
         console.error('[single-player] world error', e.message || e);
@@ -269,6 +275,16 @@
         }
     };
     play.onclick = login;
+    // after switching characters, logging back in (or reloading) plays the one you switched to
+    window.singlePlayerSetName = n => {
+        name = n;
+        try {
+            localStorage.setItem(KEY, n);
+        } catch {
+            /* storage unavailable */
+        }
+    };
+    window.singlePlayerName = () => name;
 
     const started = Date.now();
     let wasIngame = false;

@@ -17,6 +17,7 @@ import { PlayerStat, PlayerStatMap } from '#/engine/entity/PlayerStat.js';
 import { findPath } from '#/engine/GameMap.js';
 import ServerTriggerType from '#/engine/script/ServerTriggerType.js';
 import World from '#/engine/World.js';
+import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import { Activity, allActivities, collectables, GoalSkill, SKILL_STAT } from '#/engine/AutoPlayKnowledge.js';
 import { findRoute, RouteTile } from '#/engine/AutoPlayRoute.js';
 
@@ -131,9 +132,31 @@ class AutoPlayManager {
         this.commands.push({ cmd });
     }
 
+    // commands from the page are for the character the game client plays (others may be in the world too)
     private firstPlayer(): Player | null {
+        for (const p of World.players) if (isClientConnected(p)) return p;
         for (const p of World.players) return p;
         return null;
+    }
+
+    // what a character is doing, for the party bar
+    summary(player: Player): { script: string; phase: Phase } | null {
+        const s = this.sessions.get(player);
+        return s ? { script: s.settings.script ?? s.settings.target.label, phase: s.phase } : null;
+    }
+
+    lastReason(player: Player): string | null {
+        return this.lastStopped.get(player) ?? null;
+    }
+
+    // the overlay only shows the character you are playing
+    private emit(player: Player, status: Status): void {
+        if (isClientConnected(player) || !this.anyConnected()) this.onStatus?.(status);
+    }
+
+    private anyConnected(): boolean {
+        for (const p of World.players) if (isClientConnected(p)) return true;
+        return false;
     }
 
     private runCommands(): void {
@@ -255,7 +278,7 @@ class AutoPlayManager {
         const first = this.findTarget(player, session, 200);
         if (!first) {
             this.sessions.delete(player);
-            this.onStatus?.({ running: false, reason: `no ${settings.target.name} nearby.` });
+            this.emit(player, { running: false, reason: `no ${settings.target.name} nearby.` });
             player.messageGame(`Script stopped: no ${settings.target.name} nearby.`);
             return;
         }
@@ -319,7 +342,7 @@ class AutoPlayManager {
         this.lastStopped.set(player, reason);
         const walk = s.phase === 'walking';
         player.messageGame(walk ? reason : `Auto stopped: ${reason}`);
-        this.onStatus?.({ running: false, reason, walk });
+        this.emit(player, { running: false, reason, walk });
     }
 
     // ---- walk to a spot picked on the world map, however far, going around water and walls
@@ -336,7 +359,7 @@ class AutoPlayManager {
             const reason = route.reached || left <= 3 ? `You're already at ${name}.` : `You can't walk to ${name} from here.`;
             this.lastStopped.set(player, reason);
             player.messageGame(reason);
-            this.onStatus?.({ running: false, reason, walk: true });
+            this.emit(player, { running: false, reason, walk: true });
             return;
         }
         const s = this.newSession(player, { target: { kind: 'loc', name, op: 1, label: name }, script: `Walk to ${name}`, full: 'stop', radius: 12, stopMinutes: 0, stopLevel: 0, stopItems: 0, breaks: false }, new Set());
@@ -1117,7 +1140,7 @@ class AutoPlayManager {
         if (!this.onStatus) return;
         const s = this.sessions.get(player);
         if (!s) {
-            this.onStatus({ running: false, reason: this.lastStopped.get(player) });
+            this.emit(player, { running: false, reason: this.lastStopped.get(player) });
             return;
         }
         const seconds = Math.max(1, (World.currentTick - s.startTick) * 0.6);
@@ -1132,7 +1155,7 @@ class AutoPlayManager {
         }
         xp.sort((a, b) => b.gained - a.gained);
         if (s.phase === 'walking') this.routeProgress(player, s);
-        this.onStatus({
+        this.emit(player, {
             running: true,
             label: s.settings.target.label,
             goal: s.settings.goal && !s.settings.goal.activity ? this.goalStatus(player, s) : undefined,

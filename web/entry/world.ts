@@ -3,6 +3,7 @@ import FontType from '#/cache/config/FontType.js';
 import WordEnc from '#/cache/wordenc/WordEnc.js';
 import World from '#/engine/World.js';
 import AutoPlay from '#/engine/AutoPlay.js';
+import Party from '#/engine/Party.js';
 import WorkerServer from '#/server/worker/WorkerServer.js';
 
 const world = World as any;
@@ -28,6 +29,8 @@ setInterval(autosave, 30_000);
 // bot scripts: the page sends commands, the world answers with status for the overlay
 AutoPlay.onStatus = status => self.postMessage({ type: 'bot', status });
 AutoPlay.onReply = reply => self.postMessage({ type: 'bot', reply });
+// party: several of your characters in this world, one played by the client
+Party.onReply = reply => self.postMessage({ type: 'party', reply });
 
 const serverHandler = self.onmessage!;
 self.onmessage = (e: MessageEvent) => {
@@ -37,6 +40,10 @@ self.onmessage = (e: MessageEvent) => {
     }
     if (e.data?.type === 'bot') {
         AutoPlay.command(e.data.cmd);
+        return;
+    }
+    if (e.data?.type === 'party') {
+        Party.command(e.data.cmd);
         return;
     }
     serverHandler.call(self, e);
