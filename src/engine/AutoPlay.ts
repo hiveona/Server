@@ -30,6 +30,7 @@ import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import { Activity, allActivities, collectables, GoalSkill, SKILL_STAT } from '#/engine/AutoPlayKnowledge.js';
 import { allRecipes, Choice, isStation, plural, Recipe, Station } from '#/engine/AutoPlayRecipes.js';
 import { findRoute, RouteTile } from '#/engine/AutoPlayRoute.js';
+import { COUNTED_STAT, newLedger, trimLedger } from '#/engine/Offline.js';
 
 // ops that make sense to repeat
 const TASK_OPS = /^(chop|mine|net|small net|big net|bait|lure|cage|harpoon|attack|pick)/i;
@@ -115,6 +116,8 @@ type Session = {
     lootTries: Map<Obj, number>;
     killTick: number; // when the last monster died, to give its drop a moment to land
     bankTries: number; // booth taps that didn't open the bank (a shut door on the way)
+    // offline progress: what the bag, xp and health were last tick, to learn the script's pace (Offline.ts)
+    pace: { bag: Map<number, number>; xp: Int32Array; hp: number } | null;
     // food: eating, restocking, and walking away when health is low with nothing to eat
     eatTick: number;
     eaten: number;
@@ -207,6 +210,19 @@ class AutoPlayManager {
     startScript(player: Player, id: string): boolean {
         this.start(player, { id } as AutoSettings & { id: string });
         return this.sessions.has(player);
+    }
+
+    // say why a script isn't running without having started it (offline progress found it would have stopped)
+    noteStopped(player: Player, reason: string): void {
+        this.lastStopped.set(player, reason);
+    }
+
+    // the bag or stats were changed from outside the script (offline progress paid out): start counting from here
+    resync(player: Player): void {
+        const s = this.sessions.get(player);
+        if (!s) return;
+        s.prevCounts = this.countAll(player);
+        s.pace = null;
     }
 
     lastReason(player: Player): string | null {
@@ -426,6 +442,7 @@ class AutoPlayManager {
             lootTries: new Map(),
             killTick: -1,
             bankTries: 0,
+            pace: null,
             eatTick: -1,
             eaten: 0,
             retreat: false,
@@ -945,6 +962,7 @@ class AutoPlayManager {
         const then = s.finished && s.phase !== 'walking' && s.settings.then ? this.catalog(player).find(d => d.id === s.settings.then) : undefined;
         if (then) reason = `${reason} Next: ${then.name}.`;
         this.lastStopped.set(player, reason);
+        player.offlineRun = null; // nothing to catch up on: it isn't running any more
         const walk = s.phase === 'walking';
         player.messageGame(walk ? reason : `Auto ${then ? 'finished' : 'stopped'}: ${reason}`);
         this.emit(player, { running: false, reason, walk, next: then?.name });
@@ -1050,6 +1068,7 @@ class AutoPlayManager {
     }
 
     private step(player: Player, s: Session): void {
+        this.learnPace(player, s);
         this.trackLoot(player, s);
         if (s.phase !== 'walking' && this.eat(player, s)) return;
         if ((s.phase === 'working' || s.phase === 'waiting' || s.phase === 'returning') && this.needFoodTrip(player, s)) return;
@@ -1105,6 +1124,8 @@ class AutoPlayManager {
                 break;
             case 'banking':
                 this.bank(player, s);
+                // what moved between the bag and the bank isn't made or used up
+                if (s.pace) s.pace.bag = this.bagCounts(player);
                 break;
             case 'walking':
                 this.walkRoute(player, s);
@@ -1364,6 +1385,41 @@ class AutoPlayManager {
         }
         s.prevCounts = this.countAll(player);
         return dropped;
+    }
+
+    // ---- offline progress: learn how fast this script goes (Offline.ts pays out time away from it)
+    private bagCounts(player: Player): Map<number, number> {
+        const counts = new Map<number, number>();
+        for (const inv of [player.getInventory(InvType.INV), player.getInventory(InvType.WORN)]) {
+            if (!inv) continue;
+            for (const item of inv.items) if (item) counts.set(item.id, (counts.get(item.id) ?? 0) + item.count);
+        }
+        return counts;
+    }
+
+    private learnPace(player: Player, s: Session): void {
+        const id = (s.settings as AutoSettings & { id?: string }).id;
+        if (typeof id !== 'string' || s.phase === 'walking') return;
+        player.offlineRun = id;
+        let l = player.offlineLedger;
+        if (!l || l.id !== id) l = player.offlineLedger = newLedger(id, s.settings.script ?? id, s.settings.target.kind === 'npc' && this.isFight(s.settings.target));
+        l.name = s.settings.script ?? l.name;
+        const hp = player.levels[PlayerStat.HITPOINTS];
+        const bag = this.bagCounts(player);
+        const p = s.pace;
+        s.pace = { bag, xp: Int32Array.from(player.stats), hp };
+        if (!p) return; // first tick: just look
+        l.ticks++;
+        for (let i = 0; i < player.stats.length; i++) {
+            const d = player.stats[i] - p.xp[i];
+            if (d > 0 && COUNTED_STAT(i)) l.xp[i] = (l.xp[i] ?? 0) + d;
+        }
+        for (const obj of new Set([...bag.keys(), ...p.bag.keys()])) {
+            const d = (bag.get(obj) ?? 0) - (p.bag.get(obj) ?? 0);
+            if (d !== 0) l.items[obj] = (l.items[obj] ?? 0) + d;
+        }
+        l.hp += hp - p.hp;
+        trimLedger(l);
     }
 
     // ---- banking

@@ -68,7 +68,13 @@
     sheet.append(panel);
     const toast = el('div', 'party-toast');
     toast.hidden = true;
-    root.append(bar, sheet, toast);
+    // "While you were away": what each character's script got done while the game was closed or asleep
+    const away = el('div', 'party-sheet party-away');
+    away.hidden = true;
+    const awayPanel = el('div', 'party-panel');
+    away.append(awayPanel);
+    let awayReports = [];
+    root.append(bar, sheet, away, toast);
     // typing a name must not reach the game
     for (const type of ['keydown', 'keyup', 'keypress']) sheet.addEventListener(type, e => e.stopPropagation());
 
@@ -201,6 +207,55 @@
         if (error) panel.append(el('p', 'party-error', error));
     };
 
+    const num = n => Number(n).toLocaleString('en-US');
+    const duration = ms => {
+        const min = Math.round(ms / 60000);
+        if (min < 60) return `${min} min`;
+        const h = Math.floor(min / 60);
+        const m = min % 60;
+        return m ? `${h}h ${m}m` : `${h}h`;
+    };
+    const renderAway = () => {
+        awayPanel.textContent = '';
+        const longest = Math.max(...awayReports.map(r => r.awayMs));
+        const head = el('div', 'party-head');
+        head.append(el('b', '', 'While you were away'));
+        head.append(el('span', 'away-time', duration(longest)));
+        awayPanel.append(head);
+        for (const r of awayReports) {
+            const block = el('div', 'away-char');
+            const top = el('div', 'away-top');
+            top.append(el('span', 'party-face', r.display.charAt(0).toUpperCase()));
+            const who = el('div', 'party-text');
+            who.append(el('b', '', r.display), el('span', '', r.script));
+            top.append(who);
+            block.append(top);
+            const list = el('ul', 'away-list');
+            const line = (cls, text) => list.append(el('li', cls, text));
+            if (r.tooShort) {
+                line('away-dim', "It hadn't been running long enough to learn its pace, so nothing was added. Leave it running a few minutes next time.");
+            } else {
+                for (const x of r.xp) line('away-xp', `+${num(x.gained)} ${x.skill} xp` + (x.to > x.from ? `  ·  level ${x.from} → ${x.to}` : ''));
+                for (const m of r.made) line('away-made', `${num(m.count)} × ${m.name}, in the bank`);
+                for (const u of r.used) line('away-used', `Used ${num(u.count)} × ${u.name.toLowerCase()}`);
+                if (!r.xp.length && !r.made.length) line('away-dim', 'Nothing came of it.');
+                if (r.stopped) line('away-stop', `Stopped after ${duration(r.workedMs)}: ${r.stopped}.`);
+                else if (r.capped) line('away-dim', `Counted the first 12 hours.`);
+                if (r.lost > 0) line('away-stop', `${num(r.lost)} didn't fit in the bank.`);
+            }
+            block.append(list);
+            awayPanel.append(block);
+        }
+        awayPanel.append(el('p', 'party-note', 'Scripts keep going while the game is closed, at 70% of their live pace, for up to 12 hours.'));
+        const ok = el('button', 'party-btn away-ok', 'Nice');
+        ok.type = 'button';
+        ok.onclick = () => {
+            away.hidden = true;
+            awayReports = [];
+        };
+        awayPanel.append(ok);
+    };
+
     const openSheet = () => {
         error = '';
         renderSheet();
@@ -230,6 +285,10 @@
             if (window.hudResync) window.hudResync();
             if (window.hudBot && window.hudBot.refresh) window.hudBot.refresh();
             showToast(`Playing as ${r.display}`);
+        } else if (r.kind === 'away' && r.report) {
+            // one card for everyone: a character's newer report replaces its older one
+            awayReports = awayReports.filter(x => x.name !== r.report.name).concat(r.report);
+            renderAway();
         } else if (r.kind === 'party-error') {
             switching = null;
             lastKey = '';
@@ -264,6 +323,7 @@
             sheet.hidden = true;
             return;
         }
+        if (awayReports.length && away.hidden) away.hidden = false;
         if (performance.now() - lastList > (sheet.hidden ? 2000 : 1000)) {
             lastList = performance.now();
             send({ type: 'list' });

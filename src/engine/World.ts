@@ -374,7 +374,14 @@ class World {
     cycle(): void {
         try {
             const start: number = Date.now();
-            const drift: number = Math.max(0, start - this.nextTick);
+            let drift: number = Math.max(0, start - this.nextTick);
+            if (drift > 60_000 && this.tickRate > 0) {
+                // the world was asleep (a phone freezes a hidden tab): pay out the time away (Offline.ts)
+                // instead of racing through every missed tick to catch up
+                Party.asleep(drift);
+                this.nextTick = start;
+                drift = 0;
+            }
 
             // world processing
             // - world queue

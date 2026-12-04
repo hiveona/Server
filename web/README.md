@@ -61,6 +61,14 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   character (no logout), so the one you left keeps running its script. They share one bank: the first character's. The
   others skip the bank in their own saves while they share it, so nothing is counted twice. Party members never idle out.
   The roster is kept in localStorage (`singleplayer.party`), and the page logs the others in after you
+- Offline progress (`src/engine/Offline.ts`): a character whose script was running when the game was closed, or when
+  the phone put the tab to sleep, gets what it would have done meanwhile: at 70% of the pace that script had live
+  (learned while it runs, banking walks included), for up to 12 hours, only while the bank and bag still hold what it
+  uses up (raw fish, ore, bait, runestones), and fights end where health would have run low. Items go into the bank,
+  xp through the normal level-ups. The pace and the save time ride in an optional trailer at the end of the save (still
+  version 6, older builds skip it). After the tab slept, the world skips the missed ticks instead of racing through them.
+  A "While you were away" card (`party.js`) shows each character's xp, levels, items made and used.
+  Check it headless with `tools/offline/OfflineCheck.ts`
 - One character per phone: each browser keeps its own save and logs straight in (no login screen).
   Loading and logging out show a simple cover with "Tap to play" instead
 - Saves happen on logout, every 30 seconds, and when the tab is hidden

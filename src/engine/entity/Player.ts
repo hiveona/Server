@@ -74,6 +74,7 @@ import { ChatModePrivate, ChatModePublic, ChatModeTradeDuel } from '#/engine/ent
 import Environment from '#/util/Environment.js';
 import { toDisplayName } from '#/util/JString.js';
 import LinkList from '#/util/LinkList.js';
+import type { Ledger } from '#/engine/Offline.js';
 
 const levelExperience = new Int32Array(99);
 
@@ -269,6 +270,12 @@ export default class Player extends PathingEntity {
         // last login info
         sav.p8(this.lastDate);
 
+        // offline progress (Offline.ts): when this was saved, the script running and how fast it went.
+        // An optional trailer, so saves stay version 6 and older builds still read them (they skip it).
+        sav.p2(PlayerLoading.OFFLINE_MAGIC);
+        sav.p8(BigInt(Date.now()));
+        sav.pjstr(JSON.stringify({ run: this.offlineRun, ledger: this.offlineLedger }, (_k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));
+
         sav.p4(Packet.getcrc(sav.data, 0, sav.pos));
         return sav.data.subarray(0, sav.pos);
     }
@@ -300,6 +307,10 @@ export default class Player extends PathingEntity {
     vars: Int32Array;
     varsString: string[];
     invs: Map<number, Inventory> = new Map<number, Inventory>();
+    // offline progress (Offline.ts): the script running now, its pace, and when the save being loaded was written
+    offlineRun: string | null = null;
+    offlineLedger: Ledger | null = null;
+    offlineSavedAt: number = 0;
     bankShared: boolean = false; // uses another party member's bank (single-player Party.ts); not saved with this character
     nextTarget: Entity | null = null;
 
