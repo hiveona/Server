@@ -3235,7 +3235,6 @@ desc=Fine brews from exotic regions.
 model=tea_stall
 width=2
 length=2
-op2=Steal-from
 
 [trackbuffer]
 name=Buffers
@@ -12562,7 +12561,6 @@ desc=Fine silk woven by experts.
 model=silk_stall
 width=2
 length=2
-op2=Steal from
 
 [bakers_stall_stealing]
 name=Baker's stall
@@ -12570,7 +12568,6 @@ desc=This stall smells great.
 model=bakery_stall
 width=2
 length=2
-op2=Steal from
 
 [gem_stall_stealing]
 name=Gem stall
@@ -12578,7 +12575,6 @@ desc=Precious stones from around the world.
 model=gem_stall
 width=2
 length=2
-op2=Steal from
 
 [fur_stall_stealing]
 name=Fur stall
@@ -12586,7 +12582,6 @@ desc=All manner of animal clothing.
 model=fur_stall
 width=2
 length=2
-op2=Steal from
 
 [spice_stall_stealing]
 name=Spice stall
@@ -12594,7 +12589,6 @@ desc=Spices to tingle your tastebuds.
 model=spice_stall
 width=2
 length=2
-op2=Steal from
 
 [silver_stall_stealing]
 name=Silver stall
@@ -12602,7 +12596,6 @@ desc=Fine silver items are for sale here.
 model=silver_stall
 width=2
 length=2
-op2=Steal from
 
 [chest_10_coins]
 name=Chest
@@ -12610,7 +12603,6 @@ desc=I wonder what's inside it..
 model=wooden_chest
 active=yes
 op1=Open
-op2=Search for traps
 forceapproach=north
 
 [chest_nature_rune]
@@ -12619,7 +12611,6 @@ desc=I wonder what's inside it.
 model=wooden_chest
 active=yes
 op1=Open
-op2=Search for traps
 forceapproach=north
 
 [chest_50_coins]
@@ -12628,7 +12619,6 @@ desc=I wonder what's inside it.
 model=wooden_chest
 active=yes
 op1=Open
-op2=Search for traps
 forceapproach=north
 
 [chest_blood_runes]
@@ -12637,7 +12627,6 @@ desc=I wonder what's inside it.
 model=wooden_chest
 active=yes
 op1=Open
-op2=Search for traps
 forceapproach=north
 
 [chest_ardougne_castle]
@@ -12646,7 +12635,6 @@ desc=I wonder what's inside it.
 model=wooden_chest
 active=yes
 op1=Open
-op2=Search for traps
 forceapproach=north
 
 [loc_2571]
@@ -12655,7 +12643,6 @@ desc=I wonder what's inside it.
 model=wooden_chest
 active=yes
 op1=Open
-op2=Search for traps
 forceapproach=north
 
 [loc_2572]
@@ -12664,7 +12651,6 @@ desc=I wonder what's inside it.
 model=wooden_chest
 active=yes
 op1=Open
-op2=Search for traps
 forceapproach=north
 
 [chest_steel_arrowtips]
@@ -12673,7 +12659,6 @@ desc=I wonder what's inside it.
 model=wooden_chest
 active=yes
 op1=Open
-op2=Search for traps
 forceapproach=north
 
 [loc_2574]

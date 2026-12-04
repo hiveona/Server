@@ -20,7 +20,6 @@ if (p_finduid(uid) = true) {
     stat_advance(mining, $max_xp);
     stat_advance(herblore, $max_xp);
     stat_advance(agility, $max_xp);
-    stat_advance(thieving, $max_xp);
     stat_advance(runecraft, $max_xp);
     mes("You're maxed.");
 } else {

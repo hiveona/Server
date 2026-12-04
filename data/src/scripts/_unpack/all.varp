@@ -165,8 +165,7 @@ type=player_uid
 
 [varp_137]
 
-[thieving_stall_timer]
-scope=perm
+[varp_138]
 
 [gnome_bar_progress]
 scope=perm
