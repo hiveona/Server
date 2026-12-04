@@ -29,7 +29,7 @@ import { allRecipes, Choice, isStation, plural, Recipe, Station } from '#/engine
 import { findRoute, RouteTile } from '#/engine/AutoPlayRoute.js';
 
 // ops that make sense to repeat
-const TASK_OPS = /^(chop|mine|net|small net|big net|bait|lure|cage|harpoon|attack|pick|pickpocket|steal)/i;
+const TASK_OPS = /^(chop|mine|net|small net|big net|bait|lure|cage|harpoon|attack|pick)/i;
 
 const STAT_NAMES: string[] = [];
 for (const [name, id] of PlayerStatMap) STAT_NAMES[id] = name.charAt(0) + name.slice(1).toLowerCase();

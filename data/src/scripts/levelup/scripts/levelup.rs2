@@ -9,7 +9,6 @@
 [advancestat,prayer] @levelup(enum(int, stat, stats, ^prayer));
 [advancestat,agility] @levelup(enum(int, stat, stats, ^agility));
 [advancestat,herblore] @levelup(enum(int, stat, stats, ^herblore));
-[advancestat,thieving] @levelup(enum(int, stat, stats, ^thieving));
 [advancestat,crafting] @levelup(enum(int, stat, stats, ^crafting));
 [advancestat,runecraft] @levelup(enum(int, stat, stats, ^runecraft));
 [advancestat,mining] @levelup(enum(int, stat, stats, ^mining));

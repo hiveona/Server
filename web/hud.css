@@ -3019,3 +3019,41 @@ p.hud-skill-info {
     background: #6d5d47;
     color: var(--ink);
 }
+
+/* ---------- compact Menu: four icon tiles in a 2x2 grid over the thumb buttons ---------- */
+#hud .hud-more,
+#hud.portrait .hud-more,
+#hud:not(.portrait) .hud-more {
+    display: grid;
+    grid-template-columns: repeat(2, 52px);
+    grid-auto-rows: 52px;
+    gap: 8px;
+    justify-items: stretch;
+    align-items: stretch;
+}
+
+#hud .hud-fan-row {
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    justify-content: center;
+}
+
+#hud .hud-fan-row svg.hud-px {
+    width: 28px;
+    height: 28px;
+}
+
+#hud.more-open::before {
+    background: rgba(0, 0, 0, 0.15);
+}
+
+/* game messages: the oldest of the three fades most */
+#hud .hud-recent .hud-line:first-child:not(:last-child):not(:nth-last-child(2)) {
+    opacity: 0.4;
+}
+
+/* Options / Music switch under the sheet title */
+#hud .hud-sheet-seg {
+    margin: 0 0 10px;
+}
