@@ -33,7 +33,9 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   monster found on the map ("Chop oaks", "Mine iron", "Net shrimps", "Fight cows"), grouped by skill. Each one shows the
   level it needs, or whether the tool is missing from your bag and bank. Tap one and it starts: it plays live, banks
   when the bag is full, uses only your own tools (bag, then bank), never buys anything, and stops and says why when it
-  can't go on. The list and the work live in the world (`src/engine/AutoPlay.ts`; `AutoPlayKnowledge.ts` reads the
+  can't go on. Making scripts (cook, smelt, smith, fletch) take the ingredients from the bank, use them at the
+  range, furnace or anvil (opening the door if it's shut) and answer the "what to make" question; spell scripts take
+  runes from the bank. Fights can pick up drops (the Pick up loot switch) and bank them. The list and the work live in the world (`src/engine/AutoPlay.ts`; `AutoPlayKnowledge.ts` and `AutoPlayRecipes.ts` read the
   game's skill tables). Tapping a symbol or any spot on the world map offers "Walk here": the world finds a route
   across the island around water and walls (`AutoPlayRoute.ts`) and walks it in short legs. Tapping to walk stops it
 - `hud.js` / `hud.css` are the game's only interface ("Clean frame"), styled as pixel-art stonework (carved-stone panels,

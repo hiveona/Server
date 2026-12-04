@@ -2,6 +2,9 @@
 // drops or banks when the bag is full, walks back, and keeps going until a stop rule hits.
 // It drives the player through the same interactions a tap would make, so every skill script,
 // level requirement and respawn works exactly as in normal play.
+import Component from '#/cache/config/Component.js';
+import DbRowType from '#/cache/config/DbRowType.js';
+import DbTableType from '#/cache/config/DbTableType.js';
 import InvType from '#/cache/config/InvType.js';
 import LocType from '#/cache/config/LocType.js';
 import NpcType from '#/cache/config/NpcType.js';
@@ -13,12 +16,16 @@ import Loc from '#/engine/entity/Loc.js';
 import Npc from '#/engine/entity/Npc.js';
 import Obj from '#/engine/entity/Obj.js';
 import Player, { getExpByLevel, getLevelByExp } from '#/engine/entity/Player.js';
-import { PlayerStat, PlayerStatMap } from '#/engine/entity/PlayerStat.js';
+import { PlayerStat, PlayerStatCut, PlayerStatMap, PlayerStatMirrors } from '#/engine/entity/PlayerStat.js';
 import { findPath } from '#/engine/GameMap.js';
+import ScriptProvider from '#/engine/script/ScriptProvider.js';
+import ScriptRunner from '#/engine/script/ScriptRunner.js';
+import ScriptState from '#/engine/script/ScriptState.js';
 import ServerTriggerType from '#/engine/script/ServerTriggerType.js';
 import World from '#/engine/World.js';
 import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import { Activity, allActivities, collectables, GoalSkill, SKILL_STAT } from '#/engine/AutoPlayKnowledge.js';
+import { allRecipes, Choice, isStation, plural, Recipe, Station } from '#/engine/AutoPlayRecipes.js';
 import { findRoute, RouteTile } from '#/engine/AutoPlayRoute.js';
 
 // ops that make sense to repeat
@@ -26,11 +33,14 @@ const TASK_OPS = /^(chop|mine|net|small net|big net|bait|lure|cage|harpoon|attac
 
 const STAT_NAMES: string[] = [];
 for (const [name, id] of PlayerStatMap) STAT_NAMES[id] = name.charAt(0) + name.slice(1).toLowerCase();
+STAT_NAMES[PlayerStat.ATTACK] = 'Melee';
+// merged stats copy the skill that absorbed them, and cut skills earn nothing: neither shows in the xp rows
+const HIDDEN_STATS = new Set([...PlayerStatMirrors.map(m => m[1]), ...PlayerStatCut]);
 
-export type AutoTarget = { kind: 'loc' | 'npc'; name: string; op: number; label: string; level?: number; distance?: number; types?: number[] };
+export type AutoTarget = { kind: 'loc' | 'npc'; name: string; op: number; label: string; level?: number; distance?: number; types?: number[]; spell?: boolean };
 // a goal: train a skill to a level, or collect a number of one item; auto-play picks what to do
 export type Goal = { skill: GoalSkill; level?: number; item?: number; count?: number; activity?: string }; // activity: stick to one tree, rock or spot
-export type AutoSettings = { target: AutoTarget; goal?: Goal; script?: string; full: 'bank' | 'drop' | 'stop'; radius: number; stopMinutes: number; stopLevel: number; stopItems: number; breaks: boolean; walk?: WalkTo };
+export type AutoSettings = { target: AutoTarget; goal?: Goal; script?: string; full: 'bank' | 'drop' | 'stop'; radius: number; stopMinutes: number; stopLevel: number; stopItems: number; breaks: boolean; walk?: WalkTo; loot?: boolean };
 // a spot picked on the world map
 export type WalkTo = { x: number; z: number; name?: string };
 type Phase = 'working' | 'waiting' | 'to_bank' | 'banking' | 'returning' | 'break' | 'walking';
@@ -76,10 +86,21 @@ type Session = {
     route: RouteTile[];
     routeI: number;
     routeReached: boolean;
+    // making things (cooking, smelting, smithing, fletching)
+    recipe: Recipe | null;
+    makeCheck: { inputs: number; xp: number } | null;
+    choice: Choice;
+    doors: Map<Loc, number>; // doors opened on the way to a station, and how often
+    // fights: drops tried and given up on
+    lootTries: Map<Obj, number>;
+    killTick: number; // when the last monster died, to give its drop a moment to land
 };
 
+// a combat spell from the game's spell table
+type Spell = { com: number; name: string; level: number; runes: [number, number][] };
+
 // one entry in the script list: a tree, rock or fishing spot to work, or a monster to fight
-type ScriptDef = { id: string; name: string; skill: string; stat: number; level: number; activity?: Activity; npc?: { name: string; op: number } };
+type ScriptDef = { id: string; name: string; skill: string; stat: number; level: number; activity?: Activity; npc?: { name: string; op: number }; spell?: boolean; recipe?: Recipe };
 export type ScriptInfo = { id: string; name: string; skill: string; stat: number; level: number; locked: boolean; ready: boolean; note: string };
 
 type Status = {
@@ -244,8 +265,18 @@ class AutoPlayManager {
             settings.script = def.name;
             settings.radius = settings.radius || 12;
             settings.full = settings.full || 'bank';
+            if (def.recipe) {
+                this.startMake(player, def.recipe, settings);
+                return;
+            }
             if (def.activity) {
                 settings.goal = { skill: def.activity.skill, activity: def.activity.name };
+            } else if (def.npc && def.spell) {
+                settings.target = { kind: 'npc', name: def.npc.name, op: def.npc.op, label: `Cast spells at ${def.npc.name}`, spell: true };
+                if (!this.spellFor(player, false) && !this.spellFor(player, true)) {
+                    this.refuse(player, "you don't have runes for any attack spell in your bag or your bank.");
+                    return;
+                }
             } else if (def.npc) {
                 settings.target = { kind: 'npc', name: def.npc.name, op: def.npc.op, label: `Attack ${def.npc.name}` };
             }
@@ -330,8 +361,355 @@ class AutoPlayManager {
             actionTick: 0,
             route: [],
             routeI: 0,
-            routeReached: true
+            routeReached: true,
+            recipe: null,
+            makeCheck: null,
+            choice: null,
+            doors: new Map(),
+            lootTries: new Map(),
+            killTick: -1
         };
+    }
+
+    // a script that can't start: say why without starting it
+    private refuse(player: Player, reason: string): void {
+        this.lastStopped.set(player, reason);
+        player.messageGame(`Auto stopped: ${reason}`);
+        this.onStatus?.({ running: false, reason });
+    }
+
+    // ---- making things: get the ingredients from the bag or bank, use them at the station, bank what was made
+    private startMake(player: Player, r: Recipe, settings: AutoSettings): void {
+        if (player.baseLevels[r.stat] < r.level) {
+            this.refuse(player, `you need ${r.skill} level ${r.level} for that.`);
+            return;
+        }
+        if (r.tool !== -1 && !this.owned(player, r.tool)) {
+            this.refuse(player, `you don't have ${this.article(r.tool)} in your bag or your bank.`);
+            return;
+        }
+        if (this.sets(player, r, true) === 0) {
+            this.refuse(player, `you don't have ${r.what} in your bag or your bank.`);
+            return;
+        }
+        if (r.station && !this.findStation(player, r.station)) {
+            this.refuse(player, `there's no ${r.station} nearby.`);
+            return;
+        }
+        settings.target = { kind: 'loc', name: '', op: 1, label: r.name };
+        if (this.sessions.has(player)) this.stop(player, 'Stopped.');
+        const s = this.newSession(player, settings, new Set(r.tool !== -1 ? [r.tool] : []));
+        s.recipe = r;
+        this.sessions.set(player, s);
+        this.lastStopped.delete(player);
+        player.messageGame(`Auto: ${r.name}.`);
+        this.sendStatus(player);
+    }
+
+    private article(obj: number): string {
+        const n = (ObjType.get(obj).name ?? 'tool').toLowerCase();
+        return /^[aeiou]/.test(n) ? `an ${n}` : `a ${n}`;
+    }
+
+    // how many times the ingredients for one action are in the bag (or bag and bank)
+    private sets(player: Player, r: Recipe, withBank: boolean): number {
+        const inv = player.getInventory(InvType.INV);
+        const bank = withBank ? this.bankInv(player) : null;
+        let n = Infinity;
+        for (const i of r.inputs) n = Math.min(n, Math.floor((this.total(inv, i.obj) + this.total(bank, i.obj)) / i.count));
+        return n === Infinity ? 0 : n;
+    }
+
+    private findStation(player: Player, station: Station): Loc | null {
+        let best: Loc | null = null;
+        let bestDist = Infinity;
+        for (const loc of this.locsAround(player.level, player.x, player.z, 200)) {
+            if (!isStation(station, LocType.get(loc.type))) continue;
+            const d = CoordGrid.distanceTo(player, loc);
+            if (d < bestDist) {
+                best = loc;
+                bestDist = d;
+            }
+        }
+        return best;
+    }
+
+    private makeWork(player: Player, s: Session): void {
+        if (s.idleTicks < 2) return; // let the last action settle
+        const r = s.recipe!;
+        // judge the action that just ended: something got used up, or there was xp
+        if (s.makeCheck) {
+            if (this.total(player.getInventory(InvType.INV), r.inputs[0].obj) < s.makeCheck.inputs || totalXp(player) > s.makeCheck.xp) {
+                s.noGainRow = 0;
+            } else if (r.station && s.noGainRow < 3 && this.openDoor(player, s, r.station)) {
+                // "I can't reach that!": the station is behind a closed door
+                s.noGainRow++;
+                s.makeCheck = null;
+                s.idleTicks = 0;
+                return;
+            } else if (++s.noGainRow >= 4) {
+                this.stop(player, `nothing happened the last 4 times it tried to ${r.name.toLowerCase()}. Check the chat for what the game said.`);
+                return;
+            }
+            s.makeCheck = null;
+        }
+        const level = player.baseLevels[r.stat];
+        if (level < r.level) {
+            this.stop(player, `you need ${r.skill} level ${r.level} for that.`);
+            return;
+        }
+        const inv = player.getInventory(InvType.INV);
+        const toolOk = r.tool === -1 || this.carried(player, r.tool);
+        if (!toolOk || this.sets(player, r, false) === 0) {
+            s.note = `Getting ${r.what} from the bank`;
+            s.phase = 'to_bank';
+            s.walkGoal = null;
+            s.stuck = 0;
+            this.toBank(player, s);
+            return;
+        }
+        const choice = r.choose ? r.choose(level, o => this.total(inv, o)) : null;
+        if (r.choose && !choice) {
+            this.stop(player, `you can't make anything with ${r.what} at your level.`);
+            return;
+        }
+        const slotOf = (obj: number) => inv?.items.findIndex(i => i?.id === obj) ?? -1;
+        if (r.station) {
+            const loc = this.findStation(player, r.station);
+            if (!loc) {
+                this.stop(player, `there's no ${r.station} nearby.`);
+                return;
+            }
+            if (CoordGrid.distanceTo(player, loc) > 12) {
+                s.note = `Walking to the ${r.station}`;
+                this.walkTo(player, s, loc.x, loc.z, 3, `the ${r.station}`);
+                return;
+            }
+            // use the item on the station, like a tap with the item selected
+            player.clearPendingAction();
+            player.lastUseItem = r.use;
+            player.lastUseSlot = slotOf(r.use);
+            player.setInteraction(Interaction.ENGINE, loc, ServerTriggerType.APLOCU);
+            player.pathToTarget();
+        } else if (!this.useOnItem(player, r.use, slotOf(r.use), r.on, slotOf(r.on))) {
+            this.stop(player, `the game has nothing for ${r.what}.`);
+            return;
+        }
+        s.choice = choice;
+        s.makeCheck = { inputs: this.total(inv, r.inputs[0].obj), xp: totalXp(player) };
+        s.note = '';
+        s.phase = 'working';
+        s.actions++;
+        s.idleTicks = 0;
+    }
+
+    // open the closed door or gate nearest the station that hasn't been tried twice; true when it tried one
+    private openDoor(player: Player, s: Session, station: Station): boolean {
+        const loc = this.findStation(player, station);
+        if (!loc || CoordGrid.distanceTo(player, loc) <= 1) return false;
+        let best: Loc | null = null;
+        let bestDist = Infinity;
+        let op = -1;
+        for (const door of this.locsAround(player.level, loc.x, loc.z, 10)) {
+            const type = LocType.get(door.type);
+            const i = type.op?.findIndex(o => o === 'Open') ?? -1;
+            if (i === -1 || !/door|gate/i.test(type.name ?? '') || (s.doors.get(door) ?? 0) >= 2) continue;
+            const d = CoordGrid.distanceTo(loc, door);
+            if (d < bestDist) {
+                best = door;
+                bestDist = d;
+                op = i;
+            }
+        }
+        if (!best) return false;
+        s.doors.set(best, (s.doors.get(best) ?? 0) + 1);
+        player.clearPendingAction();
+        player.setInteraction(Interaction.ENGINE, best, ServerTriggerType.APLOC1 + op);
+        player.pathToTarget();
+        s.note = 'Opening the door';
+        return true;
+    }
+
+    // one item on another in the bag (knife on logs), found the same way a tap would find it
+    private useOnItem(player: Player, use: number, useSlot: number, on: number, onSlot: number): boolean {
+        const tries: [number, number, boolean][] = [
+            [use, -1, true],
+            [on, -1, false],
+            [-1, ObjType.get(on).category, false],
+            [-1, ObjType.get(use).category, true]
+        ];
+        for (const [type, category, useFirst] of tries) {
+            if (type === -1 && category === -1) continue;
+            const script = ScriptProvider.getByTriggerSpecific(ServerTriggerType.OPHELDU, type, category);
+            if (!script) continue;
+            player.clearPendingAction();
+            player.lastItem = useFirst ? use : on;
+            player.lastSlot = useFirst ? useSlot : onSlot;
+            player.lastUseItem = useFirst ? on : use;
+            player.lastUseSlot = useFirst ? onSlot : useSlot;
+            player.executeScript(ScriptRunner.init(script, player), true);
+            return true;
+        }
+        return false;
+    }
+
+    // answer "What would you like to make?" or the smithing window for the script; true when it did
+    private answer(player: Player, s: Session): boolean {
+        const c = s.choice;
+        if (!c) return false;
+        if (c.resume !== undefined && player.activeScript && player.activeScript.execution === ScriptState.PAUSEBUTTON) {
+            const com = player.resumeButtons[c.resume];
+            s.choice = null;
+            if (com === undefined || com === -1) return false;
+            player.lastCom = com;
+            player.executeScript(player.activeScript, true, true);
+            return true;
+        }
+        if (c.smith !== undefined && player.containsModalInterface() && !player.delayed) {
+            s.choice = null;
+            const com = Component.getId('smithing:column1');
+            const script = com === -1 ? null : ScriptProvider.getByTrigger(ServerTriggerType.INV_BUTTON3, com, -1);
+            if (!script) return false;
+            player.lastItem = c.smith;
+            player.executeScript(ScriptRunner.init(script, player), true);
+            return true;
+        }
+        return false;
+    }
+
+    // at the bank: keep the tool, put the rest away (coins and runes stay), take as many sets of ingredients as fit
+    private bankForRecipe(player: Player, s: Session): boolean {
+        const r = s.recipe!;
+        const inv = player.getInventory(InvType.INV);
+        const bank = this.bankInv(player);
+        const bankId = InvType.getId('bank');
+        if (!inv || !bank) return false;
+        let keptTool = r.tool === -1 || this.total(player.getInventory(InvType.WORN), r.tool) > 0;
+        for (let slot = 0; slot < inv.capacity; slot++) {
+            const item = inv.items[slot];
+            if (!item) continue;
+            if (item.id === r.tool && !keptTool) {
+                keptTool = true;
+                continue;
+            }
+            if (ObjType.get(item.id).stackable && !r.products.includes(item.id) && !r.inputs.some(i => i.obj === item.id)) continue;
+            const added = this.deposit(player, item.id, item.count, slot);
+            if (s.gainedById.has(item.id)) s.banked += added;
+        }
+        if (!keptTool) {
+            if (this.total(bank, r.tool) === 0) {
+                this.stop(player, `you don't have ${this.article(r.tool)} in your bag or your bank.`);
+                return false;
+            }
+            player.invDel(bankId, r.tool, 1);
+            player.invAdd(InvType.INV, r.tool, 1);
+        }
+        const per = r.inputs.reduce((n, i) => n + (ObjType.get(i.obj).stackable ? 0 : i.count), 0) || 1;
+        let n = Math.floor(inv.freeSlotCount / per);
+        for (const i of r.inputs) n = Math.min(n, Math.floor(this.total(bank, i.obj) / i.count));
+        if (n <= 0) {
+            const made = [...s.gainedById.entries()].filter(([id]) => r.products.includes(id)).reduce((t, [, c]) => t + c, 0);
+            this.stop(player, made > 0 ? `out of ${r.what}. Made ${made} this run.` : `you don't have ${r.what} in your bag or your bank.`);
+            return false;
+        }
+        for (const i of r.inputs) {
+            player.invDel(bankId, i.obj, n * i.count);
+            player.invAdd(InvType.INV, i.obj, n * i.count);
+        }
+        s.keep = new Set(r.tool !== -1 ? [r.tool] : []);
+        s.note = '';
+        return true;
+    }
+
+    // ---- spells: the best attack spell there are runes for (a staff counts as endless runes of its kind)
+    private spells: Spell[] | null = null;
+    private staffs: Map<number, number> | null = null;
+
+    private allSpells(): Spell[] {
+        if (this.spells) return this.spells;
+        const list: Spell[] = [];
+        this.staffs = new Map();
+        const table = DbTableType.getId('magic_spell_table');
+        const col = (name: string) => DbTableType.get(table)?.columnNames.indexOf(name) ?? -1;
+        if (table !== -1) {
+            const cCom = col('spellcom');
+            const cName = col('name');
+            const cLevel = col('levelrequired');
+            const cRunes = col('runesrequired');
+            const cHit = col('maxhit');
+            for (const row of DbRowType.getInTable(table)) {
+                const com = row.columnValues[cCom]?.[0] as number | undefined;
+                const hit = row.columnValues[cHit]?.[0] as number | undefined;
+                if (com === undefined || !hit) continue;
+                const values = (row.columnValues[cRunes] ?? []) as number[];
+                const runes: [number, number][] = [];
+                for (let i = 0; i + 1 < values.length; i += 2) if (values[i] !== undefined && values[i] !== -1 && values[i] !== null) runes.push([values[i], values[i + 1]]);
+                list.push({ com, name: String(row.columnValues[cName]?.[0] ?? 'Spell'), level: (row.columnValues[cLevel]?.[0] as number) ?? 1, runes });
+            }
+        }
+        const staffTable = DbTableType.getId('magic_staff_table');
+        if (staffTable !== -1) {
+            const cols = DbTableType.get(staffTable)!.columnNames;
+            for (const row of DbRowType.getInTable(staffTable)) {
+                const rune = row.columnValues[cols.indexOf('rune')]?.[0] as number | undefined;
+                if (rune === undefined) continue;
+                for (const staff of (row.columnValues[cols.indexOf('staff')] ?? []) as number[]) this.staffs.set(staff, rune);
+            }
+        }
+        list.sort((a, b) => b.level - a.level);
+        this.spells = list;
+        return list;
+    }
+
+    private spellFor(player: Player, withBank: boolean): Spell | null {
+        const inv = player.getInventory(InvType.INV);
+        const bank = withBank ? this.bankInv(player) : null;
+        const worn = player.getInventory(InvType.WORN);
+        const free = new Set<number>();
+        this.allSpells();
+        if (worn) for (const item of worn.items) if (item && this.staffs!.has(item.id)) free.add(this.staffs!.get(item.id)!);
+        const level = player.baseLevels[PlayerStat.MAGIC];
+        return this.allSpells().find(sp => sp.level <= level && sp.runes.every(([rune, n]) => free.has(rune) || this.total(inv, rune) + this.total(bank, rune) >= n)) ?? null;
+    }
+
+    private takeRunes(player: Player, s: Session): void {
+        const bank = this.bankInv(player);
+        const bankId = InvType.getId('bank');
+        if (!bank) return;
+        const runes = new Set<number>();
+        for (const sp of this.allSpells()) for (const [rune] of sp.runes) runes.add(rune);
+        for (const rune of runes) {
+            const n = this.total(bank, rune);
+            if (n <= 0) continue;
+            player.invDel(bankId, rune, n);
+            player.invAdd(InvType.INV, rune, n);
+            s.keep.add(rune);
+        }
+    }
+
+    // ---- fights: pick up what the monster dropped for you
+    private findLoot(player: Player, s: Session): Obj | null {
+        const inv = player.getInventory(InvType.INV);
+        let best: Obj | null = null;
+        let bestDist = Infinity;
+        const r = 8;
+        for (let zx = (player.x - r) & ~7; zx <= player.x + r; zx += 8) {
+            for (let zz = (player.z - r) & ~7; zz <= player.z + r; zz += 8) {
+                for (const obj of World.gameMap.getZone(zx, zz, player.level).getAllObjsSafe()) {
+                    if (!obj.isActive || obj.receiver64 !== player.hash64) continue;
+                    if ((s.lootTries.get(obj) ?? 0) >= 3) continue;
+                    const type = ObjType.get(obj.type);
+                    if (/bones/i.test(type.name ?? '')) continue; // bones are on their way out of the game
+                    if (inv && inv.freeSlotCount === 0 && !(type.stackable && this.total(inv, obj.type) > 0)) continue;
+                    const d = CoordGrid.distanceTo(player, obj);
+                    if (d <= r && d < bestDist) {
+                        best = obj;
+                        bestDist = d;
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     stop(player: Player, reason: string): void {
@@ -448,6 +826,9 @@ class AutoPlayManager {
             return;
         }
 
+        // "What would you like to make?" and the smithing window: answer for the script
+        if (s.recipe && this.answer(player, s)) return;
+
         // level-up and other dialogues pause skilling; close them after a moment
         if (player.containsModalInterface() && s.phase !== 'banking' && s.phase !== 'walking') {
             if (++s.modalTicks >= 3) {
@@ -510,9 +891,14 @@ class AutoPlayManager {
     }
 
     private work(player: Player, s: Session): void {
+        if (s.recipe) {
+            this.makeWork(player, s);
+            return;
+        }
         if (s.idleTicks < 2) return; // let the last action settle
 
         // judge the action that just ended
+        if (s.lastTarget instanceof Npc && !s.lastTarget.isActive) s.killTick = World.currentTick;
         if (s.lastTarget) {
             const xp = totalXp(player);
             if (xp > s.xpAtAction || s.gained > s.itemsAtAction) {
@@ -565,6 +951,34 @@ class AutoPlayManager {
             s.walkGoal = null;
             return;
         }
+
+        const t = s.settings.target;
+        if (t.spell && !this.spellFor(player, false)) {
+            if (!this.spellFor(player, true)) {
+                this.stop(player, "you're out of runes for any attack spell.");
+                return;
+            }
+            s.note = 'Getting runes from the bank';
+            s.phase = 'to_bank';
+            s.walkGoal = null;
+            s.stuck = 0;
+            this.toBank(player, s);
+            return;
+        }
+        if (s.settings.loot && t.kind === 'npc' && this.isFight(t)) {
+            if (World.currentTick - s.killTick < 3) return; // the drop lands a moment after the kill
+            const drop = this.findLoot(player, s);
+            if (drop) {
+                s.lootTries.set(drop, (s.lootTries.get(drop) ?? 0) + 1);
+                player.clearPendingAction();
+                player.setInteraction(Interaction.ENGINE, drop, ServerTriggerType.APOBJ3);
+                player.pathToTarget();
+                s.note = `Picking up ${(ObjType.get(drop.type).name ?? 'loot').toLowerCase()}`;
+                s.idleTicks = 0;
+                return;
+            }
+        }
+        s.note = '';
 
         const target = this.findTarget(player, s);
         if (!target && s.settings.goal && s.idleTicks > 8 && [...s.bad].some(e => Math.max(Math.abs(e.x - s.homeX), Math.abs(e.z - s.homeZ)) <= s.settings.radius)) {
@@ -629,14 +1043,27 @@ class AutoPlayManager {
             for (const npc of this.npcsAround(s.level, s.homeX, s.homeZ, radius)) {
                 if (npc.delayed) continue;
                 const type = NpcType.get(npc.type);
-                if (/^attack/i.test(t.label) && npc.target instanceof Player && npc.target !== player) continue;
+                if (this.isFight(t) && npc.target instanceof Player && npc.target !== player) continue;
                 consider(npc, type.name, type.op);
             }
         }
         return best;
     }
 
+    private isFight(t: AutoTarget): boolean {
+        return t.kind === 'npc' && (t.spell === true || /^attack/i.test(t.label));
+    }
+
     private interact(player: Player, target: Loc | Npc, t: AutoTarget): void {
+        if (t.spell && target instanceof Npc) {
+            const spell = this.spellFor(player, false);
+            if (spell) {
+                player.clearPendingAction();
+                player.setInteraction(Interaction.ENGINE, target, ServerTriggerType.APNPCT, spell.com);
+                player.pathToTarget();
+                return;
+            }
+        }
         const mode = (target instanceof Loc ? ServerTriggerType.APLOC1 : ServerTriggerType.APNPC1) + (t.op - 1);
         player.clearPendingAction();
         player.setInteraction(Interaction.ENGINE, target, mode);
@@ -738,7 +1165,16 @@ class AutoPlayManager {
         }
         const bankInv = InvType.getId('bank');
         const inv = player.getInventory(InvType.INV);
-        if (s.activity) {
+        if (s.recipe) {
+            const ok = this.bankForRecipe(player, s);
+            s.prevCounts = this.countAll(player);
+            player.closeModal();
+            if (ok) {
+                s.phase = 'working';
+                s.idleTicks = 0;
+            }
+            return;
+        } else if (s.activity) {
             this.bankForGoal(player, s);
         } else if (inv && bankInv !== -1) {
             for (let slot = 0; slot < inv.capacity; slot++) {
@@ -747,6 +1183,7 @@ class AutoPlayManager {
                 const added = this.deposit(player, item.id, item.count, slot);
                 s.banked += added;
             }
+            if (s.settings.target.spell) this.takeRunes(player, s);
         }
         s.prevCounts = this.countAll(player);
         player.closeModal();
@@ -819,7 +1256,7 @@ class AutoPlayManager {
         // safety: stop while there's still time to eat or run (fighting goes down to 30%, anything else 50%)
         const hp = player.levels[PlayerStat.HITPOINTS];
         const max = player.baseLevels[PlayerStat.HITPOINTS];
-        const fighting = st.target.kind === 'npc' && /^attack/i.test(st.target.label);
+        const fighting = this.isFight(st.target);
         if (hp * 10 < max * (fighting ? 3 : 5)) return `health is low (${hp}/${max}). Eat or get to safety.`;
         // a sudden jump means a teleport or a death
         if (s.lastX !== -1 && Math.max(Math.abs(player.x - s.lastX), Math.abs(player.z - s.lastZ)) > 12) return 'you were moved (teleported or died).';
@@ -1088,17 +1525,6 @@ class AutoPlayManager {
             if (!type.name || op === -1 || type.vislevel <= 0 || monsters.has(type.name)) continue;
             monsters.set(type.name, { level: type.vislevel, op: op + 1 });
         }
-        const IRREGULAR: Record<string, string> = { man: 'men', woman: 'women', wolf: 'wolves', tuna: 'tuna', trout: 'trout', pike: 'pike', salmon: 'salmon', swordfish: 'swordfish' };
-        const plural = (n: string) => {
-            const lower = n.toLowerCase();
-            const last = lower.split(' ').pop()!;
-            const head = lower.slice(0, lower.length - last.length);
-            if (IRREGULAR[last]) return head + IRREGULAR[last];
-            if (/s$/.test(last)) return lower;
-            if (/(sh|ch|x)$/.test(last)) return `${lower}es`;
-            if (/[^aeiou]y$/.test(last)) return `${lower.slice(0, -1)}ies`;
-            return `${lower}s`;
-        };
         const lower = (n: string) => n.toLowerCase();
         const defs: ScriptDef[] = [];
         for (const a of acts) {
@@ -1109,8 +1535,20 @@ class AutoPlayManager {
             else name = `${a.opName} ${plural((ObjType.get(a.products[0]).name ?? 'fish').replace(/^Raw /i, ''))}`;
             defs.push({ id: `${a.skill}:${a.name}:${a.op}`, name, skill: a.skill, stat: SKILL_STAT[a.skill], level: a.level, activity: a });
         }
+        // making things: only where the range, furnace or anvil is on the map
+        const stations = new Set<Station>();
+        for (const loc of this.locsAround(player.level, player.x, player.z, 260)) {
+            const type = LocType.get(loc.type);
+            for (const st of ['range', 'furnace', 'anvil'] as Station[]) if (isStation(st, type)) stations.add(st);
+        }
+        const fish = acts.filter(a => a.skill === 'Fishing').flatMap(a => a.products);
+        for (const r of allRecipes(fish)) {
+            if (r.station && !stations.has(r.station)) continue;
+            defs.push({ id: r.id, name: r.name, skill: r.skill, stat: r.hudStat, level: r.level, recipe: r });
+        }
         for (const [n, m] of monsters) defs.push({ id: `Fight:${n}`, name: `Fight ${plural(n)}`, skill: 'Combat', stat: PlayerStat.ATTACK, level: m.level, npc: { name: n, op: m.op } });
-        const order = ['Woodcutting', 'Mining', 'Fishing', 'Combat'];
+        for (const [n, m] of monsters) defs.push({ id: `Magic:${n}`, name: `Cast spells at ${plural(n)}`, skill: 'Magic', stat: PlayerStat.MAGIC, level: m.level, npc: { name: n, op: m.op }, spell: true });
+        const order = ['Woodcutting', 'Mining', 'Fishing', 'Cooking', 'Smithing', 'Crafting', 'Combat', 'Magic'];
         defs.sort((a, b) => order.indexOf(a.skill) - order.indexOf(b.skill) || a.level - b.level || a.name.localeCompare(b.name));
         this.scripts = defs;
         return defs;
@@ -1130,7 +1568,22 @@ class AutoPlayManager {
                     return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: false, ready: false, note: `No ${(ObjType.get(a.bait).name ?? 'bait').toLowerCase()} in bag or bank` };
                 return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: false, ready: true, note: `${a.skill} ${a.level}+` };
             }
+            if (d.recipe) {
+                const r = d.recipe;
+                const base = { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: r.level };
+                if (player.baseLevels[r.stat] < r.level) return { ...base, locked: true, ready: false, note: `Needs ${r.skill} ${r.level}` };
+                if (r.tool !== -1 && !this.owned(player, r.tool)) return { ...base, locked: false, ready: false, note: `No ${(ObjType.get(r.tool).name ?? 'tool').toLowerCase()} in bag or bank` };
+                const n = this.sets(player, r, true);
+                if (n === 0) return { ...base, locked: false, ready: false, note: `No ${r.what} in bag or bank` };
+                return { ...base, locked: false, ready: true, note: `${n} to use · ${r.skill} ${r.level}+` };
+            }
             const strong = d.level > combat + 4;
+            if (d.spell) {
+                const spell = this.spellFor(player, true);
+                if (strong) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: true, ready: false, note: `Level ${d.level}, too strong for you` };
+                if (!spell) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: false, ready: false, note: 'No runes for an attack spell in bag or bank' };
+                return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: false, ready: true, note: `Level ${d.level} monster · ${spell.name}` };
+            }
             return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: strong, ready: !strong, note: strong ? `Level ${d.level}, too strong for you` : `Level ${d.level} monster` };
         });
     }
@@ -1147,7 +1600,7 @@ class AutoPlayManager {
         const xp = [];
         for (let i = 0; i < player.stats.length; i++) {
             const gained = player.stats[i] - s.startXp[i];
-            if (gained <= 0) continue;
+            if (gained <= 0 || HIDDEN_STATS.has(i)) continue;
             const perHour = (gained / seconds) * 3600;
             const level = getLevelByExp(player.stats[i]);
             const toLevel = level >= 99 ? 0 : getExpByLevel(level + 1) - player.stats[i];

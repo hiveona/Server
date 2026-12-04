@@ -3013,3 +3013,9 @@ p.hud-skill-info {
     box-shadow: none;
     text-align: center;
 }
+
+/* the Pick up loot switch above the fight scripts */
+#hud .hud-task-toggle[aria-pressed='false'] .hud-task-go {
+    background: #6d5d47;
+    color: var(--ink);
+}
