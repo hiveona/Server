@@ -183,7 +183,8 @@ for (const song of fs.readdirSync('data/pack/client/songs')) {
     fs.copyFileSync(`data/pack/client/songs/${song}`, path.join(CACHE, 'songs', song));
 }
 
-fs.cpSync('public/client', path.join(OUT, 'client'), { recursive: true });
+// dev.js is the debug client for the Node server (view/dev.ejs); phones don't need it
+fs.cpSync('public/client', path.join(OUT, 'client'), { recursive: true, filter: src => path.basename(src) !== 'dev.js' });
 
 // ---- 4. the page ----
 
