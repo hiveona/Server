@@ -94,6 +94,7 @@ type Session = {
     // fights: drops tried and given up on
     lootTries: Map<Obj, number>;
     killTick: number; // when the last monster died, to give its drop a moment to land
+    bankTries: number; // booth taps that didn't open the bank (a shut door on the way)
 };
 
 // a combat spell from the game's spell table
@@ -367,7 +368,8 @@ class AutoPlayManager {
             choice: null,
             doors: new Map(),
             lootTries: new Map(),
-            killTick: -1
+            killTick: -1,
+            bankTries: 0
         };
     }
 
@@ -507,6 +509,11 @@ class AutoPlayManager {
     private openDoor(player: Player, s: Session, station: Station): boolean {
         const loc = this.findStation(player, station);
         if (!loc || CoordGrid.distanceTo(player, loc) <= 1) return false;
+        return this.openDoorNear(player, s, loc);
+    }
+
+    // open the closed door or gate nearest a loc (a station or a bank booth); true when it tried one
+    private openDoorNear(player: Player, s: Session, loc: Loc): boolean {
         let best: Loc | null = null;
         let bestDist = Infinity;
         let op = -1;
@@ -1155,14 +1162,28 @@ class AutoPlayManager {
     }
 
     private bank(player: Player, s: Session): void {
-        const booth = this.findBooth(player);
-        if (!booth || CoordGrid.distanceTo(player, booth) > 2) {
-            if (++s.bankWait > 6) {
+        // bank only once the booth has really opened the bank window, like a player has to;
+        // standing next to the booth on the wrong side of a wall doesn't count
+        if (!player.containsModalInterface()) {
+            if (++s.bankWait < 3) return;
+            s.bankWait = 0;
+            const booth = this.findBooth(player);
+            if (booth && CoordGrid.distanceTo(player, booth) <= 12 && ++s.bankTries <= 4 && this.openDoorNear(player, s, booth)) {
+                // most likely "I can't reach that!": open the way in, then try the booth again
                 s.phase = 'to_bank';
                 s.walkGoal = null;
+                return;
             }
+            if (s.bankTries > 4 || (booth && CoordGrid.distanceTo(player, booth) <= 12)) {
+                this.stop(player, "can't get to the bank booth. Something is in the way.");
+                return;
+            }
+            s.phase = 'to_bank';
+            s.walkGoal = null;
             return;
         }
+        s.bankTries = 0;
+        s.bankWait = 0;
         const bankInv = InvType.getId('bank');
         const inv = player.getInventory(InvType.INV);
         if (s.recipe) {
