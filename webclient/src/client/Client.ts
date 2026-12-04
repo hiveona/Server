@@ -892,15 +892,24 @@ export class Client extends GameShell {
                 distance[x] = (offset * sin) >> 16;
             }
 
-            // custom: precompute visibility for the whole zoom range so zooming never shows holes
-            World3D.init(512, 334, 500, 800, distance, [GameShell.CAMERA_ZOOM_MIN, 1, GameShell.CAMERA_ZOOM_MAX]);
-            // custom: view distance setting, saved by the page (web/fx.js) and changed live through setViewDistance
+            // custom: view distance, saved by the page (web/fx.js); set before init so the table is built once
             try {
                 World3D.setDrawRadius(Number(localStorage.getItem('singleplayer.viewDistance')) || World3D.MIN_DRAW_RADIUS);
             } catch {
                 /* storage unavailable */
             }
-            (globalThis as unknown as { setViewDistance: (tiles: number) => void }).setViewDistance = (tiles: number): void => World3D.setDrawRadius(tiles);
+            // custom: precompute visibility for the whole zoom range so zooming never shows holes
+            World3D.init(512, 334, 500, 800, distance, [GameShell.CAMERA_ZOOM_MIN, 1, 1.5, 2, 2.5, 3, GameShell.CAMERA_ZOOM_MAX]);
+            // custom: view distance setting, saved by the page (web/fx.js) and changed live through setViewDistance
+            const applyZoomLimit = (): void => {
+                GameShell.cameraZoomLimit = World3D.zoomLimit;
+                this.setZoom(this.cameraZoom);
+            };
+            applyZoomLimit();
+            (globalThis as unknown as { setViewDistance: (tiles: number) => void }).setViewDistance = (tiles: number): void => {
+                World3D.setDrawRadius(tiles);
+                applyZoomLimit();
+            };
             WordFilter.unpack(wordenc);
         } catch (err) {
             this.errorLoading = true;

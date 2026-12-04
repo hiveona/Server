@@ -68,7 +68,8 @@ export default abstract class GameShell {
 
     // custom: camera input shared with Client.updateOrbitCamera / drawScene
     static readonly CAMERA_ZOOM_MIN: number = 0.7;
-    static readonly CAMERA_ZOOM_MAX: number = 2.0;
+    static readonly CAMERA_ZOOM_MAX: number = 3.5; // the furthest out any view distance allows
+    static cameraZoomLimit: number = 2.0; // how far out the current view distance allows (World3D.zoomLimit)
     static readonly LONG_PRESS_MS: number = 300;
     static readonly TAP_SLOP_PX: number = 10; // screen px a finger may wobble and still count as a tap/hold
     protected cameraDragYaw: number = 0; // pending yaw from finger drag, applied next logic tick
@@ -537,7 +538,7 @@ export default abstract class GameShell {
         }
     }
 
-    private onfocus(e: FocusEvent) {
+    private onfocus(_e: FocusEvent) {
         this.hasFocus = true;
         this.redrawScreen = true;
         this.refresh();
@@ -547,7 +548,7 @@ export default abstract class GameShell {
         }
     }
 
-    private onblur(e: FocusEvent) {
+    private onblur(_e: FocusEvent) {
         this.hasFocus = false;
 
         // CUSTOM: taken from later versions, releases all keys
@@ -798,8 +799,8 @@ export default abstract class GameShell {
         this.touching = wasTouching; // onmousedown clears it
     }
 
-    private setZoom(zoom: number) {
-        this.cameraZoom = Math.max(GameShell.CAMERA_ZOOM_MIN, Math.min(GameShell.CAMERA_ZOOM_MAX, zoom));
+    protected setZoom(zoom: number) {
+        this.cameraZoom = Math.max(GameShell.CAMERA_ZOOM_MIN, Math.min(GameShell.cameraZoomLimit, zoom));
         try {
             localStorage.setItem('cameraZoom', this.cameraZoom.toFixed(3));
         } catch (_) {
