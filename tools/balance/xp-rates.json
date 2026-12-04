@@ -1,0 +1,41 @@
+[
+  {
+    "case": "Cooking 1, shrimps",
+    "started": true,
+    "minutes": 10,
+    "stoppedEarly": null,
+    "restarts": 3,
+    "xpPerHour": 12228,
+    "endLevel": 13,
+    "gained": {
+      "COOKING": 2040,
+      "HERBLORE": 2040
+    }
+  },
+  {
+    "case": "Cooking 20, trout",
+    "started": true,
+    "minutes": 10,
+    "stoppedEarly": null,
+    "restarts": 5,
+    "xpPerHour": 26250,
+    "endLevel": 26,
+    "gained": {
+      "COOKING": 4375,
+      "HERBLORE": 4375
+    }
+  },
+  {
+    "case": "Cooking 40, lobster",
+    "started": true,
+    "minutes": 10,
+    "stoppedEarly": null,
+    "restarts": 5,
+    "xpPerHour": 45000,
+    "endLevel": 41,
+    "gained": {
+      "COOKING": 7500,
+      "HERBLORE": 7500
+    }
+  }
+]
