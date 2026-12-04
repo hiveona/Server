@@ -154,22 +154,6 @@ weight=12g
 members=yes
 tradeable=no
 
-[cavewitchcat]
-name=Witches cat
-desc=A cat.
-model=model_3006_obj
-recol1s=15855
-recol1d=4228
-2dxof=13
-2dyof=21
-2dzoom=880
-2dyan=152
-2dzan=1940
-2dxan=32
-weight=1200g
-members=yes
-tradeable=no
-
 [ibandoll]
 name=Doll of iban
 desc=A simple doll with Iban's likeness.

@@ -57,14 +57,6 @@ blockwalk=no
 category=jungle_tree
 param=next_loc_stage,junglestump_kharazi
 
-[kharazi_jungle_palm]
-name=Jungle Palm
-desc=A leafy jungle palm, dense foliage.
-model=model_loc_1313
-width=3
-length=2
-mapscene=5
-
 [kharazi_jungle_tree1]
 name=Jungle Tree
 desc=Home to many unusual creatures.
@@ -121,15 +113,6 @@ category=jungle_bush
 param=next_loc_stage,kharazi_jungle_plant1_slashed
 
 [kharazi_jungle_plant1_slashed]
-name=Slashed bush
-desc=A jungle bush that has been chopped down.
-model=model_loc_2894
-mapscene=5
-blockwalk=no
-recol1s=5504
-recol1d=736
-
-[kharazi_jungle_plant2_slashed]
 name=Slashed bush
 desc=A jungle bush that has been chopped down.
 model=model_loc_2894
@@ -323,19 +306,6 @@ model=model_loc_2912
 [inac_lglockpickgatebottomr]
 model=model_loc_2913
 
-[legends_cave_entrance_3]
-name=Cave Entrance
-desc=A dark cave entrance leading to the surface.
-model=model_loc_2
-width=4
-length=2
-op1=Enter
-
-[shaman_cave_crevice_in]
-model=model_loc_1418
-sharelight=yes
-hillskew=yes
-
 [shaman_cave_crevice]
 name=Crevice
 desc=A large crack in the wall.
@@ -485,21 +455,6 @@ active=yes
 length=2
 width=2
 
-[skullcavebarrel]
-name=Barrel
-desc=Strangely, there's a locked barrel here, I wonder what's inside.
-model=model_loc_362
-op1=Smash
-recol1s=8456
-recol1d=15459
-
-[skullcavebarrel_breaking]
-model=model_loc_672
-anim=barrel
-hasalpha=yes
-blockwalk=no
-active=no
-
 [lg_winchdown_norope]
 name=Winch
 desc=A large scaffold platform most likely used for lifting and lowering heavy items.
@@ -571,24 +526,6 @@ recol3s=32767
 recol3d=13378
 recol4s=7360
 recol4d=31554
-
-[lg_dressed_table]
-name=Table
-desc=A wonderfully dressed table.
-model=model_loc_625
-width=2
-retex1s=darkwood
-retex1d=wood2
-recol2s=6309
-recol2d=4228
-
-[lgwaterpool]
-name=Sacred water
-desc=Sparkling sacred water straight from the source.
-model=model_loc_42
-shadow=no
-hillskew=yes
-op1=Look
 
 [sacred_water]
 name=Water Pool
@@ -812,16 +749,6 @@ op1=Search
 recol1s=7488
 recol1d=31050
 
-[cavewall_face1_hce]
-model=model_loc_2967
-sharelight=yes
-hillskew=yes
-
-[cavewall_face1_hcf]
-model=model_loc_2968
-sharelight=yes
-hillskew=yes
-
 [heart_recess_empty]
 name=Recess
 desc=It looks like a strangly shaped depression in the rock.
@@ -844,43 +771,9 @@ active=yes
 op1=Walk-through
 op2=Look
 
-[lgboulder_source1]
-name=Boulder
-desc=A huge lump of rock.
-model=model_loc_2919
-width=2
-length=2
-mapscene=11
-op1=Smash-to-bits
-
-[lgboulder_source2]
-name=Boulder
-desc=A huge lump of rock.
-model=model_loc_2919
-width=2
-length=2
-mapscene=11
-op1=Smash-to-bits
-
-[lgboulder_source3]
-name=Boulder
-desc=A huge lump of rock.
-model=model_loc_2919
-width=2
-length=2
-mapscene=11
-op1=Smash-to-bits
-
 [kharazi_bamboo_tree_base_leafy]
 name=Leafy Palm Tree
 desc=This tree is particularly leafy.
 model=model_loc_1326
 mapscene=0
 op1=Shake
-
-[kharazi_bamboo_tree_inac]
-name=Leafy Palm Tree
-desc=This tree is particularly leafy.
-model=model_loc_1326
-mapscene=0
-

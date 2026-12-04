@@ -78,40 +78,6 @@ womanwear2=model_450_obj_wear
 iop2=Wear
 weight=7g
 
-[blessedsnake]
-name=Unholy symbol
-desc=An unholy symbol of Zamorak.
-cost=200
-members=yes
-model=model_2670_obj
-recol1s=25249
-recol1d=24311
-recol2s=13537
-recol2d=32767
-recol3s=8321
-recol3d=32767
-recol4s=31649
-recol4d=24311
-2dyof=-5
-2dzoom=630
-2dyan=120
-2dxan=412
-wearpos=front
-manwear=model_280_obj_wear,0
-manwear2=model_286_obj_wear
-womanwear=model_444_obj_wear,0
-womanwear2=model_450_obj_wear
-iop2=Wear
-weight=7g
-param=stabattack,2
-param=slashattack,2
-param=crushattack,2
-param=magicattack,2
-param=rangeattack,2
-param=prayerbonus,8
-tradeable=no
-
-
 [needle]
 name=Needle
 desc=Used with a thread to make clothes.
@@ -214,23 +180,6 @@ model=model_2552_obj
 2dyan=1872
 2dxan=148
 weight=14g
-
-[woadleaf]
-name=Woad leaf
-desc=A slightly bluish leaf.
-cost=1
-model=model_2819_obj
-recol1s=640
-recol1d=823
-recol2s=448
-recol2d=531
-2dxof=11
-2dyof=4
-2dzoom=1010
-2dyan=300
-2dxan=344
-weight=10g
-stackable=yes
 
 [bronzecraftwire]
 name=Bronze wire
