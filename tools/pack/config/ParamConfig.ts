@@ -21,7 +21,7 @@ const stats: (string | null)[] = [
     'herblore',
     'agility',
     'thieving',
-    'slayer',
+    'carpentry',
     'farming',
     'runecraft'
 ];

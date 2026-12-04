@@ -103,6 +103,7 @@ const LOC = {
     sandPit: 2645,
     flax: 2646,
     stalls: [2561, 635, 2560, 2563, 2565, 2564, 2562], // baker, tea, silk, fur, silver, spice, gem
+    plot: 3393, // Farming plot (worldgen/configs/farming.loc)
     // worldgen/configs/skills.loc
     agilityWall: 3388,
     agilityNet: 3389,
@@ -221,6 +222,7 @@ const NPC = {
     warden: 1037,
     champion: 1038,
     hesper: 1039,
+    wren: 1041,
     sorrel: 1040,
     tanner: 804,
     chaosDruid: 181
@@ -2081,6 +2083,20 @@ const shoreShape = (x: number, z: number): string | null => {
     stock(NPC.deepfish, 7, 24, (x, z) => dist(x, z) > 0.55);
 }
 
+const plotAt: P[] = [];
+// Farming: four plots on a patch of tilled ground outside Thornby, and Wren who sells the seeds
+// (worldgen/scripts/farming.rs2). Placed last so nothing else on the island moves.
+{
+    const [px, pz] = findSite('Thornby farm', THORNBY[0] - 4, THORNBY[1] + 16, 4);
+    for (const ox of [-5, -2, 1, 4]) {
+        for (let tx = 0; tx < 2; tx++) for (let tz = 0; tz < 2; tz++) pave(px + ox + tx, pz - 1 + tz, FLOOR.road); // tilled earth
+        sprop(px + ox, pz - 1, LOC.plot, 0, 2, 2);
+        plotAt.push([px + ox, pz - 1]);
+    }
+    sfolk(px, pz + 3, NPC.wren);
+    poi('farm', px, pz, 'Thornby farm');
+}
+
 // remove any old generated squares first
 for (const f of fs.readdirSync(MAPS_DIR)) {
     const m = /^m(\d+)_(\d+)\.jm2$/.exec(f);
@@ -2135,6 +2151,8 @@ fs.writeFileSync(
         ...Object.entries(TELEPORTS).map(([name, [dx, dz]]) => `^wm_tele_${name} = ${coord(C + dx, C + dz)}`),
         `^wm_course2 = ${coord(C + courseAt[1][0], C + courseAt[1][1])}`,
         `^wm_course3 = ${coord(C + courseAt[2][0], C + courseAt[2][1])}`,
+        '// Farming: the four Thornby plots (worldgen/scripts/farming.rs2)',
+        ...plotAt.map(([x, z], i) => `^wm_plot${i + 1} = ${coord(C + x, C + z)}`),
         ''
     ].join('\n')
 );

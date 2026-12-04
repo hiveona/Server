@@ -1,0 +1,226 @@
+// Farming seeds for the Thornby plots (worldgen/scripts/farming.rs2)
+
+[wm_seed_potato]
+name=Potato seed
+desc=Plant this in a farming plot. Farming level 1.
+cost=4
+model=model_2381_obj
+recol1s=4232
+recol1d=5056
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_onion]
+name=Onion seed
+desc=Plant this in a farming plot. Farming level 5.
+cost=5
+model=model_2381_obj
+recol1s=4232
+recol1d=9152
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_cabbage]
+name=Cabbage seed
+desc=Plant this in a farming plot. Farming level 7.
+cost=6
+model=model_2381_obj
+recol1s=4232
+recol1d=22416
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_flax]
+name=Flax seed
+desc=Plant this in a farming plot. Farming level 12.
+cost=10
+model=model_2381_obj
+recol1s=4232
+recol1d=41862
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_wheat]
+name=Wheat seed
+desc=Plant this in a farming plot. Farming level 15.
+cost=12
+model=model_2381_obj
+recol1s=4232
+recol1d=8128
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_guam]
+name=Guam seed
+desc=Plant this in a farming plot. Farming level 20.
+cost=25
+model=model_2381_obj
+recol1s=4232
+recol1d=20520
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_marrentill]
+name=Marrentill seed
+desc=Plant this in a farming plot. Farming level 26.
+cost=40
+model=model_2381_obj
+recol1s=4232
+recol1d=24618
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_tarromin]
+name=Tarromin seed
+desc=Plant this in a farming plot. Farming level 32.
+cost=60
+model=model_2381_obj
+recol1s=4232
+recol1d=28714
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_harralander]
+name=Harralander seed
+desc=Plant this in a farming plot. Farming level 38.
+cost=90
+model=model_2381_obj
+recol1s=4232
+recol1d=16424
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_ranarr]
+name=Ranarr seed
+desc=Plant this in a farming plot. Farming level 44.
+cost=150
+model=model_2381_obj
+recol1s=4232
+recol1d=38440
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_irit]
+name=Irit seed
+desc=Plant this in a farming plot. Farming level 52.
+cost=220
+model=model_2381_obj
+recol1s=4232
+recol1d=4136
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_avantoe]
+name=Avantoe seed
+desc=Plant this in a farming plot. Farming level 58.
+cost=300
+model=model_2381_obj
+recol1s=4232
+recol1d=61480
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_kwuarm]
+name=Kwuarm seed
+desc=Plant this in a farming plot. Farming level 65.
+cost=400
+model=model_2381_obj
+recol1s=4232
+recol1d=51240
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_cadantine]
+name=Cadantine seed
+desc=Plant this in a farming plot. Farming level 72.
+cost=550
+model=model_2381_obj
+recol1s=4232
+recol1d=45100
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g
+
+[wm_seed_dwarfweed]
+name=Dwarf weed seed
+desc=Plant this in a farming plot. Farming level 80.
+cost=700
+model=model_2381_obj
+recol1s=4232
+recol1d=8226
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g

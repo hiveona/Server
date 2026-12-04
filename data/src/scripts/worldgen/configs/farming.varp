@@ -1,0 +1,13 @@
+// Farming: one varp per Thornby plot, packed as crop + 256 * steps left.
+// Crops grow only while you play: a timer counts the steps down while you are logged in.
+[wm_plot1]
+scope=perm
+
+[wm_plot2]
+scope=perm
+
+[wm_plot3]
+scope=perm
+
+[wm_plot4]
+scope=perm

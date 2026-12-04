@@ -1,0 +1,212 @@
+// Farming: four plots outside Thornby (placed by tools/worldgen/Generate.ts, ^wm_plot1-4) and Wren's seeds.
+// Use a seed on an empty plot to plant it. The crop grows only while you play: a timer counts down every
+// 30 seconds you are logged in.
+// Crop data comes from the wm_crop_* enums (worldgen/configs/farming.enum).
+// Each plot's state is one varp: crop + 256 * steps left.
+
+[opnpc1,wm_wren]
+~chatnpc("<p,happy>Seeds for every plot in Thornby. Plant them, and pick them when they're ready.");
+~openshop_activenpc;
+
+// ---- plot state
+[proc,wm_plot_coord](int $plot)(coord)
+switch_int ($plot) {
+    case 1 : return (^wm_plot1);
+    case 2 : return (^wm_plot2);
+    case 3 : return (^wm_plot3);
+    case 4 : return (^wm_plot4);
+}
+return (null);
+
+[proc,wm_plot_at](coord $coord)(int)
+if ($coord = ^wm_plot1) {
+    return (1);
+}
+if ($coord = ^wm_plot2) {
+    return (2);
+}
+if ($coord = ^wm_plot3) {
+    return (3);
+}
+if ($coord = ^wm_plot4) {
+    return (4);
+}
+return (0);
+
+[proc,wm_plot_get](int $plot)(int)
+switch_int ($plot) {
+    case 1 : return (%wm_plot1);
+    case 2 : return (%wm_plot2);
+    case 3 : return (%wm_plot3);
+    case 4 : return (%wm_plot4);
+}
+return (0);
+
+[proc,wm_plot_set](int $plot, int $crop, int $steps)
+def_int $value = calc($crop + $steps * 256);
+switch_int ($plot) {
+    case 1 : %wm_plot1 = $value;
+    case 2 : %wm_plot2 = $value;
+    case 3 : %wm_plot3 = $value;
+    case 4 : %wm_plot4 = $value;
+}
+
+[proc,wm_plot_crop](int $plot)(int)
+return (calc(~wm_plot_get($plot) % 256));
+
+[proc,wm_plot_steps](int $plot)(int)
+return (calc((~wm_plot_get($plot) / 256) % 65536));
+
+// what the plot looks like: bare soil, a seedling, a growing plant, or the crop ready to pick
+[proc,wm_plot_look](int $plot)(loc)
+def_int $crop = ~wm_plot_crop($plot);
+if ($crop = 0) {
+    return (wm_plot);
+}
+def_int $steps = ~wm_plot_steps($plot);
+if ($steps = 0) {
+    return (enum(int, loc, wm_crop_ready, $crop));
+}
+if (calc($steps * 2) > enum(int, int, wm_crop_steps, $crop)) {
+    return (wm_plot_seedling);
+}
+return (wm_plot_growing);
+
+[proc,wm_plot_show](int $plot)
+def_coord $coord = ~wm_plot_coord($plot);
+if ($coord = null) {
+    return;
+}
+loc_add($coord, ~wm_plot_look($plot), 0, centrepiece_straight, 2000000000);
+
+[proc,wm_farm_growing]()(boolean)
+def_int $plot = 1;
+while ($plot <= 4) {
+    if (~wm_plot_crop($plot) > 0 & ~wm_plot_steps($plot) > 0) {
+        return (true);
+    }
+    $plot = calc($plot + 1);
+}
+return (false);
+
+// on login: show every plot as you left it, and carry on growing
+[proc,wm_farm_login]
+def_int $plot = 1;
+while ($plot <= 4) {
+    ~wm_plot_show($plot);
+    $plot = calc($plot + 1);
+}
+if (~wm_farm_growing = true) {
+    settimer(wm_farm_grow, 50);
+}
+
+// every 30 seconds of play
+[timer,wm_farm_grow]
+def_int $plot = 1;
+while ($plot <= 4) {
+    def_int $crop = ~wm_plot_crop($plot);
+    def_int $steps = ~wm_plot_steps($plot);
+    if ($crop > 0 & $steps > 0) {
+        def_loc $before = ~wm_plot_look($plot);
+        $steps = calc($steps - 1);
+        ~wm_plot_set($plot, $crop, $steps);
+        if (~wm_plot_look($plot) ! $before) {
+            ~wm_plot_show($plot);
+        }
+        if ($steps = 0) {
+            mes("Your <enum(int, string, wm_crop_name, $crop)> in Thornby is ready to harvest.");
+        }
+    }
+    $plot = calc($plot + 1);
+}
+if (~wm_farm_growing = false) {
+    cleartimer(wm_farm_grow);
+}
+
+// ---- inspecting
+[oploc1,wm_plot]
+mes("Good soil, ready for a seed. Wren sells them, just over there.");
+
+[oploc1,wm_plot_seedling] @wm_plot_inspect;
+[oploc1,wm_plot_growing] @wm_plot_inspect;
+
+[label,wm_plot_inspect]
+def_int $plot = ~wm_plot_at(loc_coord);
+def_int $crop = ~wm_plot_crop($plot);
+if ($crop = 0) {
+    return;
+}
+def_int $minutes = calc((~wm_plot_steps($plot) + 1) / 2);
+if ($minutes <= 1) {
+    mes("The <enum(int, string, wm_crop_name, $crop)> is nearly ready.");
+} else {
+    mes("The <enum(int, string, wm_crop_name, $crop)> needs about <tostring($minutes)> more minutes of play.");
+}
+
+// ---- planting: use a seed on an empty plot
+[oplocu,wm_plot]
+def_int $plot = ~wm_plot_at(loc_coord);
+def_int $crop = ~wm_seed_crop(last_useitem);
+if ($plot = 0 | $crop = 0) {
+    mes("Nothing interesting happens.");
+    return;
+}
+def_int $level = enum(int, int, wm_crop_level, $crop);
+if (stat(farming) < $level) {
+    mes("You need a Farming level of <tostring($level)> to plant that.");
+    return;
+}
+inv_del(inv, last_useitem, 1);
+anim(human_pickupfloor, 0);
+def_int $steps = enum(int, int, wm_crop_steps, $crop);
+~wm_plot_set($plot, $crop, $steps);
+~wm_plot_show($plot);
+stat_advance(farming, enum(int, int, wm_crop_plantxp, $crop));
+mes("You plant the <enum(int, string, wm_crop_name, $crop)> seed. It will be ready in about <tostring(calc(($steps + 1) / 2))> minutes of play.");
+settimer(wm_farm_grow, 50);
+
+[proc,wm_seed_crop](obj $seed)(int)
+def_int $crop = 1;
+while ($crop <= 15) {
+    if (enum(int, obj, wm_crop_seed, $crop) = $seed) {
+        return ($crop);
+    }
+    $crop = calc($crop + 1);
+}
+return (0);
+
+// ---- harvesting
+[oploc1,wm_plot_potato] @wm_plot_harvest;
+[oploc1,wm_plot_onion] @wm_plot_harvest;
+[oploc1,wm_plot_cabbage] @wm_plot_harvest;
+[oploc1,wm_plot_flax] @wm_plot_harvest;
+[oploc1,wm_plot_wheat] @wm_plot_harvest;
+[oploc1,wm_plot_herb] @wm_plot_harvest;
+
+[label,wm_plot_harvest]
+def_int $plot = ~wm_plot_at(loc_coord);
+def_int $crop = ~wm_plot_crop($plot);
+if ($crop = 0 | ~wm_plot_steps($plot) > 0) {
+    return;
+}
+def_namedobj $produce = enum(int, namedobj, wm_crop_produce, $crop);
+def_int $min = enum(int, int, wm_crop_min, $crop);
+def_int $max = enum(int, int, wm_crop_max, $crop);
+// a higher level gives a better harvest
+def_int $count = calc($min + random(calc($max - $min + 1)));
+if (stat(farming) >= calc(enum(int, int, wm_crop_level, $crop) + 20)) {
+    $count = calc($count + 1);
+}
+if (inv_freespace(inv) < $count) {
+    mes("You need <tostring($count)> free spaces in your bag to harvest this.");
+    return;
+}
+anim(human_pickupfloor, 0);
+inv_add(inv, $produce, $count);
+~wm_plot_set($plot, 0, 0);
+~wm_plot_show($plot);
+stat_advance(farming, calc(enum(int, int, wm_crop_harvestxp, $crop) * $count));
+mes("You harvest <tostring($count)> x <oc_name($produce)>.");
+
+[advancestat,farming]
+mes("Congratulations, you just advanced a Farming level. Your Farming level is now <tostring(stat_base(farming))>.");

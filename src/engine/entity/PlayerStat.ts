@@ -17,8 +17,8 @@ export const enum PlayerStat {
     HERBLORE,
     AGILITY,
     THIEVING,
-    STAT18,
-    STAT19,
+    CARPENTRY,
+    FARMING,
     RUNECRAFT
 }
 
@@ -41,8 +41,8 @@ export const PlayerStatMap: Map<string, number> = new Map([
     ['HERBLORE', PlayerStat.HERBLORE],
     ['AGILITY', PlayerStat.AGILITY],
     ['THIEVING', PlayerStat.THIEVING],
-    ['STAT18', PlayerStat.STAT18],
-    ['STAT19', PlayerStat.STAT19],
+    ['CARPENTRY', PlayerStat.CARPENTRY],
+    ['FARMING', PlayerStat.FARMING],
     ['RUNECRAFT', PlayerStat.RUNECRAFT],
 ]);
 
@@ -51,8 +51,8 @@ export const PlayerStatNameMap: Map<number, string> = new Map(
 );
 
 // Wenmoor skill overhaul: 12 skills. The stats that count toward the total level are the ones a player trains.
-// attack (shown as Melee), defence, ranged, magic, cooking, woodcutting, fishing, crafting, smithing, mining
-export const PlayerStatEnabled = [true, true, false, false, true, false, true, true, true, false, true, false, true, true, true, false, false, false, false, false, false];
+// attack (shown as Melee), defence, ranged, magic, cooking, woodcutting, fishing, crafting, smithing, mining, farming
+export const PlayerStatEnabled = [true, true, false, false, true, false, true, true, true, false, true, false, true, true, true, false, false, false, false, true, false];
 
 // Merged skills. XP earned in the key stat goes to the value stat instead, so old content keeps working as written.
 export const PlayerStatRoute: Map<number, number> = new Map([
