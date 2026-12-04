@@ -3626,3 +3626,54 @@ p.hud-skill-info {
     height: 28px;
     object-fit: contain;
 }
+
+/* colony view switch, under the minimap (hud.js setColonyView) */
+#hud .hud-colonybtn {
+    position: absolute;
+    right: var(--r);
+    top: calc(var(--map) + 34px);
+    min-width: 72px;
+    height: 32px;
+    padding: 0 10px;
+    border: none;
+    font-size: 13px;
+    color: var(--accent);
+}
+
+/* night: a blue-dark wash over the game, under the HUD (hud.js setNight) */
+.hud-night {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: #0b1236;
+    mix-blend-mode: multiply;
+    opacity: 0;
+    transition: opacity 4s linear;
+}
+#hud .hud-clock {
+    position: absolute;
+    right: var(--r);
+    top: calc(var(--map) + 74px);
+    min-width: 72px;
+    padding: 4px 8px;
+    box-sizing: border-box;
+    text-align: center;
+    font-size: 13px;
+    pointer-events: none;
+}
+.hud-work-needs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    color: var(--muted);
+    font-size: 11px;
+}
+.hud-work-needs .low {
+    color: #ff9a7a;
+}
+#hud.tasks-open .hud-clock,
+#hud.panel-open .hud-clock,
+#hud.tasks-open .hud-colonybtn,
+#hud.panel-open .hud-colonybtn {
+    display: none;
+}
