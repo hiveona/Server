@@ -1,0 +1,53 @@
+name: Deploy
+
+# Every push to main builds the game and publishes dist/web to the gh-pages branch,
+# which GitHub Pages serves at https://hiveona.github.io/Server/
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: oven-sh/setup-bun@v2
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm run build:web
+
+      - name: Boot the game before publishing
+        run: |
+          npm i --no-save playwright@1.63.0
+          npx playwright install --with-deps chromium
+          npm run shot -- --check --timeout 180000
+
+      - name: Publish to gh-pages
+        run: |
+          touch dist/web/.nojekyll
+          cd dist/web
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm "Built from main ${GITHUB_SHA::8}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" gh-pages

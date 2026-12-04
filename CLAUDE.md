@@ -7,10 +7,12 @@ world runs in a Web Worker; there is no server. Deployed as a static site to Git
 ## Rules
 
 - **The world must be original.** No RuneScape maps, towns, buildings, names or art on the island, even renamed.
-  Our content lives in map squares 20-25 x 30-35 and the `wm_*` / worldgen configs.
+  Our content is the `wm_*` / worldgen configs and the island map.
 - The phone HUD (`web/hud.js`) is the only interface. Portrait first. Don't bring back removed buttons (chat log,
   tab bar, map button, classic layout).
 - Bots (auto-play) never buy things, use only bag + bank, stop and say why when stuck, and never progress offline.
+- Only map squares 20-25 x 30-35 exist. `data/src/scripts/areas/` and `quests/` hold only the leftover 2004
+  scripts that live content still calls, plus configs other content refers to by name. Don't build on them.
 - Several threads work at once. Keep PRs small and don't reformat files you aren't changing.
 
 ## Commands
@@ -62,5 +64,6 @@ More detail on the web build and HUD: `web/README.md`. Mobile controls: `webclie
 
 ## Deploy
 
-The site is the `gh-pages` branch. After merging to main: `npm run build && npm run build:web`, copy `dist/web/`
-into a `gh-pages` worktree (keep `.nojekyll`), commit "Built from main <sha>" and push. Ask the person before deploying.
+Merging to main deploys: `.github/workflows/deploy.yml` builds, boots the game, and force-pushes `dist/web/` to the
+`gh-pages` branch that GitHub Pages serves. So a merge is a release. Don't push to `gh-pages` by hand.
+PRs run `.github/workflows/check.yml` (check, build, build:web, smoke test).
