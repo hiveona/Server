@@ -30,6 +30,7 @@ import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import { Activity, allActivities, collectables, GoalSkill, SKILL_STAT } from '#/engine/AutoPlayKnowledge.js';
 import { allRecipes, Choice, isStation, plural, Recipe, Station } from '#/engine/AutoPlayRecipes.js';
 import { findRoute, RouteTile } from '#/engine/AutoPlayRoute.js';
+import Fog from '#/engine/Fog.js';
 import { COUNTED_STAT, newLedger, trimLedger } from '#/engine/Offline.js';
 
 // ops that make sense to repeat
@@ -505,6 +506,7 @@ class AutoPlayManager {
         let best: Loc | null = null;
         let bestDist = Infinity;
         for (const loc of this.locsAround(player.level, player.x, player.z, 200)) {
+            if (!Fog.known(loc.x, loc.z)) continue;
             if (!isStation(station, LocType.get(loc.type))) continue;
             const d = CoordGrid.distanceTo(player, loc);
             if (d < bestDist) {
@@ -979,6 +981,13 @@ class AutoPlayManager {
         if (!Number.isFinite(x) || !Number.isFinite(z)) return;
         const name = String(to.name || 'the marked spot').slice(0, 40);
         if (this.sessions.has(player)) this.stop(player, 'Stopped.');
+        if (!Fog.known(x, z)) {
+            const reason = 'Nobody has been there yet. Explore closer to it first.';
+            this.lastStopped.set(player, reason);
+            player.messageGame(reason);
+            this.emit(player, { running: false, reason, walk: true });
+            return;
+        }
         const route = findRoute(player.level, player.x, player.z, x, z);
         const end = route.path[route.path.length - 1];
         const left = Math.max(Math.abs(end.x - x), Math.abs(end.z - z));
@@ -1284,6 +1293,7 @@ class AutoPlayManager {
             if (!ops || !ops[t.op - 1]) return;
             if (t.types ? !t.types.includes(e.type) : typeName !== t.name) return;
             if (s.bad.has(e)) return;
+            if (!Fog.known(e.x, e.z)) return; // only places someone has seen (fog of war)
             const until = s.skip.get(e);
             if (until !== undefined) {
                 if (World.currentTick < until) return;
@@ -1440,6 +1450,7 @@ class AutoPlayManager {
         let best: Loc | null = null;
         let bestDist = Infinity;
         for (const loc of this.locsAround(player.level, player.x, player.z, 200)) {
+            if (!Fog.known(loc.x, loc.z)) continue;
             const type = LocType.get(loc.type);
             if (this.bankOp(type) === -1) continue;
             const d = CoordGrid.distanceTo(player, loc);
@@ -1727,10 +1738,15 @@ class AutoPlayManager {
         // nearest safe place for each candidate
         const range = 200; // most of the island; fishing spots are out on the coast
         const nearest = new Map<Activity, { x: number; z: number; d: number }>();
+        let unexplored = false;
         const consider = (a: Activity, e: Loc | Npc) => {
             const x = e.x;
             const z = e.z;
             if (s.bad.has(e) || unsafe(x, z)) return;
+            if (!Fog.known(x, z)) {
+                unexplored = true; // still under the fog of war: nobody knows it's there
+                return;
+            }
             const d = Math.max(Math.abs(x - player.x), Math.abs(z - player.z));
             const old = nearest.get(a);
             if (!old || d < old.d) nearest.set(a, { x, z, d });
@@ -1745,6 +1761,10 @@ class AutoPlayManager {
             for (const a of baited) if (a.kind === 'npc' && a.types.includes(npc.type)) consider(a, npc);
         }
         const pick = baited.find(a => nearest.has(a));
+        if (!pick && unexplored) {
+            this.stop(player, `you haven't found any ${baited[0].name.toLowerCase()} yet. Explore more of the island and try again.`);
+            return false;
+        }
         if (!pick) {
             this.stop(player, `there's no ${baited[0].name.toLowerCase()} you can safely reach. The ones nearby are out of reach or have strong monsters around them.`);
             return false;

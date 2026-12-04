@@ -36,6 +36,10 @@
             window.dispatchEvent(new CustomEvent('sp-party', { detail: msg.reply }));
             return;
         }
+        if (msg.type === 'fog') {
+            window.dispatchEvent(new CustomEvent('sp-fog', { detail: msg.reply }));
+            return;
+        }
         const sock = sockets.get(msg.id);
         if (!sock) return;
         if (msg.type === 'data') {
@@ -50,6 +54,8 @@
     window.singlePlayerBot = cmd => ready && world.postMessage({ type: 'bot', cmd });
     // several characters in the same world (web/party.js)
     window.singlePlayerParty = cmd => ready && world.postMessage({ type: 'party', cmd });
+    // fog of war over the map (web/hud.js)
+    window.singlePlayerFog = cmd => ready && world.postMessage({ type: 'fog', cmd });
 
     world.onerror = e => {
         console.error('[single-player] world error', e.message || e);

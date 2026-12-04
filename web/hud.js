@@ -476,6 +476,9 @@
         youArrow.classList.add('hud-you');
         youArrow.innerHTML = '<path d="M12 3l7 17-7-4-7 4z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/>';
         const mmLayer = el('div', { class: 'hud-mm-icons', 'aria-hidden': 'true' });
+        // fog of war over the minimap (drawn from the world map's fog, turned with the camera)
+        const mmFog = el('canvas', { class: 'hud-mm-fog', width: String(MAP.w * 2), height: String(MAP.h * 2) });
+        mmLayer.append(mmFog);
         const mapBox = el(
             'button',
             { class: 'hud-map hud-glass', 'aria-label': 'Open the world map', onclick: () => setWorldMap(true) },
@@ -516,9 +519,11 @@
             const placed = [];
             const scale = MAP.w / Math.max(1, mmLayer.clientWidth);
             const gap = 17 * scale; // symbols (16px badges) don't overlap on screen
+            drawMinimapFog(me, sin, cos, zoom);
+            drawMinimapParty(me, sin, cos, zoom);
             for (const p of island.pois || []) {
                 let node = mmIcons.get(p);
-                const near = shown(p.kind) && Math.abs(p.x - meX) < reach && Math.abs(p.z - meZ) < reach;
+                const near = shown(p.kind) && Math.abs(p.x - meX) < reach && Math.abs(p.z - meZ) < reach && fogKnown(p.x, p.z);
                 if (!near) {
                     if (node) node.style.display = 'none';
                     continue;
@@ -542,6 +547,58 @@
             }
         };
 
+        // the fog on the minimap: the same picture as the world map's, turned and scaled the way the client
+        // draws its map (k minimap pixels per tile; the canvas is twice the MAP's pixels)
+        const mmFogCtx = mmFog.getContext('2d');
+        const drawMinimapFog = (me, sin, cos, zoom) => {
+            mmFogCtx.setTransform(1, 0, 0, 1, 0, 0);
+            mmFogCtx.clearRect(0, 0, mmFog.width, mmFog.height);
+            if (!fog.cells || !fog.w) return;
+            const k = (4 / zoom) * 2;
+            const mx = me.x / 128 + client.sceneBaseTileX - island.originX;
+            const mz = me.z / 128 + client.sceneBaseTileZ - island.originZ;
+            const cx = MM_CENTRE.x * 2;
+            const cy = MM_CENTRE.y * 2;
+            const top = island.size; // canvas row 0 is the north edge
+            const c = FOG_CELL * k;
+            mmFogCtx.imageSmoothingEnabled = true;
+            mmFogCtx.filter = 'blur(2px)'; // soft edges, like the world map's
+            mmFogCtx.setTransform(c * cos, c * sin, -c * sin, c * cos, cx + k * cos * (0 - mx) + k * sin * (top - mz), cy - k * cos * (top - mz) + k * sin * (0 - mx));
+            mmFogCtx.drawImage(fogCanvas, 0, 0);
+        };
+        // your other characters on the minimap: a coloured dot with their initial, pinned to the rim when further away
+        const mmMembers = new Map();
+        const drawMinimapParty = (me, sin, cos, zoom) => {
+            const seen = new Set();
+            for (const m of fog.party) {
+                if (m.me || m.level !== client.currentLevel) continue;
+                seen.add(m.name);
+                let node = mmMembers.get(m.name);
+                if (!node) {
+                    node = el('i', { class: 'hud-mm-member' }, m.display.charAt(0).toUpperCase());
+                    mmMembers.set(m.name, node);
+                    mmLayer.append(node);
+                }
+                node.style.setProperty('--c', memberColour(m.name));
+                const dx = ((m.x - client.sceneBaseTileX) * 128 + 64 - me.x) / 32;
+                const dy = ((m.z - client.sceneBaseTileZ) * 128 + 64 - me.z) / 32;
+                let x = (dy * sin + dx * cos) / zoom;
+                let y = (dy * cos - dx * sin) / zoom;
+                const d = Math.hypot(x, y);
+                const rim = MM_RADIUS - 7;
+                node.classList.toggle('far', d > rim);
+                if (d > rim) {
+                    x = (x / d) * rim;
+                    y = (y / d) * rim;
+                }
+                node.style.left = ((MM_CENTRE.x + x) / MAP.w) * 100 + '%';
+                node.style.top = ((MM_CENTRE.y - y) / MAP.h) * 100 + '%';
+                node.style.display = '';
+            }
+            for (const [name, node] of mmMembers) if (!seen.has(name)) node.style.display = 'none';
+        };
+
+        let showToast = () => {}; // set up with the level-up toast below
         // world map of the generated island
         let island = null;
         const build = typeof BUILD !== 'undefined' ? BUILD : String(Date.now()); // eslint-disable-line no-undef
@@ -552,8 +609,141 @@
                 island.pois = (island.pois || []).filter(p => MAP_ICONS[p.kind]).sort((a, b) => MAP_KINDS.indexOf(a.kind) - MAP_KINDS.indexOf(b.kind));
                 buildWorldIcons();
                 drawWorld();
+                fogStart();
             })
             .catch(() => {});
+
+        // ---------- fog of war: the maps only show what your characters have seen (src/engine/Fog.ts) ----------
+        // The world keeps the truth (bots only go where someone has been); the page keeps a copy in
+        // localStorage and hands it back to the world each time the game opens.
+        const FOG_KEY = 'singleplayer.fog';
+        const FOG_DONE_KEY = 'singleplayer.fog.done';
+        const FOG_CELL = 2; // tiles per fog cell
+        const FOG_COLOUR = [20, 16, 11];
+        const fog = { w: 0, cells: null, regions: [], party: [] };
+        const fogCanvas = document.createElement('canvas');
+        const fogCtx = fogCanvas.getContext('2d');
+        // has anyone seen this island tile? (everything counts as seen until the world has the fog)
+        const fogKnown = (x, z) => {
+            if (!fog.cells || !island) return true;
+            const lx = x - island.originX;
+            const lz = z - island.originZ;
+            if (lx < 0 || lz < 0 || lx >= island.size || lz >= island.size) return true;
+            return fog.cells[Math.floor(lz / FOG_CELL) * fog.w + Math.floor(lx / FOG_CELL)] === 1;
+        };
+        const fogStart = () => {
+            if (typeof window.singlePlayerFog !== 'function' || !island) return;
+            let done = [];
+            try {
+                done = JSON.parse(load(FOG_DONE_KEY, '[]'));
+            } catch {
+                done = [];
+            }
+            const send = () =>
+                window.singlePlayerFog({
+                    type: 'load',
+                    originX: island.originX,
+                    originZ: island.originZ,
+                    size: island.size,
+                    cell: island.cell,
+                    areas: island.areas,
+                    places: island.places || [],
+                    data: load(FOG_KEY, ''),
+                    done,
+                    start: { x: island.town[0], z: island.town[1], r: (island.townRadius || 24) + 12 }
+                });
+            if (window.singlePlayerWorldUp) send();
+            else (window.singlePlayerReady || Promise.resolve()).then(send);
+        };
+        // the fog picture: one pixel per cell, row 0 = north, dark where nobody has been
+        const paintFog = () => {
+            const w = fog.w;
+            fogCanvas.width = fogCanvas.height = w;
+            const img = fogCtx.createImageData(w, w);
+            for (let cz = 0; cz < w; cz++) {
+                for (let cx = 0; cx < w; cx++) {
+                    const o = ((w - 1 - cz) * w + cx) * 4;
+                    img.data[o] = FOG_COLOUR[0];
+                    img.data[o + 1] = FOG_COLOUR[1];
+                    img.data[o + 2] = FOG_COLOUR[2];
+                    img.data[o + 3] = fog.cells[cz * w + cx] ? 0 : 255;
+                }
+            }
+            fogCtx.putImageData(img, 0, 0);
+        };
+        const packFog = () => {
+            const bytes = new Uint8Array(Math.ceil(fog.cells.length / 8));
+            fog.cells.forEach((v, i) => v && (bytes[i >> 3] |= 1 << (i & 7)));
+            let str = '';
+            for (let i = 0; i < bytes.length; i += 0x8000) str += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+            return btoa(str);
+        };
+        let fogSaveTimer = 0;
+        const saveFogSoon = () => {
+            if (fogSaveTimer) return;
+            fogSaveTimer = setTimeout(() => {
+                fogSaveTimer = 0;
+                store(FOG_KEY, packFog());
+            }, 2000);
+        };
+        window.addEventListener('pagehide', () => fog.cells && store(FOG_KEY, packFog()));
+        // each character keeps one colour on both maps (in the order of the party portraits)
+        const MEMBER_COLOURS = ['#ffd24a', '#5ad1ff', '#ff86c8', '#9be36b'];
+        const memberOrder = [];
+        const memberColour = name => {
+            let roster = [];
+            try {
+                roster = JSON.parse(load('singleplayer.party', '[]'));
+            } catch {
+                roster = [];
+            }
+            let i = Array.isArray(roster) ? roster.indexOf(name) : -1;
+            if (i === -1) {
+                if (!memberOrder.includes(name)) memberOrder.push(name);
+                i = (Array.isArray(roster) ? roster.length : 0) + memberOrder.indexOf(name);
+            }
+            return MEMBER_COLOURS[i % MEMBER_COLOURS.length];
+        };
+        window.addEventListener('sp-fog', e => {
+            const m = e.detail;
+            if (!m || !island) return;
+            if (m.kind === 'fog-all') {
+                fog.w = Math.ceil(island.size / FOG_CELL);
+                fog.cells = new Uint8Array(fog.w * fog.w);
+                try {
+                    const bytes = Uint8Array.from(atob(m.data || ''), c => c.charCodeAt(0));
+                    for (let i = 0; i < fog.cells.length; i++) fog.cells[i] = (bytes[i >> 3] >> (i & 7)) & 1;
+                } catch {
+                    /* keep it dark */
+                }
+                paintFog();
+                store(FOG_KEY, packFog());
+            } else if (m.kind === 'fog') {
+                if (fog.cells && m.cells?.length) {
+                    for (const i of m.cells) {
+                        fog.cells[i] = 1;
+                        fogCtx.clearRect(i % fog.w, fog.w - 1 - Math.floor(i / fog.w), 1, 1);
+                    }
+                    saveFogSoon();
+                }
+                if (Array.isArray(m.party)) fog.party = m.party;
+            } else if (m.kind === 'fog-region') {
+                let done = [];
+                try {
+                    done = JSON.parse(load(FOG_DONE_KEY, '[]'));
+                } catch {
+                    done = [];
+                }
+                if (!done.includes(m.region)) done.push(m.region);
+                store(FOG_DONE_KEY, JSON.stringify(done));
+                showToast('map', 'Region charted!', m.coins ? `${m.name} · +${m.coins} coins` : m.name);
+            }
+            if (m.regions) {
+                fog.regions = m.regions;
+                updateExplored();
+            }
+            if (m.kind !== 'fog' || m.cells?.length || worldOpen) drawWorld();
+        });
         // ---------- world map: pinch or buttons to zoom, drag to look around, symbols for useful places ----------
         const HIDDEN_KEY = 'hud.mapHidden';
         let hiddenKinds = new Set(String(load(HIDDEN_KEY, '')).split(',').filter(Boolean));
@@ -561,6 +751,9 @@
         const wmView = el('div', { class: 'hud-wm-view' });
         const wmImg = el('img', { class: 'hud-wm-img', src: 'worldmap/island.png?v=' + build, alt: 'Map of the island', draggable: 'false' });
         const wmLayer = el('div', { class: 'hud-wm-layer' });
+        fogCanvas.className = 'hud-wm-fog';
+        // every character of yours, each in its own colour; the one you play glows
+        const wmMembers = el('div', { class: 'hud-wm-layer' });
         const youMarker = el('div', { class: 'hud-wm-you' }, el('span', {}, 'You'));
         // tap a symbol or any spot: its name and a Walk here button; the walk itself is auto-play's (bot.js)
         const wmTipName = el('span', {});
@@ -568,7 +761,15 @@
         const wmTip = el('div', { class: 'hud-wm-tip', hidden: '' }, wmTipName, wmWalk);
         const wmPin = el('div', { class: 'hud-wm-pin', hidden: '' });
         const wmDest = el('div', { class: 'hud-wm-dest', hidden: '' });
-        wmView.append(wmImg, wmLayer, wmDest, youMarker, wmPin, wmTip);
+        // how much of the island has been seen, and each region's share; tap to see the list
+        const wmExplored = el('button', { class: 'hud-wm-chip hud-wm-explored', hidden: '', 'aria-expanded': 'false' }, '');
+        const wmRegions = el('div', { class: 'hud-wm-regions', hidden: '' });
+        wmExplored.addEventListener('click', () => {
+            wmRegions.hidden = !wmRegions.hidden;
+            wmExplored.setAttribute('aria-expanded', String(!wmRegions.hidden));
+            updateExplored();
+        });
+        wmView.append(wmImg, fogCanvas, wmLayer, wmDest, wmMembers, youMarker, wmPin, wmTip, wmRegions);
         const zoomBtn = (label, text, fn) => el('button', { class: 'hud-wm-btn', 'aria-label': label, onclick: fn }, text);
         const wmLegend = el('div', { class: 'hud-wm-legend' });
         const worldMap = el(
@@ -641,6 +842,32 @@
                 wmLegend.append(chip);
             }
             wmLegend.append(mmZoomButton); // the minimap's own zoom lives here now, off the minimap
+            wmLegend.prepend(wmExplored);
+        };
+        const updateExplored = () => {
+            const regions = fog.regions || [];
+            if (!fog.cells || !regions.length) {
+                wmExplored.hidden = true;
+                return;
+            }
+            const charted = regions.filter(r => r.done).length;
+            const pct = Math.floor(regions.reduce((n, r) => n + r.pct, 0) / regions.length);
+            wmExplored.hidden = false;
+            wmExplored.textContent = `Explored ${pct}% · ${charted}/${regions.length} charted`;
+            if (wmRegions.hidden) return;
+            wmRegions.replaceChildren(
+                el('h3', {}, 'Regions'),
+                el('p', { class: 'hud-muted' }, 'Uncover a region on the map to chart it. Each one pays a few coins.'),
+                ...regions.map(r =>
+                    el(
+                        'div',
+                        { class: 'hud-wm-region' + (r.done ? ' done' : '') },
+                        el('span', {}, r.name.charAt(0).toUpperCase() + r.name.slice(1)),
+                        el('i', { class: 'hud-wm-regionbar' }, el('i', { style: `width:${r.done ? 100 : r.pct}%` })),
+                        el('b', {}, r.done ? 'Charted' : r.pct + '%')
+                    )
+                )
+            );
         };
         let tipFor = null;
         let tipAt = null; // { x, z, name, walkName, pin } in island tiles
@@ -654,7 +881,7 @@
         const openTip = at => {
             tipAt = at;
             wmTipName.textContent = at.name;
-            wmWalk.hidden = !canWalk();
+            wmWalk.hidden = !canWalk() || !fogKnown(Math.floor(at.x) + island.originX, Math.floor(at.z) + island.originZ);
             wmTip.hidden = false;
             wmPin.hidden = !at.pin;
             drawWorld();
@@ -679,6 +906,7 @@
         // a name for a plain spot: the village it's in, or the kind of land
         const spotName = (x, z) => {
             const t = { x: Math.floor(x) + island.originX, z: Math.floor(z) + island.originZ };
+            if (!fogKnown(t.x, t.z)) return 'unexplored land';
             for (const l of island.labels || []) if (Math.hypot(l.x - t.x, l.z - 20 - t.z) < 22) return l.name;
             const a = areaName(t);
             return a ? 'the ' + a.charAt(0).toLowerCase() + a.slice(1) : 'the marked spot';
@@ -715,12 +943,17 @@
             const tl = toView(0, size);
             wmImg.style.width = wmImg.style.height = size * wm.scale + 'px';
             wmImg.style.transform = `translate(${tl.x}px, ${tl.y}px)`;
+            fogCanvas.hidden = !fog.cells;
+            fogCanvas.style.width = fogCanvas.style.height = fog.w * FOG_CELL * wm.scale + 'px';
+            fogCanvas.style.transform = `translate(${tl.x}px, ${tl.y}px)`;
             // symbols keep their size; when they crowd together, the more useful one wins
             const placed = [];
             const gap = 15;
             for (const it of wmIcons) {
                 const p = toView(it.x, it.z);
                 let show = p.x > -20 && p.y > -20 && p.x < wm.w + 20 && p.y < wm.h + 20;
+                // symbols and names only show once someone has been close enough to see them
+                if (show) show = fogKnown(Math.floor(it.x) + island.originX, Math.floor(it.label ? it.z - 20 : it.z) + island.originZ);
                 if (show && it.poi) {
                     show = shown(it.poi.kind) && !placed.some(q => Math.abs(q.x - p.x) < gap && Math.abs(q.y - p.y) < gap);
                     if (show) placed.push(p);
@@ -748,12 +981,39 @@
                 wmDest.style.top = p.y + 'px';
             }
             const t = playerTile();
+            const me = fog.party.find(m => m.me);
             youMarker.hidden = !t;
             if (t) {
                 const p = toView(t.x - island.originX + 0.5, t.z - island.originZ + 0.5);
                 youMarker.style.left = p.x + 'px';
                 youMarker.style.top = p.y + 'px';
+                if (me) {
+                    youMarker.style.setProperty('--c', memberColour(me.name));
+                    youMarker.firstChild.textContent = fog.party.length > 1 ? `${me.display} (you)` : 'You';
+                }
             }
+            drawMembers();
+        };
+        // your other characters, wherever they are on the island
+        const wmMemberNodes = new Map();
+        const drawMembers = () => {
+            const seen = new Set();
+            for (const m of fog.party) {
+                if (m.me) continue;
+                seen.add(m.name);
+                let node = wmMemberNodes.get(m.name);
+                if (!node) {
+                    node = el('div', { class: 'hud-wm-member' }, el('span', {}, m.display));
+                    wmMemberNodes.set(m.name, node);
+                    wmMembers.append(node);
+                }
+                node.style.setProperty('--c', memberColour(m.name));
+                const p = toView(m.x - island.originX + 0.5, m.z - island.originZ + 0.5);
+                node.style.left = p.x + 'px';
+                node.style.top = p.y + 'px';
+                node.hidden = false;
+            }
+            for (const [name, node] of wmMemberNodes) if (!seen.has(name)) node.hidden = true;
         };
         const zoomAt = (factor, px, py) => {
             // keep the point under (px, py) where it is
@@ -1125,7 +1385,8 @@
             }
             levelBusy = true;
             levelToast.textContent = '';
-            levelToast.append(badge(up.skill), el('div', {}, el('b', {}, 'Level up!'), el('span', {}, `${SKILLS[up.skill][0]} is now level ${up.level}`)));
+            if (up.title) levelToast.append(el('span', { class: 'hud-level-icon' }, icon(up.icon)), el('div', {}, el('b', {}, up.title), el('span', {}, up.text)));
+            else levelToast.append(badge(up.skill), el('div', {}, el('b', {}, 'Level up!'), el('span', {}, `${SKILLS[up.skill][0]} is now level ${up.level}`)));
             levelToast.classList.add('show');
             setTimeout(() => {
                 levelToast.classList.remove('show');
@@ -1134,6 +1395,11 @@
         };
         const showLevel = (skill, level) => {
             levelQueue.push({ skill, level });
+            if (!levelBusy) nextLevel();
+        };
+        // any other good news, in the same toast (a region charted on the map)
+        showToast = (iconName, title, text) => {
+            levelQueue.push({ icon: iconName, title, text });
             if (!levelBusy) nextLevel();
         };
 
