@@ -143,156 +143,35 @@
     // a cover over the game whenever it is not in the world (loading, logged out, errors)
     const css = document.createElement('style');
     css.textContent = `
-#sp-cover{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
-  padding:24px 18px max(26px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:hidden;text-align:center;
-  color:#f3ead7;font:16px/1.35 'Pixelify Sans',system-ui,sans-serif;background:#10142a;transition:opacity .45s steps(5)}
+#sp-cover{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  padding:24px;box-sizing:border-box;background:#000;color:#d8c9a8;text-align:center;font:15px/1.35 'Pixelify Sans',system-ui,sans-serif;
+  transition:opacity .4s ease}
 #sp-cover.sp-gone{opacity:0;pointer-events:none}
-#sp-cover canvas.sp-scene{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
-#sp-cover .sp-head{position:absolute;left:0;right:0;top:max(13vh,48px);display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 16px}
-#sp-cover .sp-title{font:700 clamp(48px,16vw,92px)/1 'Pixelify Sans',monospace;letter-spacing:.02em;color:#ffd84a;
-  text-shadow:0 4px 0 #b06d12,4px 0 0 #3a2108,-4px 0 0 #3a2108,0 -4px 0 #3a2108,0 8px 0 #3a2108,4px 4px 0 #3a2108,-4px 4px 0 #3a2108,4px 8px 0 #1a0f04}
-#sp-cover .sp-tag{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:#f3e2b5;text-shadow:2px 2px 0 #000}
-#sp-cover .sp-panel{position:relative;width:min(100%,380px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 16px 14px;
-  background:#3d3428;border:4px solid #120d07;
-  box-shadow:inset 4px 4px 0 #6d5d47,inset -4px -4px 0 #211b13,0 6px 0 #0008}
-#sp-cover .sp-status{font-weight:700;font-size:18px;color:#ffe9a8;text-shadow:2px 2px 0 #000}
-#sp-cover .sp-bar{width:100%;height:24px;box-sizing:border-box;padding:4px;background:#1a140c;
-  box-shadow:inset 4px 4px 0 #0c0905,inset -4px -4px 0 #5a4c3a}
-#sp-cover .sp-fill{height:100%;width:0;transition:width .4s steps(6);
-  background:repeating-linear-gradient(90deg,#e0a92c 0 12px,#c98a1c 12px 16px);box-shadow:inset 0 4px 0 #ffd84a,inset 0 -4px 0 #9a6410}
-#sp-cover .sp-tip{font-size:14px;color:#d8c9a8;min-height:2.7em}
-#sp-cover .sp-detail{font-size:13px;color:#ff9f8a;word-break:break-word}
-#sp-cover .sp-detail:empty{display:none}
-#sp-cover button{min-width:160px;min-height:50px;padding:0 20px;font:700 18px 'Pixelify Sans',system-ui,sans-serif;color:#ffd84a;cursor:pointer;
-  background:#4b4033;border:4px solid #120d07;border-radius:0;text-shadow:2px 2px 0 #000;
-  box-shadow:inset 4px 4px 0 #7d6a50,inset -4px -4px 0 #211b13}
-#sp-cover button:active{box-shadow:inset 4px 4px 0 #211b13,inset -4px -4px 0 #7d6a50}
-#sp-cover button.sp-quiet{color:#e9d2b0;background:#332a1f}
+#sp-cover .sp-title{font:700 clamp(44px,14vw,80px)/1 'Pixelify Sans',monospace;color:#ffd84a;text-shadow:0 4px 0 #6b4410}
+#sp-cover .sp-bar{width:min(70vw,320px);height:10px;box-sizing:border-box;padding:2px;border:2px solid #5a4a2c}
+#sp-cover .sp-fill{height:100%;width:0;background:#ffd84a;transition:width .4s ease}
+#sp-cover .sp-status,#sp-cover .sp-detail{max-width:min(90vw,420px);word-break:break-word}
+#sp-cover .sp-status:empty,#sp-cover .sp-detail:empty{display:none}
+#sp-cover .sp-detail{font-size:13px;color:#ff9f8a}
+#sp-cover button{min-width:150px;min-height:48px;padding:0 20px;font:700 17px 'Pixelify Sans',system-ui,sans-serif;color:#ffd84a;
+  background:#000;border:2px solid #ffd84a;border-radius:0;cursor:pointer}
+#sp-cover button.sp-quiet{color:#d8c9a8;border-color:#5a4a2c}
 #sp-cover .sp-help{display:none;gap:10px;flex-wrap:wrap;justify-content:center}
-@media (orientation:landscape) and (max-height:500px){#sp-cover .sp-head{top:6vh}#sp-cover .sp-title{font-size:clamp(40px,10vh,70px)}}
 `;
+    // a plain black cover: the name, a loading bar, and only what's needed when something goes wrong
     const cover = document.createElement('div');
     cover.id = 'sp-cover';
-
-    // the backdrop is original pixel art, drawn small and scaled up with hard pixel edges:
-    // a night sky, a moon, rolling moors, a stone tower with a lit window, a cottage and pine trees
-    const scene = document.createElement('canvas');
-    scene.className = 'sp-scene';
-    let flicker = 0;
-    const drawScene = () => {
-        const vw = window.innerWidth || 390;
-        const vh = window.innerHeight || 844;
-        const P = Math.max(3, Math.round(Math.min(vw, vh) / 110)); // screen pixels per art pixel
-        const w = Math.ceil(vw / P),
-            h = Math.ceil(vh / P);
-        if (scene.width !== w || scene.height !== h) {
-            scene.width = w;
-            scene.height = h;
-        }
-        const g = scene.getContext('2d');
-        const px = (x, y, c, ww = 1, hh = 1) => {
-            g.fillStyle = c;
-            g.fillRect(x | 0, y | 0, ww, hh);
-        };
-        // sky in hard bands with a checker dither between them
-        const bands = ['#10142a', '#151a36', '#1c2142', '#25284e', '#33305a', '#463864', '#5d4266', '#7a4c66', '#9a5a62'];
-        const horizon = Math.round(h * (h > w ? 0.6 : 0.7)); // higher on a tall phone so the panel leaves the cottage in view
-        const bandH = horizon / bands.length;
-        for (let i = 0; i < bands.length; i++) {
-            const y0 = Math.round(i * bandH);
-            px(0, y0, bands[i], w, Math.ceil(bandH) + 1);
-            if (i > 0) for (let x = y0 & 1; x < w; x += 2) px(x, y0, bands[i - 1]);
-        }
-        // stars (fixed pattern), a few twinkle
-        let seed = 7;
-        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-        for (let i = 0; i < (w * horizon) / 90; i++) {
-            const x = rnd() * w,
-                y = rnd() * horizon * 0.75;
-            const tw = (i + flicker) % 7 === 0;
-            px(x, y, tw ? '#fff6d0' : rnd() > 0.5 ? '#aab2e0' : '#ffffff');
-            if (tw) {
-                px(x - 1, y, '#8088b8');
-                px(x + 1, y, '#8088b8');
-            }
-        }
-        // moon
-        const mx = Math.round(w * 0.74),
-            my = Math.round(h * 0.4);
-        g.fillStyle = '#f1e7c2';
-        for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (x * x + y * y <= 38) g.fillRect(mx + x, my + y, 1, 1);
-        g.fillStyle = '#d6c99c';
-        [
-            [-2, -2],
-            [-1, -2],
-            [2, 1],
-            [3, 1],
-            [2, 2],
-            [-3, 3]
-        ].forEach(([x, y]) => g.fillRect(mx + x, my + y, 1, 1));
-        // rolling hills: stepped silhouettes, back to front
-        const hill = (base, amp, freq, phase, c, top) => {
-            for (let x = 0; x < w; x++) {
-                const y = Math.round(base + amp * Math.sin(x * freq + phase) + amp * 0.4 * Math.sin(x * freq * 2.3 + phase * 2));
-                px(x, y, c, 1, h - y);
-                if (top) px(x, y, top);
-            }
-        };
-        hill(horizon - h * 0.05, h * 0.03, 0.05, 1.2, '#3b3550', '#4a4262');
-        hill(horizon + h * 0.02, h * 0.025, 0.07, 3.1, '#2b3a2c', '#3c5236');
-        // stone tower on the far hill, with a lit window
-        const tx = Math.round(w * 0.2),
-            ty = Math.round(horizon - h * 0.05 - 26);
-        px(tx, ty, '#2a2733', 9, 30);
-        for (let i = 0; i < 9; i += 2) px(tx + i, ty - 2, '#2a2733', 1, 2);
-        px(tx + 1, ty, '#3a3646', 1, 30);
-        px(tx + 4, ty + 6, flicker % 9 === 0 ? '#ffd84a' : '#f0a030', 2, 3);
-        px(tx + 3, ty + 16, '#1e1c26', 3, 4);
-        // the nearest moor
-        hill(horizon + h * 0.1, h * 0.02, 0.045, 0.4, '#1f2a1c', '#2e4127');
-        // cottage
-        const cx = Math.round(w * 0.62),
-            cy = Math.round(horizon + h * 0.1 - 14);
-        px(cx, cy + 6, '#3a2d22', 18, 10);
-        for (let i = 0; i < 8; i++) px(cx - 2 + i, cy + 6 - i, '#5a3c20', 22 - 2 * i, 1);
-        px(cx + 13, cy - 4, '#2e241b', 3, 6);
-        px(cx + 3, cy + 9, flicker % 11 === 0 ? '#ffe07a' : '#f5b23a', 3, 3);
-        px(cx + 11, cy + 10, '#1a140e', 3, 6);
-        // pines
-        const pine = (x, y, s) => {
-            for (let i = 0; i < s; i++) px(x - Math.floor(i / 2), y + i, '#14200f', 1 + 2 * Math.floor(i / 2), 1);
-            px(x, y + s, '#24180e', 1, 2);
-        };
-        pine(Math.round(w * 0.08), Math.round(horizon + h * 0.07), 14);
-        pine(Math.round(w * 0.14), Math.round(horizon + h * 0.08), 10);
-        pine(Math.round(w * 0.9), Math.round(horizon + h * 0.08), 12);
-        // foreground grass tufts
-        const fg = Math.round(horizon + h * 0.13);
-        for (let x = 0; x < w; x += 3) px(x, fg + ((x * 7) % 5) - 2, '#2e4127', 1, 2);
-    };
-    window.addEventListener('resize', drawScene);
-    setInterval(() => {
-        if (cover.style.display === 'none') return;
-        flicker++;
-        drawScene();
-    }, 400);
-    cover.append(scene);
-    const head = document.createElement('div');
-    head.className = 'sp-head';
-    head.innerHTML = '<div class="sp-title">Wenmoor</div><div class="sp-tag">An island adventure</div>';
-    cover.append(head);
-    const panel = document.createElement('div');
-    panel.className = 'sp-panel';
-    const status = document.createElement('div');
-    status.className = 'sp-status';
-    status.textContent = 'Loading…';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'sp-title';
+    titleEl.textContent = 'Wenmoor';
     const bar = document.createElement('div');
     bar.className = 'sp-bar';
     const fill = document.createElement('div');
     fill.className = 'sp-fill';
     bar.append(fill);
-    const tip = document.createElement('div');
-    tip.className = 'sp-tip';
+    // status text stays empty while loading goes normally; it only speaks up for logouts and problems
+    const status = document.createElement('div');
+    status.className = 'sp-status';
     const detail = document.createElement('div');
     detail.className = 'sp-detail';
     const play = document.createElement('button');
@@ -307,27 +186,9 @@
     const help = document.createElement('div');
     help.className = 'sp-help';
     help.append(reload, reveal);
-    panel.append(status, bar, tip, detail, play, help);
-    cover.append(panel);
+    cover.append(titleEl, bar, status, detail, play, help);
     window.addEventListener('DOMContentLoaded', () => document.head.append(css));
-    window.addEventListener('DOMContentLoaded', () => {
-        document.body.append(cover);
-        drawScene();
-    });
-
-    const TIPS = [
-        'Your game saves on this phone as you play.',
-        'Hold on anything to see all its options.',
-        'Pinch to zoom, drag to turn the camera.',
-        'The world keeps running while the screen is off.',
-        'Turn up View distance in the menu to see further.'
-    ];
-    let tipIndex = Math.floor(Math.random() * TIPS.length);
-    tip.textContent = TIPS[tipIndex];
-    setInterval(() => {
-        tipIndex = (tipIndex + 1) % TIPS.length;
-        tip.textContent = TIPS[tipIndex];
-    }, 5000);
+    window.addEventListener('DOMContentLoaded', () => document.body.append(cover));
 
     // the bar moves through each loading stage and creeps forward while a stage takes its time
     let shown = 0;
@@ -380,7 +241,7 @@
         busy = true;
         play.hidden = true;
         await window.singlePlayerReady;
-        status.textContent = 'Logging in…';
+        status.textContent = '';
         // after a dropped connection the world keeps the character in for up to a minute, so keep trying
         const until = Date.now() + 75000;
         for (let i = 0; !c.ingame && (i < 5 || Date.now() < until); i++) {
@@ -425,16 +286,17 @@
                 hideCover();
                 return;
             }
-            status.textContent = 'Entering Wenmoor…';
             progress(0.9, 0.99, enterStage('enter'), 1.5);
             if (!hidden) showCover();
             return;
         }
         if (!hidden) showCover();
         const secs = Math.round((Date.now() - started) / 1000);
-        if (secs >= 40) help.style.display = 'flex';
+        if (secs >= 40) {
+            help.style.display = 'flex';
+            if (!status.textContent) status.textContent = 'This is taking longer than usual.';
+        }
         if (!c) {
-            status.textContent = `Loading the game… ${secs}s`;
             progress(0, 0.15, enterStage('page'), 3);
             return;
         }
@@ -452,10 +314,8 @@
             fill.style.width = '0%';
         } else if (play.hidden) {
             if (!(c.imageTitlebox && c.fontBold12)) {
-                status.textContent = `Loading game files… ${secs}s`;
                 progress(0.15, 0.5, enterStage('files'), 6);
             } else if (!window.singlePlayerWorldUp) {
-                status.textContent = `Starting the world… ${secs}s`;
                 progress(0.5, 0.75, enterStage('world'), 6);
             }
             if (c.imageTitlebox && c.fontBold12 && window.singlePlayerWorldUp) login(); // all ready: go straight in
