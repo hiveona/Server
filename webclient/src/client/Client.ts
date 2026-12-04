@@ -5076,6 +5076,10 @@ export class Client extends GameShell {
         if (!this.localPlayer) {
             return;
         }
+        // the merged stats (Strength, Hitpoints, Fletching, Herblore, Runecraft) only mirror their skill's xp: show it once
+        if (stat === 2 || stat === 3 || stat === 9 || stat === 15 || stat === 20) {
+            return;
+        }
         const name: string = Client.SKILL_NAMES[stat] ?? 'XP';
         this.pushFloater({ entity: this.localPlayer, text: '+' + amount + ' ' + name, color: 0xffe070, start: this.loopCycle, life: 90, xp: true });
     }

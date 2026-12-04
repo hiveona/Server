@@ -35,7 +35,8 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   when the bag is full, uses only your own tools (bag, then bank), never buys anything, and stops and says why when it
   can't go on. Making scripts (cook, smelt, smith, fletch) take the ingredients from the bank, use them at the
   range, furnace or anvil (opening the door if it's shut) and answer the "what to make" question; spell scripts take
-  runes from the bank. Fights can pick up drops (the Pick up loot switch) and bank them. The list and the work live in the world (`src/engine/AutoPlay.ts`; `AutoPlayKnowledge.ts` and `AutoPlayRecipes.ts` read the
+  runestones from the bank and cast Fireball, else Bolt. The Magic list starts with the runestone scripts (carve, soak at
+  the Frost spring, fire in a furnace, grow with manaleaf). Fights can pick up drops (the Pick up loot switch) and bank them. The list and the work live in the world (`src/engine/AutoPlay.ts`; `AutoPlayKnowledge.ts` and `AutoPlayRecipes.ts` read the
   game's skill tables). Tapping a symbol or any spot on the world map offers "Walk here": the world finds a route
   across the island around water and walls (`AutoPlayRoute.ts`) and walks it in short legs. Tapping to walk stops it
 - `hud.js` / `hud.css` are the game's only interface ("Clean frame"), styled as pixel-art stonework (carved-stone panels,
@@ -95,8 +96,8 @@ world map and area names the phone HUD shows.
     cage and harpoon along the coast, big net and sharks off the dangerous shores
   - Mining and Smithing: sure veins of iron, silver, gold and coal (Bracken diggings, the farm quarry, Cragmouth
     mine) and rune and adamant in the Keep's black seam
-  - Runecrafting: the runestone quarry below Stonering Hill, the air altar inside the Stonering, a shrine for each
-    other rune further and further out, and the death altar inside the Hollow Keep. No talismans: craft at the altar
+  - Magic: the runestone quarry below Stonering Hill (rune essence for plain runestones) and the Frost spring on the
+    old mind shrine site. The other rune altars are quiet old shrines now (the Magic rework replaced runes with runestones)
   - Crafting, Fletching, Herblore: Hesper's workshop in Brackenford (needles, moulds, spinning wheel, potter's wheel
     and oven), the tannery in Gullhaven, a flax field by Thornby, a sand pit on Gullhaven beach, a knife in the
     general store, and Sorrel the herbalist in Thornby (vials and ingredients); chaos druids at the nature shrine

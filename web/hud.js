@@ -121,7 +121,7 @@
                 [0, 'Hit more often and harder'],
                 [1, 'Better armour and more health'],
                 [4, 'Bows and arrows you made'],
-                [6, 'Spells and rune making']
+                [6, 'Spells powered by runestones']
             ]
         ]
     ];
@@ -1598,11 +1598,11 @@
                 key: 'gear',
                 name: 'Gear',
                 test: n =>
-                    /\b(sword|scimitar|dagger|axe|mace|spear|bow|arrows?|bolts|shield|helm|helmet|platebody|platelegs|plateskirt|chainbody|boots|gloves|cape|amulet|ring|staff|hat|robe|coif|chaps|body|legs|pickaxe|harpoon|net|rod|hammer|chisel|knife|tinderbox)\b/i.test(
+                    /\b(sword|scimitar|dagger|axe|mace|spear|bow|arrows?|bolts|shield|helm|helmet|platebody|platelegs|plateskirt|chainbody|boots|gloves|cape|amulet|ring|staff|hat|hood|robe|coif|chaps|body|legs|pickaxe|harpoon|net|rod|hammer|chisel|knife|tinderbox)\b/i.test(
                         n
                     )
             },
-            { key: 'runes', name: 'Runes', test: n => /\brune\b/i.test(n) && !/\b(sword|axe|helm|plate|chain|shield|mace|dagger|scimitar|spear|boots|pickaxe)\b/i.test(n) }
+            { key: 'runes', name: 'Runes', test: n => /\b(rune|runestones?|rune essence|frost scale|manaleaf)\b/i.test(n) && !/\b(sword|axe|helm|plate|chain|shield|mace|dagger|scimitar|spear|boots|pickaxe)\b/i.test(n) }
         ];
         let bankTab = load('hud.bankTab', 'all');
         let bankAmount = Number(load('hud.bankAmount', 0)) || 0; // index into AMOUNTS

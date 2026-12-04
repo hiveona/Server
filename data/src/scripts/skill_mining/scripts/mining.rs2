@@ -109,10 +109,10 @@ if ($data = null) {
     return;
 }
 // roll for gem
-def_int $chance = 256;
+def_int $chance = 48; // Wenmoor: gems are much easier to find (staffs need them)
 def_obj $neck = inv_getobj(worn, ^wearpos_front);
 if ($neck ! null & oc_category($neck) = category_557 & map_members = ^true) {
-    $chance = 86;
+    $chance = 24;
 }
 if (random($chance) = ^true) {
     def_namedobj $gem = ~mining_gem_table;
@@ -154,10 +154,10 @@ if ($data = null) {
     return;
 }
 // roll for gem
-def_int $chance = 256;
+def_int $chance = 48; // Wenmoor: gems are much easier to find (staffs need them)
 def_obj $neck = inv_getobj(worn, ^wearpos_front);
 if ($neck ! null & oc_category($neck) = category_557 & map_members = ^true) {
-    $chance = 86;
+    $chance = 24;
 }
 if (random($chance) = ^true) {
     def_namedobj $gem = ~mining_gem_table;

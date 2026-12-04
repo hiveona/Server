@@ -18,3 +18,8 @@ default=obelisk
 [charges]
 type=int
 default=0
+
+// Wenmoor staffs: extra damage added to Bolt and Fireball
+[wm_staff_power]
+type=int
+default=0

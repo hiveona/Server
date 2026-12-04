@@ -274,7 +274,7 @@ class AutoPlayManager {
             } else if (def.npc && def.spell) {
                 settings.target = { kind: 'npc', name: def.npc.name, op: def.npc.op, label: `Cast spells at ${def.npc.name}`, spell: true };
                 if (!this.spellFor(player, false) && !this.spellFor(player, true)) {
-                    this.refuse(player, "you don't have runes for any attack spell in your bag or your bank.");
+                    this.refuse(player, "you don't have runestones for Bolt or Fireball in your bag or your bank.");
                     return;
                 }
             } else if (def.npc) {
@@ -393,7 +393,7 @@ class AutoPlayManager {
             return;
         }
         if (r.station && !this.findStation(player, r.station)) {
-            this.refuse(player, `there's no ${r.station} nearby.`);
+            this.refuse(player, `there's no ${r.station === 'spring' ? 'Frost spring' : r.station} nearby.`);
             return;
         }
         settings.target = { kind: 'loc', name: '', op: 1, label: r.name };
@@ -477,12 +477,12 @@ class AutoPlayManager {
         if (r.station) {
             const loc = this.findStation(player, r.station);
             if (!loc) {
-                this.stop(player, `there's no ${r.station} nearby.`);
+                this.stop(player, `there's no ${r.station === 'spring' ? 'Frost spring' : r.station} nearby.`);
                 return;
             }
             if (CoordGrid.distanceTo(player, loc) > 12) {
-                s.note = `Walking to the ${r.station}`;
-                this.walkTo(player, s, loc.x, loc.z, 3, `the ${r.station}`);
+                s.note = `Walking to the ${r.station === 'spring' ? 'Frost spring' : r.station}`;
+                this.walkTo(player, s, loc.x, loc.z, 3, `the ${r.station === 'spring' ? 'Frost spring' : r.station}`);
                 return;
             }
             // use the item on the station, like a tap with the item selected
@@ -621,14 +621,13 @@ class AutoPlayManager {
         return true;
     }
 
-    // ---- spells: the best attack spell there are runes for (a staff counts as endless runes of its kind)
+    // ---- spells: the best attack spell there are runestones for (Fireball, else Bolt). Freeze only roots, and the
+    // old spells still in the table are cast by monsters only, so both are left out.
     private spells: Spell[] | null = null;
-    private staffs: Map<number, number> | null = null;
 
     private allSpells(): Spell[] {
         if (this.spells) return this.spells;
         const list: Spell[] = [];
-        this.staffs = new Map();
         const table = DbTableType.getId('magic_spell_table');
         const col = (name: string) => DbTableType.get(table)?.columnNames.indexOf(name) ?? -1;
         if (table !== -1) {
@@ -637,23 +636,16 @@ class AutoPlayManager {
             const cLevel = col('levelrequired');
             const cRunes = col('runesrequired');
             const cHit = col('maxhit');
+            const cFreeze = col('freeze_time');
             for (const row of DbRowType.getInTable(table)) {
                 const com = row.columnValues[cCom]?.[0] as number | undefined;
                 const hit = row.columnValues[cHit]?.[0] as number | undefined;
-                if (com === undefined || !hit) continue;
+                if (com === undefined || !hit || ((row.columnValues[cFreeze]?.[0] as number | undefined) ?? 0) > 0) continue;
                 const values = (row.columnValues[cRunes] ?? []) as number[];
                 const runes: [number, number][] = [];
                 for (let i = 0; i + 1 < values.length; i += 2) if (values[i] !== undefined && values[i] !== -1 && values[i] !== null) runes.push([values[i], values[i + 1]]);
+                if (!runes.length || !runes.every(([rune]) => (ObjType.get(rune).debugname ?? '').startsWith('wm_rune_'))) continue;
                 list.push({ com, name: String(row.columnValues[cName]?.[0] ?? 'Spell'), level: (row.columnValues[cLevel]?.[0] as number) ?? 1, runes });
-            }
-        }
-        const staffTable = DbTableType.getId('magic_staff_table');
-        if (staffTable !== -1) {
-            const cols = DbTableType.get(staffTable)!.columnNames;
-            for (const row of DbRowType.getInTable(staffTable)) {
-                const rune = row.columnValues[cols.indexOf('rune')]?.[0] as number | undefined;
-                if (rune === undefined) continue;
-                for (const staff of (row.columnValues[cols.indexOf('staff')] ?? []) as number[]) this.staffs.set(staff, rune);
             }
         }
         list.sort((a, b) => b.level - a.level);
@@ -664,12 +656,8 @@ class AutoPlayManager {
     private spellFor(player: Player, withBank: boolean): Spell | null {
         const inv = player.getInventory(InvType.INV);
         const bank = withBank ? this.bankInv(player) : null;
-        const worn = player.getInventory(InvType.WORN);
-        const free = new Set<number>();
-        this.allSpells();
-        if (worn) for (const item of worn.items) if (item && this.staffs!.has(item.id)) free.add(this.staffs!.get(item.id)!);
         const level = player.baseLevels[PlayerStat.MAGIC];
-        return this.allSpells().find(sp => sp.level <= level && sp.runes.every(([rune, n]) => free.has(rune) || this.total(inv, rune) + this.total(bank, rune) >= n)) ?? null;
+        return this.allSpells().find(sp => sp.level <= level && sp.runes.every(([rune, n]) => this.total(inv, rune) + this.total(bank, rune) >= n)) ?? null;
     }
 
     private takeRunes(player: Player, s: Session): void {
@@ -955,10 +943,10 @@ class AutoPlayManager {
         const t = s.settings.target;
         if (t.spell && !this.spellFor(player, false)) {
             if (!this.spellFor(player, true)) {
-                this.stop(player, "you're out of runes for any attack spell.");
+                this.stop(player, "you're out of runestones for Bolt and Fireball.");
                 return;
             }
-            s.note = 'Getting runes from the bank';
+            s.note = 'Getting runestones from the bank';
             s.phase = 'to_bank';
             s.walkGoal = null;
             s.stuck = 0;
@@ -1535,11 +1523,11 @@ class AutoPlayManager {
             else name = `${a.opName} ${plural((ObjType.get(a.products[0]).name ?? 'fish').replace(/^Raw /i, ''))}`;
             defs.push({ id: `${a.skill}:${a.name}:${a.op}`, name, skill: a.skill, stat: SKILL_STAT[a.skill], level: a.level, activity: a });
         }
-        // making things: only where the range, furnace or anvil is on the map
+        // making things: only where the range, furnace, anvil or Frost spring is on the map
         const stations = new Set<Station>();
         for (const loc of this.locsAround(player.level, player.x, player.z, 260)) {
             const type = LocType.get(loc.type);
-            for (const st of ['range', 'furnace', 'anvil'] as Station[]) if (isStation(st, type)) stations.add(st);
+            for (const st of ['range', 'furnace', 'anvil', 'spring'] as Station[]) if (isStation(st, type)) stations.add(st);
         }
         const fish = acts.filter(a => a.skill === 'Fishing').flatMap(a => a.products);
         for (const r of allRecipes(fish)) {
@@ -1549,7 +1537,8 @@ class AutoPlayManager {
         for (const [n, m] of monsters) defs.push({ id: `Fight:${n}`, name: `Fight ${plural(n)}`, skill: 'Combat', stat: PlayerStat.ATTACK, level: m.level, npc: { name: n, op: m.op } });
         for (const [n, m] of monsters) defs.push({ id: `Magic:${n}`, name: `Cast spells at ${plural(n)}`, skill: 'Magic', stat: PlayerStat.MAGIC, level: m.level, npc: { name: n, op: m.op }, spell: true });
         const order = ['Woodcutting', 'Mining', 'Fishing', 'Cooking', 'Smithing', 'Crafting', 'Combat', 'Magic'];
-        defs.sort((a, b) => order.indexOf(a.skill) - order.indexOf(b.skill) || a.level - b.level || a.name.localeCompare(b.name));
+        // within a skill, making things comes before fights (the runestone tasks head the Magic list)
+        defs.sort((a, b) => order.indexOf(a.skill) - order.indexOf(b.skill) || (a.recipe ? 0 : 1) - (b.recipe ? 0 : 1) || a.level - b.level || a.name.localeCompare(b.name));
         this.scripts = defs;
         return defs;
     }
@@ -1581,7 +1570,7 @@ class AutoPlayManager {
             if (d.spell) {
                 const spell = this.spellFor(player, true);
                 if (strong) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: true, ready: false, note: `Level ${d.level}, too strong for you` };
-                if (!spell) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: false, ready: false, note: 'No runes for an attack spell in bag or bank' };
+                if (!spell) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: false, ready: false, note: 'No runestones for Bolt or Fireball in bag or bank' };
                 return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: false, ready: true, note: `Level ${d.level} monster · ${spell.name}` };
             }
             return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: d.level, locked: strong, ready: !strong, note: strong ? `Level ${d.level}, too strong for you` : `Level ${d.level} monster` };

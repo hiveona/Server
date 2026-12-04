@@ -1868,9 +1868,11 @@ export default class Player extends PathingEntity {
         this.syncMergedStats(true);
         this.combatLevel = this.getCombatLevel();
 
-        // bones were taken out of the game: clear any left in old saves (inventory, bank, noted)
+        // bones were taken out of the game, and the old runes with the Magic rework: clear any left in old saves
+        // (inventory, bank, noted)
         const bones = CategoryType.getId('bones');
-        if (bones !== -1) {
+        const oldRunes = CategoryType.getId('category_149');
+        if (bones !== -1 || oldRunes !== -1) {
             for (const inv of this.invs.values()) {
                 for (let slot = 0; slot < inv.capacity; slot++) {
                     const item = inv.get(slot);
@@ -1879,7 +1881,7 @@ export default class Player extends PathingEntity {
                     }
                     const type = ObjType.get(item.id);
                     const real = type.certtemplate !== -1 ? ObjType.get(type.certlink) : type;
-                    if (real.category === bones) {
+                    if (real.category !== -1 && (real.category === bones || real.category === oldRunes)) {
                         inv.delete(slot);
                     }
                 }

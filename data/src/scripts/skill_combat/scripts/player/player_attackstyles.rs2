@@ -67,16 +67,7 @@
 [if_button,combat_staff_2:staff2c] ~set_attackstyle(2);
 
 [if_button,combat_staff_2:auto_toggle]
-if_close;
-if (%attackstyle_magic = 0) {
-    mes("You need to choose a spell first."); // https://youtu.be/Mo6AcO4rg4A?t=69
-    return;
-}
-if (p_finduid(uid) = true) {
-    p_clearpendingaction; // https://www.youtube.com/watch?v=P_QzMzpaA04&t=12s
-    %attackstyle_magic = togglebit(%attackstyle_magic, 0);
-    return;
-}
+mes("Your staff casts Bolt by itself while you carry plain runestones.");
 
 [proc,set_attackstyle](int $style)
 if_close;

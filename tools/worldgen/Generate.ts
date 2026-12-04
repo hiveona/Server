@@ -102,9 +102,11 @@ const LOC = {
     potteryOven: 2643,
     sandPit: 2645,
     flax: 2646,
-    plot: 3393 // Farming plot (worldgen/configs/farming.loc)
+    plot: 3393, // Farming plot (worldgen/configs/farming.loc)
+    frostSpring: 3402 // Magic: soak plain runestones with frost scales here (skill_magic/configs/runestones.loc)
 };
-// rune altars: [name, loc, level]. Each stands in the open as a shrine (skill_runecraft/configs/runecraft.loc)
+// the old rune altars: since the Magic rework they are quiet shrines (skill_runecraft/configs/runecraft.loc), kept so
+// the island doesn't move. Runestones are made by hand (skill_magic/scripts/runestones.rs2).
 const RUNE_ALTARS = { air: 2478, mind: 2479, water: 2480, earth: 2481, fire: 2482, body: 2483, cosmic: 2484, law: 2485, nature: 2486, chaos: 2487, death: 2488 };
 const TREES = [LOC.tree, LOC.tree2, LOC.oak, LOC.willow, LOC.maple, LOC.yew, LOC.magic, LOC.dead, LOC.pine, LOC.bigPine, LOC.snowPine, LOC.snowPine2, LOC.deadLarge, LOC.deadThin, LOC.deadTwisted];
 const ORES = [LOC.copper, LOC.tin, LOC.clay, LOC.iron, LOC.silver, LOC.coal, LOC.gold, LOC.mithril, LOC.adamant, LOC.rune];
@@ -1213,8 +1215,7 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
         const a = (i / 9) * Math.PI * 2;
         scatter(Math.round(hx + Math.cos(a) * 6), Math.round(hz + Math.sin(a) * 6), i % 3 === 2 ? LM.brokenPillar : LM.pillar, i % 4);
     }
-    prop(hx - 1, hz - 1, RUNE_ALTARS.air, 0, 3, 3); // the air altar hums in the middle of the ring
-    poi('altar', hx, hz, 'Air altar (level 1)');
+    prop(hx - 1, hz - 1, RUNE_ALTARS.air, 0, 3, 3); // an old shrine in the middle of the ring
 }
 
 // the woodcutter's lodge in Thornwood, where the west road ends
@@ -1262,8 +1263,7 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
     ruin(kx, kz, kx + 16, kz + 16, LM.castleWall, 0.7, FLOOR.oldbrick);
     ruin(kx + 5, kz + 5, kx + 11, kz + 11, LM.castleWall, 0.6);
     for (const [px, pz] of [[2, 2], [14, 2], [2, 14], [14, 14]] as P[]) scatter(kx + px, kz + pz, pick([LM.pillar, LM.brokenPillar]));
-    prop(kx + 6, kz + 6, RUNE_ALTARS.death, 0, 3, 3); // the death altar, in the heart of the keep
-    poi('altar', kx + 7, kz + 7, 'Death altar (level 65)');
+    prop(kx + 6, kz + 6, RUNE_ALTARS.death, 0, 3, 3); // an old shrine, in the heart of the keep
     for (let i = 0; i < 6; i++) putNpc(C + kx + 2 + ((i * 5) % 13), C + kz + 3 + ((i * 7) % 11), i < 2 ? NPC.greaterDemon : i < 4 ? NPC.lesserDemon : NPC.blackKnight);
 }
 
@@ -1553,8 +1553,8 @@ settle(-44, -48, NPC.farmhand, 5, 8); // the Bracken farms
     }
 }
 
-// Runecrafting: the runestone quarry below Stonering Hill, and a shrine for each rune further and further out.
-// (The air altar stands inside the Stonering and the death altar inside the Hollow Keep, above.)
+// Magic: the runestone quarry below Stonering Hill (rune essence for plain runestones), the Frost spring, and the
+// old rune shrines further and further out. (Two more old shrines stand in the Stonering and the Hollow Keep.)
 {
     const [qx, qz] = findSite('runestone quarry', -40, 46, 6);
     sprop(qx - 2, qz - 2, LOC.essence, 0, 5, 5);
@@ -1571,11 +1571,13 @@ settle(-44, -48, NPC.farmhand, 5, 8); // the Bracken farms
         ['Nature', RUNE_ALTARS.nature, 44, [-150, 46]],
         ['Law', RUNE_ALTARS.law, 54, [70, 112]]
     ];
-    for (const [name, id, level, [tx, tz]] of shrines) {
+    for (const [name, id, , [tx, tz]] of shrines) {
         const [ax, az] = findSite(`${name} shrine`, tx, tz, 5);
-        sprop(ax - 1, az - 1, id, 0, 3, 3);
+        // Magic: the shrine nearest town became the Frost spring; the rest are quiet old shrines
+        if (name === 'Mind') sprop(ax - 1, az - 1, LOC.frostSpring, 0, 2, 2);
+        else sprop(ax - 1, az - 1, id, 0, 3, 3);
         for (const [ox, oz] of [[-4, -4], [4, -4], [-4, 4], [4, 4]] as P[]) sprop(ax + ox, az + oz, srand() < 0.6 ? LM.pillar : LM.brokenPillar);
-        poi('altar', ax, az, `${name} altar (level ${level})`);
+        if (name === 'Mind') poi('altar', ax, az, 'Frost spring');
         if (name === 'Nature') for (const [ox, oz] of [[-3, 0], [3, 1], [0, -3], [1, 4]] as P[]) sfolk(ax + ox, az + oz, NPC.chaosDruid); // herbs for Herblore
     }
 }

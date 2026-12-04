@@ -224,3 +224,19 @@ recol1d=8226
 2dxan=240
 stackable=yes
 weight=1g
+
+// Magic: manaleaf is grown for Verdant runestones
+[wm_seed_manaleaf]
+name=Manaleaf seed
+desc=Plant this in a farming plot. Farming level 30.
+cost=30
+model=model_2381_obj
+recol1s=4232
+recol1d=11545
+2dxof=7
+2dyof=39
+2dzoom=920
+2dyan=676
+2dxan=240
+stackable=yes
+weight=1g

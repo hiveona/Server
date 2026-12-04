@@ -1,0 +1,10 @@
+// The Frost spring, where plain runestones are soaked with frost scales (placed by tools/worldgen/Generate.ts
+// on the old Mind shrine site; scripted in skill_magic/scripts/runestones.rs2).
+[wm_frost_spring]
+name=Frost spring
+desc=Ice-cold water bubbles up here. Use a plain runestone on it while carrying frost scales.
+model=model_loc_153
+width=2
+length=2
+mapscene=8
+op1=Look-at

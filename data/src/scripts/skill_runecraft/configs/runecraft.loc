@@ -8,12 +8,11 @@ category=rc_ruins
 param=rune_type,1
 
 [rc_air_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_1887
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
@@ -41,12 +40,11 @@ category=rc_ruins
 param=rune_type,2
 
 [rc_mind_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2479
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
@@ -74,12 +72,11 @@ category=rc_ruins
 param=rune_type,3
 
 [rc_water_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2480
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
@@ -109,12 +106,11 @@ category=rc_ruins
 param=rune_type,4
 
 [rc_earth_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2481
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
@@ -142,12 +138,11 @@ category=rc_ruins
 param=rune_type,5
 
 [rc_fire_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2482
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
@@ -177,12 +172,11 @@ category=rc_ruins
 param=rune_type,6
 
 [rc_body_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2483
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
@@ -212,12 +206,11 @@ category=rc_ruins
 param=rune_type,7
 
 [rc_cosmic_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2484
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
@@ -245,12 +238,11 @@ category=rc_ruins
 param=rune_type,8
 
 [rc_death_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2488
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
@@ -266,12 +258,11 @@ category=rc_ruins
 param=rune_type,9
 
 [rc_nature_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2486
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
@@ -372,24 +363,22 @@ contrast=100
 hasalpha=yes
 
 [loc_2485]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2485
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar
 param=rune_type,10
 
 [rc_chaos_altar]
-name=Altar
-desc=A mysterious power emanates from this shrine.
+name=Old shrine
+desc=Whatever power it had has gone quiet.
 model=model_loc_2487
 width=3
 length=3
-op1=Craft-rune
 anim=rune_altar
 hasalpha=yes
 category=rc_altar

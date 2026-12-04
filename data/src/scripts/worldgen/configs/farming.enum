@@ -19,6 +19,7 @@ val=12,wm_seed_avantoe
 val=13,wm_seed_kwuarm
 val=14,wm_seed_cadantine
 val=15,wm_seed_dwarfweed
+val=16,wm_seed_manaleaf
 
 // what the crop is called in messages
 [wm_crop_name]
@@ -39,6 +40,7 @@ val=12,avantoe
 val=13,kwuarm
 val=14,cadantine
 val=15,dwarf weed
+val=16,manaleaf
 
 // Farming level to plant it
 [wm_crop_level]
@@ -59,6 +61,7 @@ val=12,58
 val=13,65
 val=14,72
 val=15,80
+val=16,30
 
 // how long it grows, in steps of 30 seconds of play
 [wm_crop_steps]
@@ -79,6 +82,7 @@ val=12,14
 val=13,15
 val=14,16
 val=15,18
+val=16,10
 
 // experience for planting
 [wm_crop_plantxp]
@@ -99,6 +103,7 @@ val=12,740
 val=13,860
 val=14,1000
 val=15,1200
+val=16,400
 
 // experience for each thing harvested
 [wm_crop_harvestxp]
@@ -119,6 +124,7 @@ val=12,880
 val=13,1020
 val=14,1200
 val=15,1450
+val=16,350
 
 // what you harvest
 [wm_crop_produce]
@@ -139,6 +145,7 @@ val=12,unidentified_avantoe
 val=13,unidentified_kwuarm
 val=14,unidentified_cadantine
 val=15,unidentified_dwarf_weed
+val=16,wm_manaleaf
 
 // fewest you harvest
 [wm_crop_min]
@@ -159,6 +166,7 @@ val=12,2
 val=13,2
 val=14,2
 val=15,2
+val=16,4
 
 // most you harvest
 [wm_crop_max]
@@ -179,6 +187,7 @@ val=12,4
 val=13,4
 val=14,4
 val=15,4
+val=16,8
 
 // what the plot looks like when it is ready
 [wm_crop_ready]
@@ -199,3 +208,4 @@ val=12,wm_plot_herb
 val=13,wm_plot_herb
 val=14,wm_plot_herb
 val=15,wm_plot_herb
+val=16,wm_plot_herb

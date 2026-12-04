@@ -58,3 +58,11 @@
 // npc spells
 ^skeleton_mage_attack = 100
 ^nezikchened_mage_attack = 101
+
+// Wenmoor spellbook (runestones, see skill_magic/scripts/runestones.rs2)
+^wm_bolt = 60
+^wm_heal = 61
+^wm_freeze = 62
+^wm_fireball = 63
+^wm_teleport_home = 64
+^wm_enchant = 65

@@ -1,0 +1,324 @@
+// Wenmoor Magic: runestones power every spell. Plain stones are carved from rune essence with a chisel
+// (Crafting); the other three are plain stones finished with something from another skill.
+// See skill_magic/scripts/runestones.rs2.
+
+[wm_rune_plain]
+name=Plain runestone
+desc=Carved from rune essence. Powers Bolt and Heal.
+stackable=yes
+cost=4
+model=model_2405_obj
+2dyof=1
+2dzoom=740
+2dxan=516
+weight=2g
+
+[wm_rune_ember]
+name=Ember runestone
+desc=Fired in a furnace with coal. Powers Fireball.
+stackable=yes
+cost=12
+model=model_2399_obj
+2dyof=1
+2dzoom=740
+2dxan=516
+weight=2g
+
+[wm_rune_frost]
+name=Frost runestone
+desc=Soaked in the Frost spring with a frost scale. Powers Freeze.
+stackable=yes
+cost=10
+model=model_2652_obj
+2dyof=1
+2dzoom=740
+2dxan=516
+weight=2g
+
+[wm_rune_verdant]
+name=Verdant runestone
+desc=Grown through with manaleaf. Powers Teleport home and Enchant.
+stackable=yes
+cost=20
+model=model_2734_obj
+2dyof=1
+2dzoom=740
+2dxan=516
+weight=2g
+
+// Fishing: now and then a catch comes up with a scale that stays cold
+[wm_frost_scale]
+name=Frost scale
+desc=A fish scale that never warms up. Soak it with a plain runestone at the Frost spring.
+stackable=yes
+cost=8
+model=model_2761_obj
+2dxof=7
+2dzoom=1370
+2dyan=148
+2dxan=212
+weight=5g
+
+// Farming: grown in the Thornby plots from Wren's manaleaf seeds
+[wm_manaleaf]
+name=Manaleaf
+desc=A herb that hums faintly. Use a plain runestone on it.
+cost=15
+model=model_2364_obj
+recol1s=288
+recol1d=11545
+recol2s=448
+recol2d=16830
+2dxof=4
+2dzoom=700
+2dyan=1588
+2dxan=376
+weight=7g
+
+// ---- staffs: logs and a cut gem, put together with Crafting. The gem sets the staff's power (extra Bolt
+// and Fireball damage, param wm_staff_power) and the Magic level to wield it.
+[wm_staff_sapphire]
+name=Sapphire staff
+desc=Oak with a sapphire set in the head. +1 spell damage.
+cost=200
+model=model_2810_obj
+recol1s=23263
+recol1d=31
+2dxof=-5
+2dyof=2
+2dzoom=1490
+2dyan=1400
+2dxan=148
+iop2=Wield
+wearpos=righthand
+manwear=model_534_obj_wear,0
+manwear2=model_567_obj_wear
+womanwear=model_534_obj_wear,6
+womanwear2=model_567_obj_wear
+category=weapon_staff
+weight=4lb
+param=slashattack,-1
+param=crushattack,5
+param=magicattack,8
+param=stabdefence,2
+param=slashdefence,3
+param=crushdefence,1
+param=magicdefence,6
+param=strengthbonus,2
+param=attackrate,5
+param=ready_baseanim,human_staffready
+param=crushattack_anim,human_stafforb_pummel
+param=defend_anim,human_stafforb_block
+param=crush_sound,staff_hit
+param=wm_staff_power,1
+
+[wm_staff_emerald]
+name=Emerald staff
+desc=Willow with an emerald set in the head. +2 spell damage.
+cost=500
+model=model_2810_obj
+recol1s=23263
+recol1d=992
+2dxof=-5
+2dyof=2
+2dzoom=1490
+2dyan=1400
+2dxan=148
+iop2=Wield
+wearpos=righthand
+manwear=model_534_obj_wear,0
+manwear2=model_567_obj_wear
+womanwear=model_534_obj_wear,6
+womanwear2=model_567_obj_wear
+category=weapon_staff
+weight=4lb
+param=slashattack,-1
+param=crushattack,6
+param=magicattack,12
+param=stabdefence,2
+param=slashdefence,3
+param=crushdefence,1
+param=magicdefence,9
+param=strengthbonus,3
+param=attackrate,5
+param=ready_baseanim,human_staffready
+param=crushattack_anim,human_stafforb_pummel
+param=defend_anim,human_stafforb_block
+param=crush_sound,staff_hit
+param=wm_staff_power,2
+
+[wm_staff_ruby]
+name=Ruby staff
+desc=Maple with a ruby set in the head. +3 spell damage.
+cost=1200
+model=model_2810_obj
+recol1s=23263
+recol1d=31744
+2dxof=-5
+2dyof=2
+2dzoom=1490
+2dyan=1400
+2dxan=148
+iop2=Wield
+wearpos=righthand
+manwear=model_534_obj_wear,0
+manwear2=model_567_obj_wear
+womanwear=model_534_obj_wear,6
+womanwear2=model_567_obj_wear
+category=weapon_staff
+weight=4lb
+param=slashattack,-1
+param=crushattack,7
+param=magicattack,16
+param=stabdefence,3
+param=slashdefence,4
+param=crushdefence,2
+param=magicdefence,12
+param=strengthbonus,4
+param=attackrate,5
+param=ready_baseanim,human_staffready
+param=crushattack_anim,human_stafforb_pummel
+param=defend_anim,human_stafforb_block
+param=crush_sound,staff_hit
+param=wm_staff_power,3
+
+[wm_staff_diamond]
+name=Diamond staff
+desc=Yew with a diamond set in the head. +4 spell damage.
+cost=3000
+model=model_2810_obj
+recol1s=23263
+recol1d=32767
+2dxof=-5
+2dyof=2
+2dzoom=1490
+2dyan=1400
+2dxan=148
+iop2=Wield
+wearpos=righthand
+manwear=model_534_obj_wear,0
+manwear2=model_567_obj_wear
+womanwear=model_534_obj_wear,6
+womanwear2=model_567_obj_wear
+category=weapon_staff
+weight=4lb
+param=slashattack,-1
+param=crushattack,8
+param=magicattack,20
+param=stabdefence,3
+param=slashdefence,4
+param=crushdefence,2
+param=magicdefence,15
+param=strengthbonus,5
+param=attackrate,5
+param=ready_baseanim,human_staffready
+param=crushattack_anim,human_stafforb_pummel
+param=defend_anim,human_stafforb_block
+param=crush_sound,staff_hit
+param=wm_staff_power,4
+
+[wm_staff_dragonstone]
+name=Dragonstone staff
+desc=Magic wood with a dragonstone set in the head. +6 spell damage.
+cost=8000
+model=model_2810_obj
+recol1s=23263
+recol1d=20508
+2dxof=-5
+2dyof=2
+2dzoom=1490
+2dyan=1400
+2dxan=148
+iop2=Wield
+wearpos=righthand
+manwear=model_534_obj_wear,0
+manwear2=model_567_obj_wear
+womanwear=model_534_obj_wear,6
+womanwear2=model_567_obj_wear
+category=weapon_staff
+weight=4lb
+param=slashattack,-1
+param=crushattack,10
+param=magicattack,26
+param=stabdefence,4
+param=slashdefence,5
+param=crushdefence,3
+param=magicdefence,20
+param=strengthbonus,6
+param=attackrate,5
+param=ready_baseanim,human_staffready
+param=crushattack_anim,human_stafforb_pummel
+param=defend_anim,human_stafforb_block
+param=crush_sound,staff_hit
+param=wm_staff_power,6
+
+// ---- linen robes: flax sewn with a needle (Crafting). Good for spells, poor armour.
+[wm_linen_hood]
+name=Linen hood
+desc=Sewn from flax. Helps your spells land.
+cost=20
+model=model_2483_obj
+recol1s=239
+recol1d=26321
+2dxof=5
+2dyof=-10
+2dzoom=800
+2dyan=156
+2dxan=152
+iop2=Wear
+wearpos=hat
+manwear=model_202_obj_wear,0
+womanwear=model_377_obj_wear,0
+manhead=model_44_obj_wear
+womanhead=model_102_obj_wear
+weight=1lb
+param=magicattack,3
+param=stabdefence,1
+param=slashdefence,1
+param=crushdefence,1
+param=magicdefence,2
+
+[wm_linen_top]
+name=Linen robe top
+desc=Sewn from flax. Helps your spells land.
+cost=60
+model=model_2786_obj
+recol1s=14724
+recol1d=26321
+2dyof=7
+2dzoom=1370
+2dxan=536
+iop2=Wear
+wearpos=torso
+wearpos2=arms
+manwear=model_170_idk,0
+womanwear=model_348_idk,0
+manwear2=model_292_idk
+womanwear2=model_456_idk
+weight=2lb
+param=magicattack,8
+param=stabdefence,3
+param=slashdefence,3
+param=crushdefence,3
+param=magicdefence,6
+
+[wm_linen_bottom]
+name=Linen robe bottom
+desc=Sewn from flax. Helps your spells land.
+cost=40
+model=model_2521_obj
+recol1s=2340
+recol1d=26321
+2dyof=1
+2dzoom=1940
+2dxan=572
+iop2=Wear
+wearpos=legs
+manwear=model_265_obj_wear,0
+womanwear=model_428_idk,0
+weight=2lb
+param=magicattack,5
+param=stabdefence,2
+param=slashdefence,2
+param=crushdefence,2
+param=magicdefence,4

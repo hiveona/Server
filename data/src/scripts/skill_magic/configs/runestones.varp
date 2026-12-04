@@ -1,0 +1,3 @@
+// when Teleport home can be cast again (map_clock)
+[wm_hometele_clock]
+scope=temp

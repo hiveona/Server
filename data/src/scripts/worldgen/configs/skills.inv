@@ -22,17 +22,11 @@ size=40
 restock=yes
 stackall=yes
 allstock=no
-stock1=firerune,2000,10
-stock2=waterrune,2000,10
-stock3=airrune,2000,10
-stock4=earthrune,2000,10
-stock5=mindrune,1000,10
-stock6=bodyrune,1000,10
-stock7=chaosrune,500,100
-stock8=deathrune,500,150
-stock9=cosmicrune,300,100
-stock10=naturerune,300,100
-stock11=lawrune,300,100
+stock1=chisel,5,100
+stock2=wm_rune_plain,0,100
+stock3=wm_rune_ember,0,100
+stock4=wm_rune_frost,0,100
+stock5=wm_rune_verdant,0,100
 
 [wm_craftshop]
 scope=shared
@@ -123,18 +117,19 @@ stackall=yes
 allstock=no
 stock1=plainstaff,5,100
 
-// basic runes only: the others are made at the island's altars
+// Mervyn sells chisels and buys runestones. Runestones themselves are never stocked: you make them
+// (skill_magic/scripts/runestones.rs2), so Magic never depends on buying anything.
 [wm_basicrunes]
 scope=shared
 size=40
 restock=yes
 stackall=yes
 allstock=no
-stock1=airrune,500,100
-stock2=waterrune,500,100
-stock3=earthrune,500,100
-stock4=firerune,500,100
-stock5=mindrune,300,100
+stock1=chisel,5,100
+stock2=wm_rune_plain,0,100
+stock3=wm_rune_ember,0,100
+stock4=wm_rune_frost,0,100
+stock5=wm_rune_verdant,0,100
 
 // clothes only: leather armour is made with Crafting
 [wm_clothes]
@@ -172,3 +167,4 @@ stock12=wm_seed_avantoe,8,100
 stock13=wm_seed_kwuarm,6,100
 stock14=wm_seed_cadantine,4,100
 stock15=wm_seed_dwarfweed,3,100
+stock16=wm_seed_manaleaf,40,100
