@@ -100,9 +100,15 @@ class PartyManager {
         this.commands.push(cmd);
     }
 
-    // party members without a client never time out or idle out: they are your characters
+    // your characters are never timed out or idled out (see below)
     keepAlive(player: Player): void {
-        if (!isClientConnected(player) && this.isMember(player)) {
+        if (!this.isMember(player)) return;
+        // The engine logs idle players out: the client reports no input for a while, or (every few minutes)
+        // the input report it asks for never comes, which is always the case with no client. A logged-out
+        // party member showed as "Away" until the game was reopened, so party members are never idled out.
+        // Logging out yourself (requestLogout) still works.
+        player.requestIdleLogout = false;
+        if (!isClientConnected(player)) {
             player.lastResponse = World.currentTick;
             player.lastConnected = World.currentTick;
         }
