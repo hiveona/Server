@@ -141,35 +141,82 @@
     }
 
     // a cover over the game whenever it is not in the world (loading, logged out, errors)
+    const css = document.createElement('style');
+    css.textContent = `
+#sp-cover{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;
+  padding:24px;box-sizing:border-box;background:#000;color:#d8c9a8;text-align:center;font:15px/1.35 'Pixelify Sans',system-ui,sans-serif;
+  transition:opacity .4s ease}
+#sp-cover.sp-gone{opacity:0;pointer-events:none}
+#sp-cover .sp-title{font:700 clamp(44px,14vw,80px)/1 'Pixelify Sans',monospace;color:#ffd84a;text-shadow:0 4px 0 #6b4410}
+#sp-cover .sp-bar{width:min(70vw,320px);height:10px;box-sizing:border-box;padding:2px;border:2px solid #5a4a2c}
+#sp-cover .sp-fill{height:100%;width:0;background:#ffd84a;transition:width .4s ease}
+#sp-cover .sp-status,#sp-cover .sp-detail{max-width:min(90vw,420px);word-break:break-word}
+#sp-cover .sp-status:empty,#sp-cover .sp-detail:empty{display:none}
+#sp-cover .sp-detail{font-size:13px;color:#ff9f8a}
+#sp-cover button{min-width:150px;min-height:48px;padding:0 20px;font:700 17px 'Pixelify Sans',system-ui,sans-serif;color:#ffd84a;
+  background:#000;border:2px solid #ffd84a;border-radius:0;cursor:pointer}
+#sp-cover button.sp-quiet{color:#d8c9a8;border-color:#5a4a2c}
+#sp-cover .sp-help{display:none;gap:10px;flex-wrap:wrap;justify-content:center}
+`;
+    // a plain black cover: the name, a loading bar, and only what's needed when something goes wrong
     const cover = document.createElement('div');
     cover.id = 'sp-cover';
-    cover.style.cssText =
-        'position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px;box-sizing:border-box;' +
-        'background:#000;color:#f3ead7;font:16px/1.4 system-ui,-apple-system,sans-serif;text-align:center';
-    const title = document.createElement('div');
-    title.textContent = 'Lost City';
-    title.style.cssText = 'font-size:28px;font-weight:700;color:#f5c542';
+    const titleEl = document.createElement('div');
+    titleEl.className = 'sp-title';
+    titleEl.textContent = 'Wenmoor';
+    const bar = document.createElement('div');
+    bar.className = 'sp-bar';
+    const fill = document.createElement('div');
+    fill.className = 'sp-fill';
+    bar.append(fill);
+    // status text stays empty while loading goes normally; it only speaks up for logouts and problems
     const status = document.createElement('div');
-    status.textContent = 'Loading…';
+    status.className = 'sp-status';
     const detail = document.createElement('div');
-    detail.style.cssText = 'font-size:13px;color:#c9bda5;max-width:520px;word-break:break-word';
-    const buttonCss = 'min-width:150px;min-height:48px;border-radius:12px;border:1px solid #f5c542;background:#5a4524;color:#f5c542;font:inherit;font-weight:700;cursor:pointer';
+    detail.className = 'sp-detail';
     const play = document.createElement('button');
     play.textContent = 'Tap to play';
     play.hidden = true;
-    play.style.cssText = buttonCss;
     const reload = document.createElement('button');
     reload.textContent = 'Reload';
-    reload.style.cssText = buttonCss;
     reload.onclick = () => location.reload();
     const reveal = document.createElement('button');
     reveal.textContent = 'Show game screen';
-    reveal.style.cssText = buttonCss.replace('#5a4524', '#2a2116');
+    reveal.className = 'sp-quiet';
     const help = document.createElement('div');
-    help.style.cssText = 'display:none;gap:10px;flex-wrap:wrap;justify-content:center';
+    help.className = 'sp-help';
     help.append(reload, reveal);
-    cover.append(title, status, detail, play, help);
+    cover.append(titleEl, bar, status, detail, play, help);
+    window.addEventListener('DOMContentLoaded', () => document.head.append(css));
     window.addEventListener('DOMContentLoaded', () => document.body.append(cover));
+
+    // the bar moves through each loading stage and creeps forward while a stage takes its time
+    let shown = 0;
+    const progress = (from, to, secsInStage, expected) => {
+        const p = from + (to - from) * (1 - Math.exp(-secsInStage / expected));
+        shown = Math.max(shown, p);
+        fill.style.width = (shown * 100).toFixed(1) + '%';
+    };
+    let stage = '';
+    let stageStart = Date.now();
+    const enterStage = name => {
+        if (stage !== name) {
+            stage = name;
+            stageStart = Date.now();
+        }
+        return (Date.now() - stageStart) / 1000;
+    };
+    const showCover = () => {
+        cover.style.display = 'flex';
+        cover.classList.remove('sp-gone');
+    };
+    const hideCover = () => {
+        if (cover.classList.contains('sp-gone')) return;
+        cover.classList.add('sp-gone');
+        setTimeout(() => {
+            if (cover.classList.contains('sp-gone')) cover.style.display = 'none';
+        }, 500);
+    };
 
     // show what goes wrong instead of loading forever
     const errors = [];
@@ -184,7 +231,7 @@
     let hidden = false; // "Show game screen": stop covering the game for this visit
     reveal.onclick = () => {
         hidden = true;
-        cover.style.display = 'none';
+        hideCover();
     };
 
     let busy = false;
@@ -194,7 +241,7 @@
         busy = true;
         play.hidden = true;
         await window.singlePlayerReady;
-        status.textContent = 'Logging in…';
+        status.textContent = '';
         // after a dropped connection the world keeps the character in for up to a minute, so keep trying
         const until = Date.now() + 75000;
         for (let i = 0; !c.ingame && (i < 5 || Date.now() < until); i++) {
@@ -225,30 +272,52 @@
 
     const started = Date.now();
     let wasIngame = false;
+    let readyTicks = 0;
     setInterval(() => {
         const c = window.gameClient;
+        // only lift the cover once the game has really drawn the world for a moment;
+        // lifting it the instant the login finished showed the old title screen underneath
+        const drawing = !!(c?.ingame && c.sceneState === 2 && c.areaViewport && !c.flameActive);
+        readyTicks = drawing ? readyTicks + 1 : 0;
         if (c?.ingame) {
-            cover.style.display = 'none';
             wasIngame = true;
+            if (readyTicks >= 3) {
+                fill.style.width = '100%';
+                hideCover();
+                return;
+            }
+            progress(0.9, 0.99, enterStage('enter'), 1.5);
+            if (!hidden) showCover();
             return;
         }
-        if (!hidden) cover.style.display = 'flex';
+        if (!hidden) showCover();
         const secs = Math.round((Date.now() - started) / 1000);
-        if (secs >= 40) help.style.display = 'flex';
+        if (secs >= 40) {
+            help.style.display = 'flex';
+            if (!status.textContent) status.textContent = 'This is taking longer than usual.';
+        }
         if (!c) {
-            status.textContent = `Loading the game… ${secs}s`;
+            progress(0, 0.15, enterStage('page'), 3);
             return;
         }
-        if (busy) return;
+        if (busy) {
+            progress(0.75, 0.9, enterStage('login'), 2);
+            return;
+        }
         if (wasIngame) {
             // logged out (or the connection dropped): wait for a tap instead of the login screen
             wasIngame = false;
-            status.textContent = 'Logged out — your progress is saved.';
+            status.textContent = 'Logged out. Your progress is saved.';
             play.textContent = 'Tap to play';
             play.hidden = false;
+            shown = 0;
+            fill.style.width = '0%';
         } else if (play.hidden) {
-            if (!(c.imageTitlebox && c.fontBold12)) status.textContent = `Loading game files… ${secs}s`;
-            else if (!window.singlePlayerWorldUp) status.textContent = `Starting the world… ${secs}s`;
+            if (!(c.imageTitlebox && c.fontBold12)) {
+                progress(0.15, 0.5, enterStage('files'), 6);
+            } else if (!window.singlePlayerWorldUp) {
+                progress(0.5, 0.75, enterStage('world'), 6);
+            }
             if (c.imageTitlebox && c.fontBold12 && window.singlePlayerWorldUp) login(); // all ready: go straight in
         }
     }, 250);
@@ -301,7 +370,7 @@
 
     if ('mediaSession' in navigator) {
         try {
-            navigator.mediaSession.metadata = new MediaMetadata({ title: 'Lost City', artist: 'Your game keeps running in the background' });
+            navigator.mediaSession.metadata = new MediaMetadata({ title: 'Wenmoor', artist: 'Your game keeps running in the background' });
         } catch {
             /* old browser */
         }
