@@ -428,8 +428,9 @@
         // The client has its own phone keyboard: a hidden text box it focuses for amount prompts
         // (and marks "autofocus"). The HUD has its own amount box instead, and while that hidden
         // box holds focus, Android brings up the keyboard on every tap. So it never gets focus here.
+        // (The party sheet's name box, party.js, is a real text box and keeps it.)
         const keepClientKeyboardShut = t => {
-            if (t instanceof HTMLInputElement && !hud.contains(t)) {
+            if (t instanceof HTMLInputElement && !hud.contains(t) && !t.closest('.party')) {
                 t.removeAttribute('autofocus');
                 t.blur();
             }
