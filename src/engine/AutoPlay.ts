@@ -166,6 +166,19 @@ class AutoPlayManager {
         return s ? { script: s.settings.script ?? s.settings.target.label, phase: s.phase } : null;
     }
 
+    // the script a character runs, as the page can start it again after the game is reopened
+    resumeId(player: Player): string | null {
+        const s = this.sessions.get(player);
+        const id = (s?.settings as (AutoSettings & { id?: string }) | undefined)?.id;
+        return s && s.phase !== 'walking' && typeof id === 'string' ? id : null;
+    }
+
+    // start a script from the list for a character that may not be the one you play
+    startScript(player: Player, id: string): boolean {
+        this.start(player, { id } as AutoSettings & { id: string });
+        return this.sessions.has(player);
+    }
+
     lastReason(player: Player): string | null {
         return this.lastStopped.get(player) ?? null;
     }
