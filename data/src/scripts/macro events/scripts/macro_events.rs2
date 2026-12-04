@@ -57,6 +57,9 @@ if (~inzone_coord_pair_table(trawler_game_zones, $coord) = true | ~inzone_coord_
 return(true);
 
 [proc,macro_event_allowed]()(boolean)
+// Wenmoor: random events are off. They fought the built-in bots and their "failed" teleports
+// pointed at the old 2004 map, which no longer exists.
+return(false);
 if (~macro_event_area(coord) = false) {
     return(false);
 }
