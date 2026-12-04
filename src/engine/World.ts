@@ -1,4 +1,5 @@
 // stdlib
+import { campfireTick } from '#/engine/Campfire.js';
 import fs from 'fs';
 import { Worker as NodeWorker } from 'worker_threads';
 
@@ -104,6 +105,7 @@ import DbTableIndex from '#/cache/config/DbTableIndex.js';
 import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
 import Fog from '#/engine/Fog.js';
+import RareSpots from '#/engine/RareSpots.js';
 import NullClientSocket from '#/server/NullClientSocket.js';
 
 const priv = forge.pki.privateKeyFromPem(Environment.STANDALONE_BUNDLE ? await (await fetch('data/config/private.pem')).text() : fs.readFileSync('data/config/private.pem', 'ascii'));
@@ -374,7 +376,14 @@ class World {
     cycle(): void {
         try {
             const start: number = Date.now();
-            const drift: number = Math.max(0, start - this.nextTick);
+            let drift: number = Math.max(0, start - this.nextTick);
+            if (drift > 60_000 && this.tickRate > 0) {
+                // the world was asleep (a phone freezes a hidden tab): pay out the time away (Offline.ts)
+                // instead of racing through every missed tick to catch up
+                Party.asleep(drift);
+                this.nextTick = start;
+                drift = 0;
+            }
 
             // world processing
             // - world queue
@@ -393,6 +402,7 @@ class World {
             AutoPlay.tick();
             // fog of war: clear the map around everyone, tell the page
             Fog.tick();
+            RareSpots.tick(); // the wild island's moving rare spots
 
             // Spawn triggers, despawn triggers
             this.processNpcEventQueue();
@@ -776,6 +786,9 @@ class World {
 
                 // - run energy
                 player.updateEnergy();
+
+                // - campfire warmth (Wenmoor)
+                campfireTick(player);
 
                 if ((player.masks & PlayerInfoProt.EXACT_MOVE) == 0) {
                     player.validateDistanceWalked();

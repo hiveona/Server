@@ -93,85 +93,6 @@ param=crushdefence,7
 param=strengthbonus,2
 tradeable=no
 
-[gauntlets_of_chaos]
-category=category_16
-name=Chaos gauntlets
-desc=These gauntlets empower spell casters.
-members=yes
-model=model_2649_obj
-recol1s=9473
-recol1d=14466
-2dxof=8
-2dyof=-8
-2dzoom=930
-2dyan=828
-2dxan=420
-iop2=Wear
-wearpos=hands
-manwear=model_179_obj_wear,0
-womanwear=model_356_obj_wear,0
-weight=8oz
-param=stabattack,2
-param=slashattack,2
-param=crushattack,2
-param=stabdefence,8
-param=slashdefence,9
-param=crushdefence,7
-param=strengthbonus,2
-tradeable=no
-
-[steel_gauntlets]
-category=category_16
-name=Steel gauntlets
-desc=My reward for assisting the Fitzharmon family.
-members=yes
-model=model_2649_obj
-recol1s=9473
-recol1d=14801
-2dxof=8
-2dyof=-8
-2dzoom=930
-2dyan=828
-2dxan=420
-iop2=Wear
-wearpos=hands
-manwear=model_179_obj_wear,0
-womanwear=model_356_obj_wear,0
-weight=8oz
-param=stabattack,2
-param=slashattack,2
-param=crushattack,2
-param=stabdefence,8
-param=slashdefence,9
-param=crushdefence,7
-param=strengthbonus,2
-tradeable=no
-
-[avan_crest]
-model=model_2688_obj
-name=Crest part
-desc=A fragment of the Fitzharmon family crest.
-members=yes
-2dyof=18
-2dyan=148
-2dxan=356
-weight=4lb
-tradeable=no
-
-[caleb_crest]
-model=model_2691_obj
-name=Crest part
-desc=A fragment of the Fitzharmon family crest.
-members=yes
-2dyof=18
-2dyan=148
-2dxan=356
-weight=3lb
-tradeable=no
-
-// This piece is visually identical to part 2.
-// 20 July 2004 - The model for Johnathon's part was corrected; previously it used the same model as Caleb's part.
-// https://oldschool.runescape.wiki/w/Crest_part#Changes
 [johnathon_crest]
 model=model_2691_obj
 name=Crest part
@@ -181,15 +102,4 @@ members=yes
 2dyan=148
 2dxan=356
 weight=3lb
-tradeable=no
-
-[family_crest]
-model=model_2369_obj
-name=Family crest
-desc=The Fitzharmon family crest.
-members=yes
-2dyof=18
-2dyan=148
-2dxan=356
-weight=10lb
 tradeable=no

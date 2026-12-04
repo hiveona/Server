@@ -1,52 +1,3 @@
-[thkaramjamap]
-name=Radimus notes
-desc=Notes given to you by Radimus Erkle, it includes a partially completed map.
-members=yes
-model=model_2600_obj
-recol1s=29594
-recol1d=22303
-recol2s=15648
-recol2d=17441
-2dxof=1
-2dyof=7
-2dzoom=1040
-2dyan=120
-2dxan=380
-iop1=Read
-iop2=Complete
-weight=20g
-tradeable=no
-
-[thkaramjamapcomp]
-name=Radimus notes
-desc=Notes given to you by Radimus Erkle, it includes a partially completed map.
-members=yes
-model=model_2600_obj
-recol1s=29594
-recol1d=22303
-recol2s=15648
-recol2d=512
-2dxof=1
-2dyof=7
-2dzoom=1040
-2dyan=120
-2dxan=380
-iop1=Read
-weight=20g
-tradeable=no
-
-[bullroarer]
-name=Bull roarer
-desc=It makes a loud but interesting sound when swung in the air.
-model=model_2741_obj
-members=yes
-2dzoom=1000
-2dyan=1984
-2dxan=176
-iop1=Swing
-weight=20g
-tradeable=no
-
 [scrawled_note1]
 name=Scrawled note
 desc=A scrawled note with spidery writing on it.
@@ -431,28 +382,6 @@ members=yes
 2dxan=84
 iop1=Drink
 weight=25g
-tradeable=no
-
-[viyeldihat]
-name=Blue hat
-desc=A strange blue wizards hat.
-cost=2
-model=model_2483_obj
-members=yes
-2dxof=5
-2dyof=-10
-2dzoom=800
-2dyan=156
-2dxan=152
-iop2=Wear
-wearpos=hat
-manwear=model_202_obj_wear,0
-womanwear=model_377_obj_wear,0
-manhead=model_44_obj_wear
-womanhead=model_102_obj_wear
-weight=1lb
-param=magicattack,3
-param=magicdefence,3
 tradeable=no
 
 [heartcrystal_sectiona]

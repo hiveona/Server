@@ -1,0 +1,8 @@
+// The island has no banks: storage chests stand at the camps and by the mines and shores
+// (placed by tools/worldgen/Generate.ts). Every chest opens the same storage.
+[wm_storage_chest]
+name=Storage chest
+desc=A sturdy chest. Whatever you put in one, you can take out of any other.
+model=wooden_chest
+active=yes
+op1=Open

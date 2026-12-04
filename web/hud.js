@@ -13,6 +13,7 @@
     const VIEW = { x: 8, y: 11, w: 512, h: 334 };
     const SIDE = { x: 562, y: 231, w: 190, h: 261 };
     const MAP = { x: 598, y: 26, w: 120, h: 120 }; // just the map circle, without the old frame
+    const FIRE_VARP = 310; // wm_fire (data/src/pack/varp.pack): 0 no fire near, 1 a camp fire, else 1 + minutes left
     const COMPASS = { x: 557, y: 5, w: 36, h: 36 };
     const CHAT = { x: 8, y: 352, w: 505, h: 120 };
     const LAYOUT_KEY = 'hud.layout'; // old settings, cleared on start
@@ -453,7 +454,9 @@
         };
         const hp = stat('hp', 'heart');
         const run = stat('run', 'run');
-        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Health: open skills', onclick: () => openGroup('skills') }, hp, run));
+        // campfire warmth: a line under the bars while you stand near a fire (varp wm_fire, src/engine/Campfire.ts)
+        const fireLine = el('span', { class: 'hud-fire', hidden: '' }, '');
+        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Health: open skills', onclick: () => openGroup('skills') }, hp, run, fireLine));
         // the run bar is its own switch: tap it to run or walk (the client presses the Run tab's button for us)
         run.setAttribute('role', 'switch');
         run.setAttribute('aria-label', 'Run');
@@ -1479,72 +1482,7 @@
         );
         hud.append(more);
 
-        // ---------- Tasks: bot scripts and the town job, in one sheet ----------
-        // Town job state comes from transmitted varps (worldgen/configs/townjobs.varp); names mirror townjobs.enum.
-        const TJ = { type: 295, giver: 296, target: 297, need: 298, done: 299 };
-        const TJ_NPC = ['', 'Corwin', 'Dorran', 'Old Tam', 'Greta', 'Rosalind', 'Marta', 'Elwyn', 'Isolde', 'Mervyn', 'the shopkeeper', 'Ned'];
-        const TJ_GATHER = {
-            1: 'logs',
-            2: 'oak logs',
-            3: 'willow logs',
-            4: 'maple logs',
-            11: 'copper ore',
-            12: 'tin ore',
-            13: 'iron ore',
-            14: 'coal',
-            15: 'mithril ore',
-            21: 'raw shrimps',
-            22: 'raw sardines',
-            23: 'raw herring',
-            24: 'raw anchovies',
-            25: 'raw trout',
-            26: 'raw salmon',
-            27: 'raw lobsters'
-        };
-        const TJ_SLAY = ['', 'giant rats', 'goblins', 'giant spiders', 'zombies', 'scorpions', 'bears', 'skeletons', 'giants', 'hobgoblins', 'moss giants', 'wolves'];
-        const townJob = () => {
-            const v = client?.varps;
-            if (!v || !v[TJ.type]) return null;
-            const giver = TJ_NPC[v[TJ.giver]] || 'a shopkeeper';
-            const target = v[TJ.target];
-            const need = v[TJ.need];
-            if (v[TJ.type] === 1)
-                return {
-                    skill: target >= 21 ? 10 : target >= 11 ? 14 : 8,
-                    short: `Bring ${need} ${TJ_GATHER[target] || 'items'}`,
-                    long: `Bring ${need} ${TJ_GATHER[target] || 'items'} to ${giver}`,
-                    icon: target >= 21 ? 'fish' : target >= 11 ? 'pick' : 'axe'
-                };
-            if (v[TJ.type] === 2) return { short: `Defeat ${TJ_SLAY[target] || 'monsters'}`, long: `Defeat ${need} ${TJ_SLAY[target] || 'monsters'}, then see ${giver}`, done: Math.min(v[TJ.done], need), need, icon: 'sword', skill: 0 };
-            return { short: `Parcel for ${TJ_NPC[target] || 'someone'}`, long: `Take ${giver}'s parcel to ${TJ_NPC[target] || 'someone'}`, icon: 'inventory' };
-        };
-        const jobStrip = el(
-            'div',
-            { class: 'hud-strip hud-glass', hidden: '', onclick: () => openGroup('tasks') },
-            el('span', { class: 'hud-strip-icon' }),
-            el('b', {}, ''),
-            el('span', { class: 'hud-strip-count' }, ''),
-            el('i', { class: 'hud-strip-bar' }, el('i'))
-        );
-        hud.append(jobStrip);
-        let lastJob = '';
-        const updateJob = () => {
-            const job = townJob();
-            const key = job ? JSON.stringify(job) : '';
-            if (key === lastJob) return;
-            lastJob = key;
-            jobStrip.hidden = !job;
-            const st = hud.querySelector('.hud-status');
-            if (st) hud.style.setProperty('--strip-top', st.offsetTop + st.offsetHeight + 6 + 'px');
-            if (tasksOpen && sheetMode === 'tasks') renderTasks();
-            if (!job) return;
-            jobStrip.children[0].replaceChildren((job.skill !== undefined && skillIcon(job.skill)) || icon(job.icon));
-            jobStrip.children[1].textContent = job.short;
-            jobStrip.children[2].textContent = job.need ? `${job.done}/${job.need}` : '';
-            jobStrip.classList.toggle('has-bar', !!job.need);
-            if (job.need) jobStrip.children[3].firstChild.style.width = (100 * job.done) / job.need + '%';
-        };
-
+        // ---------- Tasks: the bot scripts ----------
         const tasks = el('section', { class: 'hud-tasks hud-glass', 'aria-label': 'Tasks', hidden: '' });
         hud.append(tasks);
         let tasksOpen = false;
@@ -1783,8 +1721,61 @@
             }
             tasks.replaceChildren(sheetHead('Skills'), el('div', { class: 'hud-skillgrid' }, ...tiles), info);
         };
+        let optsFor = null; // the script whose options card is open
+        // the options card: a few choices, remembered per script, then Start
+        const optionsCard = (sc, start) => {
+            const bot = window.hudBot;
+            const o = bot.options(sc.id);
+            const group = (label, key, choices, hint) => {
+                const chips = choices.map(([value, text]) => {
+                    const b = el('button', { class: 'hud-chip', 'aria-pressed': String(o[key] === value) }, text);
+                    b.addEventListener('click', () => {
+                        bot.setOptions(sc.id, { [key]: value });
+                        renderTasks();
+                    });
+                    return b;
+                });
+                return el('div', { class: 'hud-opt-group' }, el('b', {}, label), el('div', { class: 'hud-chips' }, ...chips), hint ? el('small', {}, hint) : '');
+            };
+            const recipe = !sc.fight && !['Woodcutting', 'Mining', 'Fishing'].includes(sc.skill);
+            const stops = [
+                ['never', recipe ? 'Out of items' : 'Never'],
+                ['30m', '30 min'],
+                ['1h', '1 hour'],
+                ['level', 'Next level']
+            ];
+            if (!sc.fight && !recipe) stops.push(['items', '100 items']);
+            const card = el('div', { class: 'hud-opts' }, group('Stop when', 'stop', stops));
+            if (sc.fight) {
+                card.append(
+                    group(
+                        'Food',
+                        'food',
+                        [
+                            ['auto', 'Auto'],
+                            ['always', 'Always'],
+                            ['none', 'None']
+                        ],
+                        o.food === 'auto' ? (sc.food ? 'This monster hits hard: it takes food from the bank.' : 'This monster is weak: no food needed.') : o.food === 'always' ? 'Takes up to 10 food from the bank.' : 'Takes no food. It still eats any in the bag.'
+                    ),
+                    group('Eat at', 'eatAt', [
+                        [40, '40%'],
+                        [50, '50%'],
+                        [60, '60%']
+                    ])
+                );
+            }
+            if (sc.then && sc.then.length) {
+                const waits = !recipe && o.stop === 'never';
+                card.append(group('Then', 'then', [['', 'Nothing'], ...sc.then.map(t => [t.id, t.name])], o.then && waits ? 'Pick when to stop first, so it knows when to move on.' : ''));
+            }
+            const go = el('button', { class: 'hud-opt-start' }, 'Start');
+            go.addEventListener('click', start);
+            card.append(go);
+            return card;
+        };
         const renderTasks = () => {
-            const job = townJob();
+            const scroll = tasks.scrollTop;
             const bot = window.hudBot;
             const row = (ic, title, sub, right, onclick, skill) =>
                 el('button', { class: 'hud-task', onclick }, el('span', { class: 'hud-task-icon' }, (skill !== undefined && skillIcon(skill)) || icon(ic)), el('span', { class: 'hud-task-text' }, el('b', {}, title), el('small', {}, sub)), right);
@@ -1800,7 +1791,17 @@
                 };
                 const r = row(SKILL_ICON[sc.skill] || 'tasks', sc.name, sc.note, right, start, sc.stat);
                 if (!sc.ready) r.classList.add('off');
-                return r;
+                if (!sc.ready || !bot.options) return r;
+                // ⚙ opens the script's options under its row: when to stop, food, what to do next
+                const open = optsFor === sc.id;
+                const gear = el('button', { class: 'hud-task-opt', 'aria-label': `${sc.name} options`, 'aria-expanded': String(open) }, icon('options'));
+                gear.addEventListener('click', () => {
+                    optsFor = open ? null : sc.id;
+                    renderTasks();
+                });
+                const wrap = el('div', { class: 'hud-task-wrap' + (open ? ' open' : '') }, el('div', { class: 'hud-task-line' }, r, gear));
+                if (open) wrap.append(optionsCard(sc, start));
+                return wrap;
             };
             const scriptRows = [];
             if (!bot || !bot.scripts) scriptRows.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Loading scripts…'));
@@ -1830,13 +1831,10 @@
             }
             tasks.replaceChildren(
                 sheetHead('Tasks'),
-                el('h3', {}, 'Town job'),
-                job
-                    ? row(job.icon, job.long, job.need ? `${job.done} of ${job.need} done` : 'Talk to them again when it is done', el('span', { class: 'hud-task-count' }, job.need ? `${job.done}/${job.need}` : ''), undefined, job.skill)
-                    : el('p', { class: 'hud-muted hud-task-empty' }, 'No job right now. Shopkeepers and the job board in Brackenford hand them out.'),
                 ...scriptRows,
-                el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a script and it starts. It banks when the bag is full, uses your own tools from the bag or bank, and stops and says why if it gets stuck. Tap Stop or walk somewhere to stop it.')
+                el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a script and it starts. Tap ⚙ to choose when it stops, food for fights, and what to do next. It stores what it gets in the nearest storage chest when the bag is full, uses your own tools from the bag or storage, and stops and says why if it gets stuck.')
             );
+            tasks.scrollTop = scroll;
         };
         const setTasks = (open, mode = 'tasks') => {
             tasksOpen = open;
@@ -1958,7 +1956,7 @@
         };
         bankPicker.addEventListener('pointerdown', e => e.target === bankPicker && (bankPicker.hidden = true));
 
-        const bankTitle = el('h2', {}, 'Bank of Wenmoor ', el('span', { class: 'hud-muted' }, ''));
+        const bankTitle = el('h2', {}, 'Storage ', el('span', { class: 'hud-muted' }, ''));
         const bankSearch = el('input', { type: 'search', class: 'hud-bank-search', placeholder: 'Search the bank', autocomplete: 'off', enterkeyhint: 'search', 'aria-label': 'Search the bank' });
         bankSearch.addEventListener('input', () => {
             bankQuery = bankSearch.value.trim().toLowerCase();
@@ -1990,7 +1988,7 @@
         });
         const bankSheet = el(
             'section',
-            { class: 'hud-bank hud-glass', 'aria-label': 'Bank', hidden: '' },
+            { class: 'hud-bank hud-glass', 'aria-label': 'Storage', hidden: '' },
             el('div', { class: 'hud-panel-head' }, bankTitle, el('button', { class: 'hud-sheet-x', 'aria-label': 'Close bank', onclick: () => client?.hudAction?.(947, 0, 0, BANK.close) }, icon('close'))),
             bankSearch,
             el('div', { class: 'hud-bank-tools' }, amountBar, noteSwitch),
@@ -2696,7 +2694,6 @@
             moreButton.classList.toggle('flash', MORE.includes(client.flashingTab) || GROUPS.slice(1).some(g => g.tabs.includes(client.flashingTab)));
             // Menu lights up for anything it opened: its fan, a Gear or Skills panel, Tasks, Options or Music
             moreButton.classList.toggle('on', moreOpen || tasksOpen || (typeof panelTab === 'number' && !GROUPS[0].tabs.includes(panelTab)));
-            updateJob();
             updateSheet();
             if (frameNo % 6 === 0) watchBag();
             grabSkillIcons();
@@ -2754,6 +2751,13 @@
                 setRing(hp, lvl[3], base[3]);
             }
             setRing(run, client.energy ?? 0, 100);
+            const fire = client.varps?.[FIRE_VARP] || 0;
+            if (fire !== fireLine.shown) {
+                fireLine.shown = fire;
+                fireLine.hidden = fire === 0;
+                fireLine.textContent = fire === 1 ? '🔥 Warm · +10% XP' : '🔥 ' + (fire - 1) + ' min · +10% XP';
+                fireLine.title = 'Near a fire: health comes back and skills give +10% XP';
+            }
             const running = client.varps?.[173] === 1;
             if (run.classList.contains('off') === running) {
                 run.classList.toggle('off', !running);

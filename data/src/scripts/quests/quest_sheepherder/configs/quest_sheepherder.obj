@@ -27,19 +27,6 @@ param=stab_sound,stabsword_stab
 param=slash_sound,stabsword_slash
 tradeable=no
 
-[poisoned_feed]
-name=Feed
-desc=This looks nasty.
-cost=3
-model=model_2650_obj
-members=yes
-2dyof=-3
-2dzoom=930
-2dyan=1936
-2dxan=120
-weight=5lb
-tradeable=no
-
 [sheepbonesa]
 name=Bones
 desc=These sheep remains are infected.
@@ -86,45 +73,4 @@ model=model_2674_obj
 2dyan=368
 2dxan=400
 weight=3lb
-tradeable=no
-
-[plague_jacket]
-name=Plague jacket
-desc=A thick heavy leather top.
-members=yes
-cost=50
-model=model_2446_obj
-2dyof=3
-2dzoom=1360
-2dyan=92
-2dzan=1932
-2dxan=416
-iop2=Wear
-wearpos=torso
-wearpos2=arms
-wearpos3=hands
-manwear=model_295_obj_wear,0
-manwear2=model_150_obj_wear
-womanwear=model_459_obj_wear,0
-womanwear2=model_331_obj_wear
-weight=6lb
-tradeable=no
-
-[plague_trousers]
-name=Plague trousers
-desc=A thick pair of leather trousers.
-members=yes
-cost=50
-model=model_2669_obj
-2dyof=6
-2dzoom=2060
-2dyan=1924
-2dzan=104
-2dxan=596
-iop2=Wear
-wearpos=legs
-wearpos2=feet
-manwear=model_273_obj_wear,0
-womanwear=model_436_obj_wear,0
-weight=5lb
 tradeable=no

@@ -16,50 +16,6 @@ param=death_anim,ogre_death
 param=death_sound,giant_death
 // https://raw.githubusercontent.com/Joshua-F/osrs-dumps/refs/heads/master/config/dump.npc npc_1470
 
-[fycie]
-vislevel=hide
-name=Fycie
-desc=This must be Rantz's daughter.
-walkanim=ogre_walk
-readyanim=ogre_ready
-op1=Talk
-resizeh=128
-resizev=90
-recol1s=7362
-recol1d=15718
-recol2s=27448
-recol2d=16897
-model1=model_2878_npc
-model2=model_3441_npc
-head1=model_3444_npc_head
-wanderrange=3
-param=damagetype,^crush_style
-param=death_anim,ogre_death
-param=death_sound,giant_death
-// https://raw.githubusercontent.com/Joshua-F/osrs-dumps/refs/heads/master/config/dump.npc npc_1471
-
-[bugs]
-vislevel=hide
-name=Bugs
-desc=This must be Rantz's son.
-walkanim=ogre_walk
-readyanim=ogre_ready
-op1=Talk
-resizeh=128
-resizev=90
-recol1s=7362
-recol1d=15718
-recol2s=27448
-recol2d=9376
-model1=model_2878_npc
-model2=model_3441_npc
-head1=model_3444_npc_head
-wanderrange=3
-param=damagetype,^crush_style
-param=death_anim,ogre_death
-param=death_sound,giant_death
-// https://raw.githubusercontent.com/Joshua-F/osrs-dumps/refs/heads/master/config/dump.npc npc_1472
-
 [toad]
 vislevel=hide
 name=Swamp toad
@@ -104,17 +60,3 @@ param=death_sound,chompy_bird_death
 huntrange=2
 // osrs stats and Vislvl match 1:1
 // https://raw.githubusercontent.com/Joshua-F/osrs-dumps/refs/heads/master/config/dump.npc npc_1475
-
-[chompybird_dead]
-vislevel=hide
-name=Chompy bird
-desc=A once boisterous bird, closer to being an ogre delicacy.
-walkanim=pog_terror_bird_attack
-readyanim=pog_terror_bird_attack
-op4=Pluck
-resizeh=180
-resizev=180
-model1=model_3445_obj
-defaultmode=none
-wanderrange=0
-moverestrict=nomove

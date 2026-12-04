@@ -8,7 +8,8 @@ export async function packClientTexture() {
     const index = Packet.alloc(3);
 
     const all = [];
-    for (let id = 0; id < 50; id++) {
+    // the 2004 cache had 50; Wenmoor adds its own after them (the client has room for 64)
+    for (let id = 0; id < 64 && TexturePack.getById(id); id++) {
         all.push(await convertImage(index, `${Environment.BUILD_SRC_DIR}/textures`, TexturePack.getById(id)));
     }
 

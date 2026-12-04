@@ -47,14 +47,3 @@ members=yes
 weight=1kg
 category=cog
 tradeable=no
-
-[rat_poison]
-name=Rat poison
-desc=Doesn't look very tasty.
-model=model_2714_obj
-members=yes
-2dzoom=900
-2dyan=1828
-2dxan=68
-weight=5oz
-tradeable=no

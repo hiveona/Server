@@ -20,37 +20,6 @@ defence=99
 // this video he does 209 damage, so 9 min of regen from the monster https://youtu.be/8GERe1S_4lM
 hitpoints=200
 
-[macro_triffidseed_angry]
-vislevel=hide
-name=Strange plant
-desc=A very strange plant.
-readyanim=triffid_angry_ready
-walkanim=triffid_angry_walk
-op2=Attack
-model1=model_3371_npc
-// https://youtu.be/94bDnUMTMXQ?list=PLn23LiLYLb1Y3P9S9qZbijcJihiD416jT
-wanderrange=3
-maxrange=3
-timer=20
-param=attack_anim,triffid_angry_attack
-param=defend_anim,triffid_angry_block
-param=death_anim,triffid_angry_death
-param=death_drop,null
-param=attack_sound,triffid_attack
-param=defend_sound,null
-// npc has no defend sound at all? or it uses the attack sound also as the defend sound.
-// I'm not sure, try to find out the information. temporary change defendsound -> null
-param=max_dealt,3
-param=combat_xp_multiplier,25
-// https://youtu.be/mah2N7nznSk?list=PLn23LiLYLb1aLE-R7X4IV6D0Jl-m2el9i for poison and hit points (estimated)
-param=poison_severity,10
-// stats are completely guessed
-attack=50
-strength=10
-defence=99
-// this video he does 209 damage, so 9 min of regen from the monster https://youtu.be/8GERe1S_4lM
-hitpoints=200
-
 [macro_geni]
 vislevel=hide
 name=Genie
@@ -1030,30 +999,6 @@ param=attack_sound,mace_crush
 param=damagetype,^crush_style
 param=combat_xp_multiplier,25
 // defend_sound blade3_mail (This information is taken from watchman.)
-
-[brownimp]
-name=Brownie
-walkanim=imp_walk
-readyanim=imp_ready
-resizeh=60
-resizev=60
-vislevel=1
-recol1s=19489
-recol1d=8352
-recol2s=15360
-recol2d=8352
-recol3s=24075
-recol3d=8352
-recol4s=2240
-recol4d=8352
-model1=model_2887_npc
-param=attack_anim,imp_attack
-param=defend_anim,imp_block
-param=death_anim,imp_death
-param=attack_sound,imp_attack
-param=defend_sound,imp_hit
-param=death_sound,imp_death
-// TODO
 
 [macro_dryhad1]
 name=Tree spirit

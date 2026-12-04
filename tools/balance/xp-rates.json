@@ -1,0 +1,26 @@
+[
+  {
+    "case": "Mining 60, mithril at Stonering",
+    "started": true,
+    "minutes": 30,
+    "stoppedEarly": null,
+    "restarts": 0,
+    "xpPerHour": 9120,
+    "endLevel": 60,
+    "gained": {
+      "MINING": 4560
+    }
+  },
+  {
+    "case": "Mining 30, coal at Stonering",
+    "started": true,
+    "minutes": 30,
+    "stoppedEarly": null,
+    "restarts": 0,
+    "xpPerHour": 8691,
+    "endLevel": 32,
+    "gained": {
+      "MINING": 4350
+    }
+  }
+]

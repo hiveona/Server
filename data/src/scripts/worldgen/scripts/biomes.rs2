@@ -1,0 +1,69 @@
+// The wild island's biomes: goods that come with chopping (called from skill_woodcutting/scripts/woodcut.rs2)
+// and things to forage that grow back (worldgen/configs/biomes.loc, placed by tools/worldgen/Generate.ts).
+
+// ---- biome goods: now and then a tree gives something extra
+[proc,wm_tree_bonus](loc $tree)
+switch_loc ($tree) {
+    case wm_redwood :
+        if (random(10) = 0) ~wm_give_extra(wm_red_resin, 1, "A lump of red resin oozes out of the bark.");
+    case wm_birch, wm_birch2 :
+        if (random(6) = 0) ~wm_give_extra(wm_birch_bark, 1, "You peel off a curl of birch bark.");
+}
+
+[proc,wm_give_extra](namedobj $obj, int $count, string $message)
+if (inv_itemspace(inv, $obj, $count, inv_size(inv)) = true) {
+    inv_add(inv, $obj, $count);
+} else {
+    obj_add(coord, $obj, $count, ^lootdrop_duration);
+}
+mes($message);
+
+// ---- foraging: pick, sometimes it's picked clean and grows back after a while
+[oploc1,wm_berry_bush]
+~wm_forage(redberries, 1, "You pick some berries.", wm_bush_picked, 3);
+
+[oploc1,wm_wild_onions]
+~wm_forage(onion, 1, "You pull up a wild onion.", wm_forage_picked, 2);
+
+[oploc1,wm_wild_herbs]
+def_namedobj $herb = unidentified_guam;
+def_int $r = random(100);
+if ($r < 15) {
+    $herb = unidentified_tarromin;
+} else if ($r < 40) {
+    $herb = unidentified_marentill;
+}
+~wm_forage($herb, 1, "You find a useful herb among the leaves.", wm_forage_picked, 2);
+
+[oploc1,wm_seedheads]
+def_namedobj $seed = wm_seed_onion;
+def_int $r = random(100);
+if ($r < 5) {
+    $seed = wm_seed_guam;
+} else if ($r < 15) {
+    $seed = wm_seed_flax;
+} else if ($r < 35) {
+    $seed = wm_seed_wheat;
+} else if ($r < 55) {
+    $seed = wm_seed_cabbage;
+} else if ($r < 80) {
+    $seed = wm_seed_potato;
+}
+~wm_forage($seed, calc(1 + random(2)), "You shake some seeds out of the seedheads.", wm_forage_picked, 2);
+
+[oploc1,wm_giant_mushroom]
+~wm_forage(wm_spores, calc(1 + random(3)), "You shake glowing spores off the cap.", wm_mushroom_picked, 3);
+
+[proc,wm_forage](namedobj $obj, int $count, string $message, loc $picked, int $tries)
+if (inv_itemspace(inv, $obj, $count, inv_size(inv)) = false) {
+    mes("You don't have room to carry any more.");
+    return;
+}
+anim(human_pickupfloor, 0);
+inv_add(inv, $obj, $count);
+stat_advance(farming, 50);
+mes($message);
+// about one pick in $tries leaves it bare for a minute or two
+if (random($tries) = 0) {
+    loc_change($picked, add(100, random(100)));
+}

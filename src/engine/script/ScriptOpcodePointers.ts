@@ -770,6 +770,10 @@ const ScriptOpcodePointers: {
         require: ['active_loc'],
         require2: ['active_loc2']
     },
+    [ScriptOpcode.LOC_LIFETIME]: {
+        require: ['active_loc'],
+        require2: ['active_loc2']
+    },
 
     // Obj ops
     [ScriptOpcode.OBJ_ADD]: {

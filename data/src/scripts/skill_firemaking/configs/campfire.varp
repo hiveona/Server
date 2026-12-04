@@ -1,0 +1,5 @@
+// Campfire warmth for the phone HUD (web/hud.js): 0 = no fire near you, 1 = a camp fire that never goes out,
+// otherwise 1 + the minutes the nearest fire has left. Set by the engine (src/engine/Campfire.ts).
+[wm_fire]
+scope=temp
+transmit=yes

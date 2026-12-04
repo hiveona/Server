@@ -50,9 +50,6 @@ if (%action_delay < map_clock) {
     anim(human_lobster, 0);
     ~fish_roll(raw_lobster, null, lobster_pot, null);
 }
-if (afk_event = ^true & npc_param(is_whirlpool) = ^false) {
-    @macro_event_fishing(lobster_pot);
-}
 
 
 [label,fish_lobster]
@@ -114,9 +111,6 @@ if (%action_delay < map_clock) {
     } else {
         ~fish_roll(raw_tuna, null, harpoon, null);
     }
-}
-if (afk_event = ^true & npc_param(is_whirlpool) = ^false) {
-    @macro_event_fishing(harpoon);
 }
 
 [label,fish_swordfish]
