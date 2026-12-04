@@ -34,7 +34,7 @@ import Obj from '#/engine/entity/Obj.js';
 import PathingEntity from '#/engine/entity/PathingEntity.js';
 import { PlayerLoading } from '#/engine/entity/PlayerLoading.js';
 import { PlayerQueueRequest, PlayerQueueType, QueueType, ScriptArgument } from '#/engine/entity/PlayerQueueRequest.js';
-import { PlayerStat, PlayerStatEnabled, PlayerStatFree, PlayerStatNameMap } from '#/engine/entity/PlayerStat.js';
+import { PlayerStat, PlayerStatCut, PlayerStatEnabled, PlayerStatFree, PlayerStatMirrors, PlayerStatNameMap, PlayerStatRoute } from '#/engine/entity/PlayerStat.js';
 import InputTracking from '#/engine/entity/tracking/InputTracking.js';
 import { WealthEventParams } from '#/engine/entity/tracking/WealthEvent.js';
 import { changeNpcCollision, changePlayerCollision, findNaivePath, reachedEntity, reachedLoc, reachedObj } from '#/engine/GameMap.js';
@@ -1740,6 +1740,12 @@ export default class Player extends PathingEntity {
             return;
         }
 
+        // skill overhaul: removed skills earn nothing, merged skills train the skill that absorbed them
+        if (PlayerStatCut.has(stat)) {
+            return;
+        }
+        stat = PlayerStatRoute.get(stat) ?? stat;
+
         const multi = allowMulti ? Environment.NODE_XPRATE : 1;
         this.stats[stat] += xp * multi;
 
@@ -1799,10 +1805,63 @@ export default class Player extends PathingEntity {
             }
         }
 
+        this.syncMergedStats();
+
         if (this.combatLevel != this.getCombatLevel()) {
             this.combatLevel = this.getCombatLevel();
             this.buildAppearance(InvType.WORN);
         }
+    }
+
+    // Merged stats copy the xp of the skill that absorbed them (Strength follows Attack, Hitpoints follows Defence...),
+    // so every level check written for the old skill reads the merged skill's level.
+    syncMergedStats(quiet: boolean = false) {
+        for (const [from, to, head] of PlayerStatMirrors) {
+            const xp = Math.min(2_000_000_000, this.stats[from] + head);
+            if (this.stats[to] === xp) {
+                continue;
+            }
+
+            const before = this.baseLevels[to];
+            const now = getLevelByExp(xp);
+            this.stats[to] = xp;
+            this.baseLevels[to] = now;
+            if (this.levels[to] === before) {
+                this.levels[to] = now;
+            } else if (now > before && this.levels[to] < before) {
+                this.levels[to] += now - before;
+            }
+            if (now !== before && !quiet) {
+                this.changeStat(to);
+            }
+        }
+    }
+
+    // Bring a save from the 19-skill game into the 12-skill one. Safe to run on every login: once the merged stats
+    // mirror their skill there is nothing left to convert.
+    applySkillOverhaul() {
+        for (const stat of PlayerStatCut) {
+            this.stats[stat] = 0;
+            this.baseLevels[stat] = 1;
+            this.levels[stat] = 1;
+        }
+
+        for (const [from, to, head] of PlayerStatMirrors) {
+            if (this.stats[to] === this.stats[from] + head) {
+                continue;
+            }
+
+            // an old save: the absorbed skill's xp is added to the skill that took it over
+            const before = this.baseLevels[from];
+            this.stats[from] = Math.min(2_000_000_000, this.stats[from] + Math.max(0, this.stats[to] - head));
+            this.baseLevels[from] = getLevelByExp(this.stats[from]);
+            if (this.levels[from] === before) {
+                this.levels[from] = this.baseLevels[from];
+            }
+        }
+
+        this.syncMergedStats(true);
+        this.combatLevel = this.getCombatLevel();
     }
 
     changeStat(stat: number) {
@@ -1815,9 +1874,15 @@ export default class Player extends PathingEntity {
     setLevel(stat: number, level: number) {
         level = Math.min(99, Math.max(1, level));
 
+        if (PlayerStatCut.has(stat)) {
+            return;
+        }
+        stat = PlayerStatRoute.get(stat) ?? stat;
+
         this.baseLevels[stat] = level;
         this.levels[stat] = level;
         this.stats[stat] = getExpByLevel(level);
+        this.syncMergedStats();
 
         if (this.getCombatLevel() != this.combatLevel) {
             this.combatLevel = this.getCombatLevel();

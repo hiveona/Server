@@ -65,36 +65,75 @@
     const GROUPS = [
         { key: 'bag', name: 'Bag', icon: 'inventory', tabs: [3] },
         { key: 'gear', name: 'Gear', icon: 'equipment', tabs: [4, 0], labels: ['Equipment', 'Combat'] },
-        { key: 'skills', name: 'Skills', icon: 'stats', tabs: [1, 5, 6], labels: ['Stats', 'Prayer', 'Magic'] },
+        { key: 'skills', name: 'Skills', icon: 'stats', tabs: [] }, // the 12 skills: drawn by the HUD, not the classic Stats tab
+        { key: 'spells', name: 'Spells', icon: 'magic', tabs: [6] },
         { key: 'tasks', name: 'Tasks', icon: 'tasks', tabs: [] } // scripts and town jobs: drawn by the HUD, not a game tab
     ];
     const groupOf = id => GROUPS.find(g => g.tabs.includes(id));
     const MORE = [11, 13]; // under Menu: Options and Music (run is the energy bar on the status box)
 
-    // skills in the game's order: name, short label for the badge, colour
+    // skills in the game's order: name, short label for the badge, colour.
+    // Skill overhaul: 12 skills. Merged stats (Strength, Hitpoints, Fletching, Herblore, Runecraft) mirror the skill
+    // that absorbed them and removed ones (Prayer, Firemaking, Agility, Thieving) never change, so neither is listed.
     const SKILLS = [
-        ['Attack', 'Att', '#c0392b'],
+        ['Melee', 'Mel', '#c0392b'],
         ['Defence', 'Def', '#5b7fd6'],
-        ['Strength', 'Str', '#2e9e5b'],
-        ['Hitpoints', 'HP', '#e0574f'],
+        null,
+        null,
         ['Ranged', 'Rng', '#6b8e23'],
-        ['Prayer', 'Pray', '#e8e0b0'],
+        null,
         ['Magic', 'Mage', '#6c7bd8'],
         ['Cooking', 'Cook', '#9b4fc0'],
         ['Woodcutting', 'WC', '#8b6b3d'],
-        ['Fletching', 'Flet', '#2f8f8f'],
+        null,
         ['Fishing', 'Fish', '#5aa0d8'],
-        ['Firemaking', 'FM', '#f08a24'],
+        null,
         ['Crafting', 'Craft', '#a67c52'],
         ['Smithing', 'Smith', '#8a8a8a'],
         ['Mining', 'Mine', '#7a8c99'],
-        ['Herblore', 'Herb', '#3fa34d'],
-        ['Agility', 'Agil', '#4a6fa5'],
-        ['Thieving', 'Thie', '#7d4e8f'],
         null,
         null,
-        ['Runecraft', 'RC', '#d9b44a']
+        null,
+        null,
+        null,
+        null
     ];
+    // the Skills sheet: groups of [stat, what the skill is for]; a null stat is a skill that is still to come
+    const SKILL_SHEET = [
+        [
+            'Gather',
+            [
+                [8, 'Logs for building, bows and fires'],
+                [14, 'Ore, stone and gems'],
+                [10, 'Fish to cook'],
+                [null, 'Farming', 'Crops, herbs and flax. Coming soon']
+            ]
+        ],
+        [
+            'Make',
+            [
+                [13, 'Weapons, armour and tools'],
+                [12, 'Bows, arrows, leather and jewellery'],
+                [7, 'Food and potions'],
+                [null, 'Carpentry', 'Builds the island projects. Coming soon']
+            ]
+        ],
+        [
+            'Fight',
+            [
+                [0, 'Hit more often and harder'],
+                [1, 'Better armour and more health'],
+                [4, 'Bows and arrows you made'],
+                [6, 'Spells and rune making']
+            ]
+        ]
+    ];
+    // xp needed to reach each level (XP_AT[level]), the game's own curve
+    const XP_AT = [0, 0];
+    for (let l = 1, pts = 0; l < 99; l++) {
+        pts += Math.floor(l + 300 * 2 ** (l / 7));
+        XP_AT[l + 1] = Math.floor(pts / 4);
+    }
     const XP_KEY = 'hud.xpdrops';
 
     const COLORS = {
@@ -380,7 +419,7 @@
         document.addEventListener('focusin', e => keepClientKeyboardShut(e.target), true);
         keepClientKeyboardShut(document.activeElement);
 
-        // status: hitpoints, prayer and run energy as three short bars in one box; tap for skills
+        // status: health and run energy as short bars in one box; tap for skills
         const stat = (cls, iconName) => {
             const value = el('b', {}, '');
             const fill = el('i', {});
@@ -390,9 +429,8 @@
             return row;
         };
         const hp = stat('hp', 'heart');
-        const pray = stat('pray', 'star');
         const run = stat('run', 'run');
-        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Hitpoints and prayer: open skills', onclick: () => openGroup('skills') }, hp, pray, run));
+        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Health: open skills', onclick: () => openGroup('skills') }, hp, run));
         // the run bar is its own switch: tap it to run or walk (the client presses the Run tab's button for us)
         run.setAttribute('role', 'switch');
         run.setAttribute('aria-label', 'Run');
@@ -773,6 +811,86 @@
             return url ? el('img', { class: 'hud-skill-icon', src: url, alt: '', draggable: 'false' }) : null;
         };
         window.hudSkillIcon = skillIcon; // bot.js uses them too
+        // icons for the skills still to come, drawn for Wenmoor in the same 25x27 size as the game's skill icons
+        const NEW_ICON_COLOURS = { k: '#140e06', g: '#3d9a2a', G: '#7cd04a', d: '#24611a', b: '#6b4421', B: '#966230', n: '#462c14', s: '#9696a0', S: '#cdd0d7', D: '#5a5c64', w: '#b0783e', W: '#d6a05c', o: '#784e24', r: '#3c2814' };
+        const NEW_ICONS = {
+            farming: [
+                '.........................',
+                '...............kkkk......',
+                '.............kkGGGGk.....',
+                '............kGGGGGgk.....',
+                '...kkkk....kGGGGggdk.....',
+                '..kGGGGk...kGGgggddk.....',
+                '.kGGGgggk..kGgggdddk.....',
+                '.kGgggggdk.kgggddk.k.....',
+                '.kkgggggddkkgddkk........',
+                '...kkggdddkkgdk..........',
+                '.....kkkddkgdk...........',
+                '.......kkkkgdk...........',
+                '..........kgdk...........',
+                '..........kgdk...........',
+                '..........kgdk...........',
+                '.......kkkkgdkkkk........',
+                '.....kkBBBkgdkBBBkk......',
+                '....kBBBBBkgdkBBBBBk.....',
+                '...kBBbBBBBkkBBBbBBBk....',
+                '..kBBBBBBbBBBBBBBBbBBk...',
+                '..kbBBbBBBBBbBBBBBBBbk...',
+                '.kbbbbbbbbbbbbbbbbbbbbk..',
+                '.knbbnbbbbnbbbbnbbbnbbk..',
+                '.knnnnnnnnnnnnnnnnnnnnk..',
+                '..kkkkkkkkkkkkkkkkkkkk...',
+                '.........................',
+                '.........................'
+            ],
+            carpentry: [
+                '.........................',
+                '.........................',
+                '..kkkk...................',
+                '.kSSSSk..................',
+                '.kSsssDk.................',
+                '..kSsssDDk...............',
+                '...kSsssDk...............',
+                '....kSsssDDk.............',
+                '.....kSsssDk.............',
+                '......kSsssDDk...........',
+                '.......kSsssDk...........',
+                '........kSsssDDk.........',
+                '.........kSssDkWWk.......',
+                '..........kSDkWwwok......',
+                '...........kkWwwwok......',
+                '..........kkWwwwok.......',
+                '.kkkkkkkkkWwwwokkkkkkkk..',
+                'kWWWWWWWWkWwwokWWWWWWWWk.',
+                'kWwwwwwwwkkookwwwwwwwwok.',
+                'kWwwrwwwwwwkkwwwwwrwwwok.',
+                'kWwwwwwwwwwwwwwwwwwwwwok.',
+                'kWwwwwwwwwwwwwwwwwwwwwok.',
+                'kooooooooooooooooooooook.',
+                '.kkkkkkkkkkkkkkkkkkkkkk..',
+                '.........................',
+                '.........................',
+                '.........................'
+            ]
+        };
+        const newIconUrls = {};
+        const newSkillIcon = name => {
+            if (!newIconUrls[name]) {
+                const cv = el('canvas');
+                cv.width = 25;
+                cv.height = 27;
+                const ctx = cv.getContext('2d');
+                NEW_ICONS[name].forEach((row, y) =>
+                    [...row].forEach((c, x) => {
+                        if (c === '.') return;
+                        ctx.fillStyle = NEW_ICON_COLOURS[c];
+                        ctx.fillRect(x, y, 1, 1);
+                    })
+                );
+                newIconUrls[name] = cv.toDataURL();
+            }
+            return el('img', { class: 'hud-skill-icon', src: newIconUrls[name], alt: '', draggable: 'false' });
+        };
         const captureSkillIcons = () => {
             const ctx = source().getContext('2d', { willReadFrequently: true });
             if (!ctx) return false;
@@ -1071,7 +1189,7 @@
         const tasks = el('section', { class: 'hud-tasks hud-glass', 'aria-label': 'Tasks', hidden: '' });
         hud.append(tasks);
         let tasksOpen = false;
-        let sheetMode = 'tasks'; // 'tasks', 'options' or 'music': one sheet, three pages
+        let sheetMode = 'tasks'; // 'tasks', 'skills', 'options' or 'music': one sheet, four pages
         let sheetKey = '';
         const sheetHead = title => el('div', { class: 'hud-panel-head' }, el('h2', {}, title), el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => setTasks(false) }, icon('close')));
         // a row of choices; value() is read live so a tap shows at once
@@ -1201,6 +1319,10 @@
         };
         // keep an open Options or Music sheet in step with the game (a new area tune, a volume set elsewhere)
         const updateSheet = () => {
+            if (tasksOpen && sheetMode === 'skills') {
+                if (skillsKey() !== sheetKey) renderSheet();
+                return;
+            }
             if (!tasksOpen || sheetMode === 'tasks' || document.activeElement?.classList.contains('hud-track-search')) return;
             const v = client?.varps || [];
             const st = sheetMode === 'music' ? musicState() : null;
@@ -1210,6 +1332,10 @@
         };
         const renderSheet = () => {
             const v = client?.varps || [];
+            if (sheetMode === 'skills') {
+                sheetKey = skillsKey();
+                return renderSkills();
+            }
             if (sheetMode === 'options') {
                 sheetKey = [v[166], v[168], v[169], rendererSelect?.selectedIndex, distanceSelect?.selectedIndex, !!document.fullscreenElement].join();
                 return renderOptions();
@@ -1220,6 +1346,46 @@
                 return renderMusic(st);
             }
             renderTasks();
+        };
+        // ---------- Skills: the 12 skills with level and progress, drawn by the HUD ----------
+        const skillsKey = () => [...SKILLS.map((sk, i) => (sk ? client?.skillExperience?.[i] : '')), client?.skillLevel?.[3], client?.skillBaseLevel?.[3]].join();
+        const renderSkills = () => {
+            const exp = client?.skillExperience || [];
+            const base = client?.skillBaseLevel || [];
+            const now = client?.skillLevel || [];
+            let total = 0;
+            const rows = [];
+            for (const [group, list] of SKILL_SHEET) {
+                rows.push(el('h3', {}, group));
+                for (const [i, note, soon] of list) {
+                    if (i === null) {
+                        rows.push(el('div', { class: 'hud-task hud-skill-row off' }, el('span', { class: 'hud-task-icon' }, newSkillIcon(note.toLowerCase())), el('span', { class: 'hud-task-text' }, el('b', {}, note), el('small', {}, soon))));
+                        continue;
+                    }
+                    const level = base[i] ?? 1;
+                    total += level;
+                    const xp = exp[i] ?? 0;
+                    const from = XP_AT[level];
+                    const to = XP_AT[level + 1];
+                    const pct = level >= 99 ? 100 : Math.max(0, Math.min(100, ((xp - from) / (to - from)) * 100));
+                    const sub = i === 1 ? `${note}. Health ${now[3] ?? 10} of ${base[3] ?? 10}` : i === 6 ? `${note}. Tap for your spells` : note;
+                    const left = level >= 99 ? 'Mastered' : `${(to - xp).toLocaleString()} xp to level ${level + 1}`;
+                    const fill = el('i', {});
+                    fill.style.width = pct + '%';
+                    rows.push(
+                        el(
+                            i === 6 ? 'button' : 'div',
+                            { class: 'hud-task hud-skill-row', ...(i === 6 ? { onclick: () => openGroup('spells') } : {}) },
+                            el('span', { class: 'hud-task-icon' }, skillIcon(i) || icon('stats')),
+                            el('span', { class: 'hud-task-text' }, el('b', {}, SKILLS[i][0]), el('small', {}, sub), el('span', { class: 'hud-skill-bar', title: left }, fill), el('small', { class: 'hud-skill-left' }, left)),
+                            el('span', { class: 'hud-skill-level' }, String(level))
+                        )
+                    );
+                }
+            }
+            const keep = tasks.scrollTop;
+            tasks.replaceChildren(sheetHead('Skills'), el('p', { class: 'hud-muted hud-task-empty' }, `Total level ${total}`), ...rows);
+            tasks.scrollTop = keep;
         };
         const renderTasks = () => {
             const job = townJob();
@@ -1262,7 +1428,7 @@
             tasksOpen = open;
             if (open) sheetMode = mode;
             tasks.hidden = !open;
-            tasks.setAttribute('aria-label', sheetMode === 'tasks' ? 'Tasks' : sheetMode === 'options' ? 'Options' : 'Music');
+            tasks.setAttribute('aria-label', sheetMode === 'tasks' ? 'Tasks' : sheetMode === 'skills' ? 'Skills' : sheetMode === 'options' ? 'Options' : 'Music');
             hud.classList.toggle('tasks-open', open);
             dockButtons.tasks?.classList.toggle('on', open && sheetMode === 'tasks');
             if (open) {
@@ -1735,7 +1901,7 @@
         function openGroup(key) {
             const g = GROUPS.find(x => x.key === key);
             if (!client || !g) return;
-            if (key === 'tasks') return setTasks(!(tasksOpen && sheetMode === 'tasks'));
+            if (key === 'tasks' || key === 'skills') return setTasks(!(tasksOpen && sheetMode === key), key);
             setTasks(false);
             if (typeof panelTab === 'number' && g.tabs.includes(panelTab) && client.selectedTab === panelTab) return showPanel(null);
             const open = g.tabs.filter(t => client.tabInterfaceId[t] !== -1);
@@ -2185,7 +2351,6 @@
             const base = client.skillBaseLevel;
             if (lvl && base) {
                 setRing(hp, lvl[3], base[3]);
-                setRing(pray, lvl[5], base[5]);
             }
             setRing(run, client.energy ?? 0, 100);
             const running = client.varps?.[173] === 1;

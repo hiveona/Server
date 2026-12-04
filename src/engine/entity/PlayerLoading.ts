@@ -153,6 +153,7 @@ export class PlayerLoading {
             player.lastDate = sav.g8();
         }
 
+        player.applySkillOverhaul();
         player.combatLevel = player.getCombatLevel();
 
         return player;
