@@ -1978,6 +1978,123 @@ const plotAt: P[] = [];
     console.log(`Stonering vein: ${placed}/${ores.length} rocks`);
 }
 
+// ---- island project: the footbridge out to the lonely islet (src/engine/Island.ts builds it).
+// The shortest straight two-tile line of water from the islet to the main island. Until the footbridge is built it
+// stays open water with a few posts standing in it (blocked by the world, not the map, so the game client can walk it
+// later); building it lays plank decking on these tiles and makes them walkable. The islet gets a storage chest, yews and rich rocks. Placed last, with its own random numbers, so
+// nothing else on the island moves.
+const footbridge: P[] = [];
+{
+    const frand = rng(SEED ^ 0xb21d);
+    const fint = (n: number) => Math.floor(frand() * n);
+    const [ix, iz] = [C + LOBES[6][0], C + LOBES[6][1]];
+    // the islet: every dry tile joined to its centre
+    const islet = new Set<number>();
+    const key = (x: number, z: number) => x * N + z;
+    const land = (x: number, z: number) => inBounds(x, z) && !isWater(x, z) && !shoreShape(x, z);
+    const todo: P[] = [[ix, iz]];
+    while (todo.length) {
+        const [x, z] = todo.pop()!;
+        if (!land(x, z) || islet.has(key(x, z))) continue;
+        islet.add(key(x, z));
+        todo.push([x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]);
+    }
+    // try each direction and sideways offset: walk out from the islet over the water to the main island
+    let best: { tiles: P[]; ends: P[]; dir: P } | null = null;
+    for (const [dx, dz] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1]
+    ] as P[]) {
+        for (let off = -6; off <= 6; off++) {
+            const lanes = [off, off + 1].map(o => [ix + (dz !== 0 ? o : 0), iz + (dx !== 0 ? o : 0)] as P);
+            const runs = lanes.map(([sx, sz]) => {
+                let x = sx;
+                let z = sz;
+                while (islet.has(key(x, z))) [x, z] = [x + dx, z + dz];
+                if (!islet.has(key(x - dx, z - dz))) return null; // this lane misses the islet
+                const tiles: P[] = [];
+                while (inBounds(x, z) && !land(x, z)) {
+                    tiles.push([x, z]);
+                    [x, z] = [x + dx, z + dz];
+                }
+                return inBounds(x, z) && !islet.has(key(x, z)) ? { tiles, end: [x, z] as P, start: [tiles[0][0] - dx, tiles[0][1] - dz] as P } : null;
+            });
+            if (runs.some(r => !r)) continue;
+            const tiles = runs.flatMap(r => r!.tiles);
+            if (best && best.tiles.length <= tiles.length) continue;
+            best = { tiles, ends: runs.flatMap(r => [r!.start, r!.end]), dir: [dx, dz] };
+        }
+    }
+    if (best) {
+        for (const t of best.tiles) footbridge.push(t);
+        const on = new Set([...best.tiles, ...best.ends].map(([x, z]) => key(x, z)));
+        // nothing may stand on the footbridge or its landings: no fishing spots, trees or rocks
+        for (let i = npcs.length - 1; i >= 0; i--) if (on.has(key(npcs[i].x, npcs[i].z))) npcs.splice(i, 1);
+        for (let i = locs.length - 1; i >= 0; i--) {
+            const l = locs[i];
+            const s = SIZE[l.id] ?? 1;
+            for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) if (on.has(key(l.x + a, l.z + b)) && locs[i] === l) locs.splice(i, 1);
+        }
+        for (const [x, z] of [...best.tiles, ...best.ends]) used[x][z] = true;
+        // posts standing in the water along both sides, every few tiles: where the footbridge will go
+        const [dx, dz] = best.dir;
+        const side: P = [Math.abs(dz), Math.abs(dx)];
+        const lane0 = best.tiles.filter(([x, z]) => (dz !== 0 ? x : z) === (dz !== 0 ? best!.ends[0][0] : best!.ends[0][1]));
+        for (let i = 1; i < lane0.length - 1; i += 4) {
+            const [x, z] = lane0[i];
+            locs.push({ x: x - side[0], z: z - side[1], id: LM.brokenPillar, shape: 10, angle: 0 });
+            locs.push({ x: x + 2 * side[0], z: z + 2 * side[1], id: LM.brokenPillar, shape: 10, angle: 0 });
+        }
+        // a pile of timber on the main island's shore where it will start (worldgen/configs/projects.loc)
+        const site: P = [best.ends[1][0] + dx * 2 - side[0] * 2, best.ends[1][1] + dz * 2 - side[1] * 2];
+        if (inBounds(...site) && land(...site)) {
+            for (let i = locs.length - 1; i >= 0; i--) if (locs[i].x === site[0] && locs[i].z === site[1]) locs.splice(i, 1);
+            take(site[0], site[1]);
+            locs.push({ x: site[0], z: site[1], id: 3433, shape: 10, angle: 0 });
+        }
+        // the islet: a storage chest by the landing, yews and rich rocks
+        const [lx, lz] = best.ends[0];
+        const near = (r: number): P | null => {
+            for (let tries = 0; tries < 200; tries++) {
+                const x = ix + fint(2 * r + 1) - r;
+                const z = iz + fint(2 * r + 1) - r;
+                if (islet.has(key(x, z)) && free(x, z, 1) && Math.hypot(x - lx, z - lz) > 3) return [x, z];
+            }
+            return null;
+        };
+        const chestAt: P = [lx - dx * 2 + side[0] * 2, lz - dz * 2 + side[1] * 2];
+        if (islet.has(key(...chestAt)) && free(...chestAt)) {
+            take(chestAt[0], chestAt[1]);
+            locs.push({ x: chestAt[0], z: chestAt[1], id: CHEST, shape: 10, angle: 0 });
+            poi('chest', chestAt[0] - C, chestAt[1] - C, 'Storage chest');
+        }
+        let placed = 0;
+        for (const id of [LOC.yew, LOC.yew, LOC.yew, LOC.magic, LOC.gold, LOC.gold, LOC.mithril, LOC.mithril, LOC.adamant, LOC.coal, LOC.coal]) {
+            for (let tries = 0; tries < 30; tries++) {
+                const at = near(9);
+                if (at && putLoc(at[0], at[1], id, fint(4), 1)) {
+                    placed++;
+                    break;
+                }
+            }
+        }
+        poi('trees', ix - C, iz - C + 2, 'Trees: yew, magic');
+        poi('mine', ix - C + 3, iz - C - 2, 'Rocks: coal, gold, mithril, adamant');
+        landmarkLabels.push({ x: ix, z: iz + 14, name: 'Saltwind islet' });
+        fs.writeFileSync(
+            'src/engine/IslandData.ts',
+            `/* eslint-disable quotes */\n// written by tools/worldgen/Generate.ts (seed ${SEED}): the footbridge's tiles (absolute coords), the islet's centre and which way the planks run\nexport const FOOTBRIDGE = ${JSON.stringify({ tiles: best.tiles.map(([x, z]) => [ORIGIN_MX * 64 + x, ORIGIN_MZ * 64 + z]), islet: [ORIGIN_MX * 64 + ix, ORIGIN_MZ * 64 + iz], landing: [ORIGIN_MX * 64 + best.ends[1][0], ORIGIN_MZ * 64 + best.ends[1][1]], alongX: dx !== 0 })};\n`
+        );
+        console.log(`footbridge: ${best.tiles.length} tiles, islet ${islet.size} tiles, ${placed} spots`);
+    } else {
+        console.log('footbridge: no straight line found');
+    }
+}
+
+const footbridgeAt = new Set(footbridge.map(([x, z]) => x * N + z));
+
 // remove any old generated squares first
 for (const f of fs.readdirSync(MAPS_DIR)) {
     const m = /^m(\d+)_(\d+)\.jm2$/.exec(f);
@@ -1993,12 +2110,15 @@ for (let sx = 0; sx < SQUARES; sx++) {
                 const z = sz * 64 + lz;
                 const parts = [`h${height(x, z)}`];
                 const corner = shoreShape(x, z);
+                // the footbridge's water isn't marked blocked, so the game client will walk it once it's built;
+                // until then the world blocks it (Island.ts)
+                const block = footbridgeAt.has(x * N + z) ? [] : ['f1'];
                 if (isBridge[x][z]) parts.push(`o${FLOOR.bridge}`);
-                else if (isWater(x, z)) parts.push(`o${FLOOR.water}`, 'f1');
+                else if (isWater(x, z)) parts.push(`o${FLOOR.water}`, ...block);
                 else if (corner) {
                     const rot = DIAGONAL[corner];
                     parts[0] = `h${Math.min(height(x, z), 5)}`;
-                    parts.push(rot ? `o${FLOOR.water};1;${rot}` : `o${FLOOR.water};1`, 'f1');
+                    parts.push(rot ? `o${FLOOR.water};1;${rot}` : `o${FLOOR.water};1`, ...block);
                 } else if (overlay[x][z]) parts.push(overlay[x][z]!);
                 if (roofed[x][z]) parts.push('f4'); // indoors: the roof hides while you stand here
                 parts.push(`u${under(x, z)}`);

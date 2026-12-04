@@ -102,6 +102,7 @@ import InputTrackingBlob from './entity/tracking/InputEvent.js';
 import { ObjDelayedRequest } from './entity/ObjDelayedRequest.js';
 import DbTableIndex from '#/cache/config/DbTableIndex.js';
 // last on purpose: AutoPlay uses the entity classes, so they must be loaded first
+import Island from '#/engine/Island.js';
 import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
 import Fog from '#/engine/Fog.js';
@@ -403,6 +404,7 @@ class World {
             // fog of war: clear the map around everyone, tell the page
             Fog.tick();
             RareSpots.tick(); // the wild island's moving rare spots
+            Island.tick(); // island projects and the upgrade board
 
             // Spawn triggers, despawn triggers
             this.processNpcEventQueue();

@@ -1,0 +1,16 @@
+// Island projects (src/engine/Island.ts, built from Menu > Island).
+// The footbridge to Saltwind islet: one deck tile, laid on every tile of the footbridge once it is built.
+// The planks run north-south; the rope rail is on the east side (turned to face out on the west lane).
+[wm_footbridge]
+name=Footbridge
+desc=Planks lashed over floats. It sways a little.
+model=model_footbridge
+blockwalk=no
+blockrange=no
+
+// Where the footbridge will start, on the main island's shore (placed by tools/worldgen/Generate.ts)
+[wm_footbridge_site]
+name=Footbridge site
+desc=Timber piled up for a footbridge out to the islet.
+model=model_loc_309
+op1=Inspect

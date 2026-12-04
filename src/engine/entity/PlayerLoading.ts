@@ -7,6 +7,7 @@ import Player, { getExpByLevel, getLevelByExp } from '#/engine/entity/Player.js'
 import { PlayerStat } from '#/engine/entity/PlayerStat.js';
 import World from '#/engine/World.js';
 import { parseOffline } from '#/engine/Offline.js';
+import { islandFromSave } from '#/engine/Island.js';
 import Packet from '#/io/Packet.js';
 import ClientSocket from '#/server/ClientSocket.js';
 import { fromBase37, toBase37 } from '#/util/JString.js';
@@ -184,7 +185,9 @@ export class PlayerLoading {
         // offline progress trailer (newer saves only; older builds never read this far)
         if (sav.pos + 2 + 8 + 4 < sav.data.length && sav.g2() === PlayerLoading.OFFLINE_MAGIC) {
             player.offlineSavedAt = Number(sav.g8());
-            const offline = parseOffline(sav.gjstr());
+            const json = sav.gjstr();
+            const offline = parseOffline(json);
+            player.island = islandFromSave(json); // island projects and upgrades (Island.ts) ride along in the same trailer
             player.offlineRun = offline?.run ?? null;
             player.offlineLedger = offline?.ledger ?? null;
         }

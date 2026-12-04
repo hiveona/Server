@@ -52,6 +52,7 @@ import SynthSound from '#/network/game/server/model/SynthSound.js';
 import TutFlash from '#/network/game/server/model/TutFlash.js';
 import ColorConversion from '#/util/ColorConversion.js';
 import Environment from '#/util/Environment.js';
+import Island from '#/engine/Island.js';
 
 const PlayerOps: CommandHandlers = {
     [ScriptOpcode.FINDUID]: state => {
@@ -527,7 +528,7 @@ const PlayerOps: CommandHandlers = {
         const [stat, low, high] = state.popInts(3);
 
         const level = state.activePlayer.levels[stat];
-        const value = Math.floor((low * (99 - level)) / 98) + Math.floor((high * (level - 1)) / 98) + 1;
+        const value = Island.gatherChance(stat, Math.floor((low * (99 - level)) / 98) + Math.floor((high * (level - 1)) / 98) + 1); // sharper tools (Island.ts)
         const chance = Math.floor(Math.random() * 256);
 
         state.pushInt(value > chance ? 1 : 0);

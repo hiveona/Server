@@ -47,6 +47,7 @@ import ScriptRunner from '#/engine/script/ScriptRunner.js';
 import ScriptState from '#/engine/script/ScriptState.js';
 import ServerTriggerType from '#/engine/script/ServerTriggerType.js';
 import { campfireXp } from '#/engine/Campfire.js';
+import Island, { type IslandState } from '#/engine/Island.js';
 import World from '#/engine/World.js';
 import Packet from '#/io/Packet.js';
 import { ServerProtPriority } from '#/network/game/server/codec/ServerProtPriority.js';
@@ -275,7 +276,7 @@ export default class Player extends PathingEntity {
         // An optional trailer, so saves stay version 6 and older builds still read them (they skip it).
         sav.p2(PlayerLoading.OFFLINE_MAGIC);
         sav.p8(BigInt(Date.now()));
-        sav.pjstr(JSON.stringify({ run: this.offlineRun, ledger: this.offlineLedger }, (_k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));
+        sav.pjstr(JSON.stringify({ run: this.offlineRun, ledger: this.offlineLedger, island: this.island }, (_k, v) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v)));
 
         sav.p4(Packet.getcrc(sav.data, 0, sav.pos));
         return sav.data.subarray(0, sav.pos);
@@ -312,6 +313,8 @@ export default class Player extends PathingEntity {
     offlineRun: string | null = null;
     offlineLedger: Ledger | null = null;
     offlineSavedAt: number = 0;
+    // island projects and upgrades (Island.ts): the whole party's progress, kept in every character's save
+    island: IslandState | null = null;
     bankShared: boolean = false; // uses another party member's bank (single-player Party.ts); not saved with this character
     nextTarget: Entity | null = null;
 
@@ -1763,6 +1766,7 @@ export default class Player extends PathingEntity {
         }
         stat = PlayerStatRoute.get(stat) ?? stat;
         xp = campfireXp(this, stat, xp); // +10% near a fire (Wenmoor)
+        xp = Island.xp(stat, xp); // the workbench and training yard (Island.ts)
 
         const multi = allowMulti ? Environment.NODE_XPRATE : 1;
         this.stats[stat] += xp * multi;

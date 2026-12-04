@@ -215,6 +215,7 @@
         fish: ['............', '............', '.......##...', '..#..######.', '..##########', '..#######.##', '..##########', '..#..######.', '.......##...', '............', '............', '............'],
         sword: ['..........##', '.........###', '........###.', '.......###..', '......###...', '.##..###....', '..#####.....', '...###......', '..#####.....', '.##..##.....', '##..........', '............'],
         chat: ['............', '.##########.', '#..........#', '#..........#', '#..........#', '#..........#', '.#########..', '..##........', '..#.........', '............', '............', '............'],
+        build: ['............', '.#########..', '.#########..', '.#########..', '.....##.....', '.....##.....', '.....##.....', '.....##.....', '.....##.....', '.....##.....', '.....##.....', '............'],
         music: ['.....#######', '.....#######', '.....#.....#', '.....#.....#', '.....#.....#', '.....#.....#', '.....#...###', '.....#..####', '...###..###.', '..####......', '..###.......', '............']
     };
 
@@ -1489,6 +1490,7 @@
             'div',
             { class: 'hud-more', role: 'menu', hidden: '' },
             ...GROUPS.slice(1).map(g => fanRow({ 'data-group': g.key }, g.icon, g.name, () => openGroup(g.key))),
+            fanRow({ 'data-sheet': 'island' }, 'build', 'Island', () => setTasks(true, 'island')),
             fanRow({ 'data-tab': 11 }, tab(11).icon, 'Options', () => setTasks(true, 'options'))
         );
         hud.append(more);
@@ -1497,7 +1499,7 @@
         const tasks = el('section', { class: 'hud-tasks hud-glass', 'aria-label': 'Tasks', hidden: '' });
         hud.append(tasks);
         let tasksOpen = false;
-        let sheetMode = 'tasks'; // 'tasks', 'skills', 'options' or 'music': one sheet, four pages
+        let sheetMode = 'tasks'; // 'tasks', 'skills', 'island', 'options' or 'music': one sheet, five pages
         let sheetKey = '';
         const sheetHead = title => el('div', { class: 'hud-panel-head' }, el('h2', {}, title), el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => setTasks(false) }, icon('close')));
         // Options and Music share one sheet: a switch under the title picks the page
@@ -1642,6 +1644,11 @@
                 if (skillsKey() !== sheetKey) renderSheet();
                 return;
             }
+            if (tasksOpen && sheetMode === 'island') {
+                // storage changes while bots work: ask again every few seconds
+                if (performance.now() - islandAsked > 3000) askIsland();
+                return;
+            }
             if (!tasksOpen || sheetMode === 'tasks' || document.activeElement?.classList.contains('hud-track-search')) return;
             const v = client?.varps || [];
             const st = sheetMode === 'music' ? musicState() : null;
@@ -1664,6 +1671,7 @@
                 sheetKey = st && JSON.stringify([st.playing, st.auto, st.tracks.filter(t => t.open).length]);
                 return renderMusic(st);
             }
+            if (sheetMode === 'island') return renderIsland();
             renderTasks();
         };
         // ---------- Skills: the 12 skills with level and progress, drawn by the HUD ----------
@@ -2014,12 +2022,96 @@
             );
             tasks.scrollTop = scroll;
         };
+        // ---------- Island: projects and the upgrade board (src/engine/Island.ts) ----------
+        // Materials get spent here instead of piling up: big projects you fill bit by bit, and upgrades that
+        // speed every character up, each level dearer than the last. Both take from storage first, then the bag.
+        let board = null; // the world's last reply (the island map is `island`)
+        let islandSaid = '';
+        let islandAsked = -1e9;
+        let islandKey = '';
+        const askIsland = (cmd = { type: 'get' }) => {
+            islandAsked = performance.now();
+            window.singlePlayerIsland?.(cmd);
+        };
+        window.addEventListener('sp-island', e => {
+            board = e.detail;
+            if (board?.said) islandSaid = board.said;
+            const key = JSON.stringify(board) + islandSaid;
+            if (tasksOpen && sheetMode === 'island' && key !== islandKey) renderIsland();
+        });
+        const fmt = n => (n >= 10000 ? Math.round(n / 1000) + 'k' : String(n));
+        const costChip = c => {
+            const ok = c.have >= c.need - (c.given || 0);
+            return el('span', { class: 'hud-isl-chip' + (ok ? ' ok' : '') }, c.obj >= 0 ? itemIcon(c.obj, 1) : '', el('span', {}, `${fmt(c.have)}/${fmt(c.need - (c.given || 0))}`), el('small', {}, c.name));
+        };
+        const renderIsland = () => {
+            const scroll = tasks.scrollTop;
+            islandKey = JSON.stringify(board) + islandSaid;
+            const body = [sheetHead('Island')];
+            if (!board) {
+                body.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Loading…'));
+                tasks.replaceChildren(...body);
+                return;
+            }
+            if (islandSaid) body.push(el('p', { class: 'hud-isl-said', role: 'status' }, islandSaid));
+            body.push(el('h3', {}, 'Projects'));
+            for (const pr of board.projects) {
+                const card = el('div', { class: 'hud-isl-card' + (pr.built ? ' done' : '') });
+                card.append(el('div', { class: 'hud-isl-title' }, icon('build'), el('b', {}, pr.name), el('span', { class: 'hud-isl-lv' }, pr.built ? 'Built' : '')));
+                card.append(el('small', {}, pr.built ? pr.reward : pr.about));
+                if (!pr.built) {
+                    const need = pr.cost.reduce((t, c) => t + c.need, 0);
+                    const given = pr.cost.reduce((t, c) => t + c.given, 0);
+                    const fill = el('i');
+                    fill.style.width = Math.floor((100 * given) / need) + '%';
+                    card.append(el('div', { class: 'hud-isl-bar', title: `${given} of ${need}` }, fill, el('span', {}, `${Math.floor((100 * given) / need)}%`)));
+                    const rows = el('div', { class: 'hud-isl-need' });
+                    for (const c of pr.cost) {
+                        const left = c.need - c.given;
+                        rows.append(
+                            el(
+                                'div',
+                                { class: 'hud-isl-row' + (left <= 0 ? ' ok' : '') },
+                                c.obj >= 0 ? itemIcon(c.obj, 1) : el('span'),
+                                el('span', {}, c.name),
+                                el('b', {}, `${fmt(c.given)}/${fmt(c.need)}`),
+                                el('small', {}, left <= 0 ? 'done' : `have ${fmt(c.have)}`)
+                            )
+                        );
+                    }
+                    card.append(rows);
+                    const can = pr.cost.some(c => c.need > c.given && c.have > 0);
+                    const go = el('button', { class: 'hud-opt-start', ...(can ? {} : { disabled: '' }) }, can ? 'Put in what I have' : 'Gather more first');
+                    go.addEventListener('click', () => askIsland({ type: 'give', id: pr.id }));
+                    card.append(go);
+                    card.append(el('small', { class: 'hud-isl-reward' }, 'Reward: ' + pr.reward));
+                }
+                body.push(card);
+            }
+            body.push(el('h3', {}, 'Upgrades: every character, for good'));
+            for (const u of board.upgrades) {
+                const top = u.level >= u.max;
+                const can = !top && u.cost.every(c => c.have >= c.need);
+                const card = el('div', { class: 'hud-isl-card hud-isl-up' + (top ? ' done' : '') });
+                card.append(el('div', { class: 'hud-isl-title' }, el('b', {}, u.name), el('span', { class: 'hud-isl-lv' }, `Lv ${u.level}/${u.max}`)));
+                card.append(el('small', {}, top ? u.now : u.now ? `Now: ${u.now}. Next: ${u.next}` : `Next: ${u.next}`));
+                if (!top) {
+                    const buy = el('button', { class: 'hud-isl-buy', ...(can ? {} : { disabled: '' }) }, 'Buy');
+                    buy.addEventListener('click', () => askIsland({ type: 'buy', id: u.id }));
+                    card.append(el('div', { class: 'hud-isl-cost' }, ...u.cost.map(costChip), buy));
+                }
+                body.push(card);
+            }
+            body.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Projects and upgrades take from storage first, then the bag. Each upgrade level costs half as much again as the last.'));
+            tasks.replaceChildren(...body);
+            tasks.scrollTop = scroll;
+        };
         const setTasks = (open, mode = 'tasks') => {
             if (open && mode === 'skills' && !(tasksOpen && sheetMode === 'skills')) guideFor = null; // Skills opens on the grid
             tasksOpen = open;
             if (open) sheetMode = mode;
             tasks.hidden = !open;
-            tasks.setAttribute('aria-label', sheetMode === 'tasks' ? 'Tasks' : sheetMode === 'skills' ? 'Skills' : sheetMode === 'options' ? 'Options' : 'Music');
+            tasks.setAttribute('aria-label', { tasks: 'Tasks', skills: 'Skills', island: 'Island', options: 'Options' }[sheetMode] || 'Music');
             hud.classList.toggle('tasks-open', open);
             dockButtons.tasks?.classList.toggle('on', open && sheetMode === 'tasks');
             if (open) {
@@ -2028,6 +2120,11 @@
                 musicFilter = '';
                 renderSheet();
                 if (sheetMode === 'tasks') window.hudBot?.refresh(); // levels and tools may have changed
+                if (sheetMode === 'island') {
+                    islandSaid = '';
+                    tasks.scrollTop = 0;
+                    askIsland();
+                }
             }
         };
         window.addEventListener('sp-bot', () => tasksOpen && sheetMode === 'tasks' && renderTasks());
@@ -2860,6 +2957,7 @@
                 b.classList.toggle('on', b.classList.contains('hud-fan-row') ? tasksOpen && (sheetMode === 'options' || sheetMode === 'music') : panelTab === id && client.selectedTab === id);
                 b.classList.toggle('flash', client.flashingTab === id || (id === 11 && client.flashingTab === 13));
             }
+            for (const b of hud.querySelectorAll('.hud-fan-row[data-sheet]')) b.classList.toggle('on', tasksOpen && sheetMode === b.dataset.sheet);
             for (const b of hud.querySelectorAll('.hud-tab[data-group], .hud-fan-row[data-group]')) {
                 const g = GROUPS.find(x => x.key === b.dataset.group);
                 if (!g.tabs.length) {
