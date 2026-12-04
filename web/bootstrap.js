@@ -144,51 +144,143 @@
     const css = document.createElement('style');
     css.textContent = `
 #sp-cover{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;
-  padding:24px 22px max(28px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:hidden;text-align:center;
-  color:#f3ead7;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  background:linear-gradient(180deg,#141a33 0%,#2b2f55 34%,#7a5a72 58%,#d9925e 74%,#2a2a22 74.2%,#16170f 100%);
-  transition:opacity .45s ease}
+  padding:24px 18px max(26px,env(safe-area-inset-bottom));box-sizing:border-box;overflow:hidden;text-align:center;
+  color:#f3ead7;font:16px/1.35 'Pixelify Sans',system-ui,sans-serif;background:#10142a;transition:opacity .45s steps(5)}
 #sp-cover.sp-gone{opacity:0;pointer-events:none}
-#sp-cover svg.sp-land{position:absolute;left:0;right:0;bottom:0;width:100%;height:46%;pointer-events:none}
-#sp-cover .sp-stars{position:absolute;inset:0 0 50% 0;pointer-events:none;
-  background-image:radial-gradient(1.4px 1.4px at 12% 18%,#fff8 50%,transparent 51%),radial-gradient(1.2px 1.2px at 32% 8%,#fff6 50%,transparent 51%),
-  radial-gradient(1.6px 1.6px at 58% 22%,#fff9 50%,transparent 51%),radial-gradient(1.2px 1.2px at 74% 12%,#fff7 50%,transparent 51%),
-  radial-gradient(1.3px 1.3px at 88% 30%,#fff6 50%,transparent 51%),radial-gradient(1.1px 1.1px at 44% 34%,#fff5 50%,transparent 51%),
-  radial-gradient(1.2px 1.2px at 6% 40%,#fff5 50%,transparent 51%);animation:sp-twinkle 5s ease-in-out infinite alternate}
-@keyframes sp-twinkle{from{opacity:.55}to{opacity:1}}
-#sp-cover .sp-head{position:absolute;left:0;right:0;top:max(16vh,60px);display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 20px}
-#sp-cover .sp-title{font:700 clamp(46px,15vw,84px)/1 Georgia,"Times New Roman",serif;letter-spacing:.04em;color:#f7dfa0;
-  text-shadow:0 2px 0 #6b4a1c,0 6px 24px #0009}
-#sp-cover .sp-tag{font-size:14px;letter-spacing:.32em;text-transform:uppercase;color:#e9d2b0cc}
-#sp-cover .sp-panel{position:relative;width:min(100%,380px);display:flex;flex-direction:column;align-items:center;gap:12px;
-  padding:18px 18px 16px;border-radius:18px;background:#120f0bcc;border:1px solid #f5c54233;box-shadow:0 10px 40px #0008;
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
-#sp-cover .sp-status{font-weight:600}
-#sp-cover .sp-bar{width:100%;height:8px;border-radius:99px;background:#ffffff1a;overflow:hidden}
-#sp-cover .sp-fill{height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,#c9892e,#f5c542);transition:width .4s ease}
-#sp-cover .sp-tip{font-size:13px;color:#c9bda5;min-height:2.8em}
-#sp-cover .sp-detail{font-size:12px;color:#ff9f8a;word-break:break-word}
+#sp-cover canvas.sp-scene{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+#sp-cover .sp-head{position:absolute;left:0;right:0;top:max(13vh,48px);display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 16px}
+#sp-cover .sp-title{font:700 clamp(48px,16vw,92px)/1 'Pixelify Sans',monospace;letter-spacing:.02em;color:#ffd84a;
+  text-shadow:0 4px 0 #b06d12,4px 0 0 #3a2108,-4px 0 0 #3a2108,0 -4px 0 #3a2108,0 8px 0 #3a2108,4px 4px 0 #3a2108,-4px 4px 0 #3a2108,4px 8px 0 #1a0f04}
+#sp-cover .sp-tag{font-size:15px;letter-spacing:.18em;text-transform:uppercase;color:#f3e2b5;text-shadow:2px 2px 0 #000}
+#sp-cover .sp-panel{position:relative;width:min(100%,380px);display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 16px 14px;
+  background:#3d3428;border:4px solid #120d07;
+  box-shadow:inset 4px 4px 0 #6d5d47,inset -4px -4px 0 #211b13,0 6px 0 #0008}
+#sp-cover .sp-status{font-weight:700;font-size:18px;color:#ffe9a8;text-shadow:2px 2px 0 #000}
+#sp-cover .sp-bar{width:100%;height:24px;box-sizing:border-box;padding:4px;background:#1a140c;
+  box-shadow:inset 4px 4px 0 #0c0905,inset -4px -4px 0 #5a4c3a}
+#sp-cover .sp-fill{height:100%;width:0;transition:width .4s steps(6);
+  background:repeating-linear-gradient(90deg,#e0a92c 0 12px,#c98a1c 12px 16px);box-shadow:inset 0 4px 0 #ffd84a,inset 0 -4px 0 #9a6410}
+#sp-cover .sp-tip{font-size:14px;color:#d8c9a8;min-height:2.7em}
+#sp-cover .sp-detail{font-size:13px;color:#ff9f8a;word-break:break-word}
 #sp-cover .sp-detail:empty{display:none}
-#sp-cover button{min-width:160px;min-height:50px;padding:0 22px;border-radius:14px;border:1px solid #f5c542;
-  background:linear-gradient(#7a5b2a,#4f3a1b);color:#ffe7a8;font:inherit;font-weight:700;letter-spacing:.02em;cursor:pointer}
-#sp-cover button.sp-quiet{background:#1f1a12;border-color:#f5c54266;color:#e9d2b0}
+#sp-cover button{min-width:160px;min-height:50px;padding:0 20px;font:700 18px 'Pixelify Sans',system-ui,sans-serif;color:#ffd84a;cursor:pointer;
+  background:#4b4033;border:4px solid #120d07;border-radius:0;text-shadow:2px 2px 0 #000;
+  box-shadow:inset 4px 4px 0 #7d6a50,inset -4px -4px 0 #211b13}
+#sp-cover button:active{box-shadow:inset 4px 4px 0 #211b13,inset -4px -4px 0 #7d6a50}
+#sp-cover button.sp-quiet{color:#e9d2b0;background:#332a1f}
 #sp-cover .sp-help{display:none;gap:10px;flex-wrap:wrap;justify-content:center}
-@media (orientation:landscape) and (max-height:500px){#sp-cover .sp-head{top:8vh}#sp-cover .sp-title{font-size:clamp(40px,9vh,64px)}}
+@media (orientation:landscape) and (max-height:500px){#sp-cover .sp-head{top:6vh}#sp-cover .sp-title{font-size:clamp(40px,10vh,70px)}}
 `;
     const cover = document.createElement('div');
     cover.id = 'sp-cover';
-    // an original moorland silhouette: rolling hills, a lone tree and a cottage with a lit window
-    cover.innerHTML = `
-<div class="sp-stars"></div>
-<svg class="sp-land" viewBox="0 0 400 300" preserveAspectRatio="none" aria-hidden="true">
-  <path d="M0 120 C60 90 120 104 170 92 C230 78 300 100 400 82 V300 H0Z" fill="#3a3b45"/>
-  <path d="M0 160 C70 130 140 150 210 136 C280 122 340 146 400 128 V300 H0Z" fill="#2a2d27"/>
-  <path d="M0 205 C90 180 170 198 250 186 C320 176 360 190 400 182 V300 H0Z" fill="#1b1d16"/>
-  <g fill="#1b1d16"><rect x="292" y="150" width="34" height="26"/><path d="M286 152 L309 132 L332 152Z"/><rect x="318" y="134" width="5" height="12"/></g>
-  <rect x="300" y="158" width="7" height="7" fill="#f5c542"/>
-  <g fill="#2a2d27"><rect x="72" y="118" width="4" height="26"/><circle cx="74" cy="112" r="13"/><circle cx="64" cy="118" r="8"/><circle cx="84" cy="119" r="9"/></g>
-</svg>
-<div class="sp-head"><div class="sp-title">Wenmoor</div><div class="sp-tag">An island adventure</div></div>`;
+
+    // the backdrop is original pixel art, drawn small and scaled up with hard pixel edges:
+    // a night sky, a moon, rolling moors, a stone tower with a lit window, a cottage and pine trees
+    const scene = document.createElement('canvas');
+    scene.className = 'sp-scene';
+    let flicker = 0;
+    const drawScene = () => {
+        const vw = window.innerWidth || 390;
+        const vh = window.innerHeight || 844;
+        const P = Math.max(3, Math.round(Math.min(vw, vh) / 110)); // screen pixels per art pixel
+        const w = Math.ceil(vw / P),
+            h = Math.ceil(vh / P);
+        if (scene.width !== w || scene.height !== h) {
+            scene.width = w;
+            scene.height = h;
+        }
+        const g = scene.getContext('2d');
+        const px = (x, y, c, ww = 1, hh = 1) => {
+            g.fillStyle = c;
+            g.fillRect(x | 0, y | 0, ww, hh);
+        };
+        // sky in hard bands with a checker dither between them
+        const bands = ['#10142a', '#151a36', '#1c2142', '#25284e', '#33305a', '#463864', '#5d4266', '#7a4c66', '#9a5a62'];
+        const horizon = Math.round(h * (h > w ? 0.6 : 0.7)); // higher on a tall phone so the panel leaves the cottage in view
+        const bandH = horizon / bands.length;
+        for (let i = 0; i < bands.length; i++) {
+            const y0 = Math.round(i * bandH);
+            px(0, y0, bands[i], w, Math.ceil(bandH) + 1);
+            if (i > 0) for (let x = y0 & 1; x < w; x += 2) px(x, y0, bands[i - 1]);
+        }
+        // stars (fixed pattern), a few twinkle
+        let seed = 7;
+        const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        for (let i = 0; i < (w * horizon) / 90; i++) {
+            const x = rnd() * w,
+                y = rnd() * horizon * 0.75;
+            const tw = (i + flicker) % 7 === 0;
+            px(x, y, tw ? '#fff6d0' : rnd() > 0.5 ? '#aab2e0' : '#ffffff');
+            if (tw) {
+                px(x - 1, y, '#8088b8');
+                px(x + 1, y, '#8088b8');
+            }
+        }
+        // moon
+        const mx = Math.round(w * 0.74),
+            my = Math.round(h * 0.4);
+        g.fillStyle = '#f1e7c2';
+        for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (x * x + y * y <= 38) g.fillRect(mx + x, my + y, 1, 1);
+        g.fillStyle = '#d6c99c';
+        [
+            [-2, -2],
+            [-1, -2],
+            [2, 1],
+            [3, 1],
+            [2, 2],
+            [-3, 3]
+        ].forEach(([x, y]) => g.fillRect(mx + x, my + y, 1, 1));
+        // rolling hills: stepped silhouettes, back to front
+        const hill = (base, amp, freq, phase, c, top) => {
+            for (let x = 0; x < w; x++) {
+                const y = Math.round(base + amp * Math.sin(x * freq + phase) + amp * 0.4 * Math.sin(x * freq * 2.3 + phase * 2));
+                px(x, y, c, 1, h - y);
+                if (top) px(x, y, top);
+            }
+        };
+        hill(horizon - h * 0.05, h * 0.03, 0.05, 1.2, '#3b3550', '#4a4262');
+        hill(horizon + h * 0.02, h * 0.025, 0.07, 3.1, '#2b3a2c', '#3c5236');
+        // stone tower on the far hill, with a lit window
+        const tx = Math.round(w * 0.2),
+            ty = Math.round(horizon - h * 0.05 - 26);
+        px(tx, ty, '#2a2733', 9, 30);
+        for (let i = 0; i < 9; i += 2) px(tx + i, ty - 2, '#2a2733', 1, 2);
+        px(tx + 1, ty, '#3a3646', 1, 30);
+        px(tx + 4, ty + 6, flicker % 9 === 0 ? '#ffd84a' : '#f0a030', 2, 3);
+        px(tx + 3, ty + 16, '#1e1c26', 3, 4);
+        // the nearest moor
+        hill(horizon + h * 0.1, h * 0.02, 0.045, 0.4, '#1f2a1c', '#2e4127');
+        // cottage
+        const cx = Math.round(w * 0.62),
+            cy = Math.round(horizon + h * 0.1 - 14);
+        px(cx, cy + 6, '#3a2d22', 18, 10);
+        for (let i = 0; i < 8; i++) px(cx - 2 + i, cy + 6 - i, '#5a3c20', 22 - 2 * i, 1);
+        px(cx + 13, cy - 4, '#2e241b', 3, 6);
+        px(cx + 3, cy + 9, flicker % 11 === 0 ? '#ffe07a' : '#f5b23a', 3, 3);
+        px(cx + 11, cy + 10, '#1a140e', 3, 6);
+        // pines
+        const pine = (x, y, s) => {
+            for (let i = 0; i < s; i++) px(x - Math.floor(i / 2), y + i, '#14200f', 1 + 2 * Math.floor(i / 2), 1);
+            px(x, y + s, '#24180e', 1, 2);
+        };
+        pine(Math.round(w * 0.08), Math.round(horizon + h * 0.07), 14);
+        pine(Math.round(w * 0.14), Math.round(horizon + h * 0.08), 10);
+        pine(Math.round(w * 0.9), Math.round(horizon + h * 0.08), 12);
+        // foreground grass tufts
+        const fg = Math.round(horizon + h * 0.13);
+        for (let x = 0; x < w; x += 3) px(x, fg + ((x * 7) % 5) - 2, '#2e4127', 1, 2);
+    };
+    window.addEventListener('resize', drawScene);
+    setInterval(() => {
+        if (cover.style.display === 'none') return;
+        flicker++;
+        drawScene();
+    }, 400);
+    cover.append(scene);
+    const head = document.createElement('div');
+    head.className = 'sp-head';
+    head.innerHTML = '<div class="sp-title">Wenmoor</div><div class="sp-tag">An island adventure</div>';
+    cover.append(head);
     const panel = document.createElement('div');
     panel.className = 'sp-panel';
     const status = document.createElement('div');
@@ -218,7 +310,10 @@
     panel.append(status, bar, tip, detail, play, help);
     cover.append(panel);
     window.addEventListener('DOMContentLoaded', () => document.head.append(css));
-    window.addEventListener('DOMContentLoaded', () => document.body.append(cover));
+    window.addEventListener('DOMContentLoaded', () => {
+        document.body.append(cover);
+        drawScene();
+    });
 
     const TIPS = [
         'Your game saves on this phone as you play.',
