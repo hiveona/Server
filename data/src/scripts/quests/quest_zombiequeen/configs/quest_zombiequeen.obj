@@ -263,15 +263,3 @@ iop1=Read
 weight=20g
 members=yes
 tradeable=no
-
-[mosol_wampum_belt]
-name=Wampum belt
-desc=A decorated belt used to trade information between distant villages.
-cost=5
-model=model_3155_obj
-2dzoom=2190
-2dyan=2040
-2dxan=436
-weight=1lb
-members=yes
-tradeable=no

@@ -124,17 +124,6 @@ recol1d=28433
 2dxan=160
 weight=80g
 
-[rooftile]
-name=Tile
-desc=A fraction of a roof.
-model=model_2617_obj
-2dxof=-2
-2dyof=7
-2dzoom=870
-2dyan=100
-2dxan=340
-weight=70g
-
 [rock]
 name=Rock
 desc=A rock
@@ -158,18 +147,6 @@ womanwear=model_532_obj_wear,6
 2dxan=248
 weight=20g
 members=yes
-
-[papyrus_used]
-name=Papyrus
-model=model_2838_obj
-manwear=model_532_obj_wear,0
-womanwear=model_532_obj_wear,6
-2dzoom=940
-2dyan=112
-2dxan=248
-weight=20g
-members=yes
-tradeable=no
 
 [charcoal]
 name=Charcoal
@@ -213,28 +190,6 @@ param=defend_anim,human_sword_def
 param=slash_sound,hacksword_slash
 param=stab_sound,hacksword_stab
 
-[cooking_pot]
-name=Cooking pot
-model=model_loc_692_8
-recol1s=10570
-recol1d=12615
-recol2s=544
-recol2d=16673
-recol3s=320
-recol3d=12448
-2dzoom=2050
-2dyan=36
-2dxan=116
-weight=1g
-
-// jagex name
-[highwayman_mask]
-model=model_2500_obj
-2dxof=3
-2dzoom=290
-2dyan=224
-2dxan=488
-
 [discofreturning]
 name=Disk of returning
 desc=Used to get out of Thordur's blackhole
@@ -246,19 +201,6 @@ model=model_2724_obj
 2dzan=260
 2dxan=460
 weight=1lb
-
-[edgevilledungeonkey]
-name=Brass key
-desc=A mysterious key made of brass.
-model=model_2372_obj
-recol1s=31393
-recol1d=22945
-2dxof=-3
-2dyof=5
-2dzoom=700
-2dyan=20
-2dxan=328
-weight=10g
 
 [keyhalf1]
 name=Half of a key
@@ -628,39 +570,6 @@ param=defend_anim,human_blunt_block
 // param=crushattack_anim,human_axe_chop
 tradeable=no
 
-[brokenibanstaff]
-name=Broken iban staff
-desc=The staff is unusable in this state.
-model=model_2835_obj
-2dxof=8
-2dzoom=1410
-2dyan=1896
-2dxan=216
-members=yes
-cost=20
-weight=4lb
-tradeable=no
-
-[farmers_fork]
-name=Farmers fork
-model=model_2411_obj
-2dxof=-2
-2dyof=3
-2dzoom=1600
-2dyan=904
-2dxan=812
-weight=5lb
-
-[halberd]
-name=Halberd
-model=model_2791_obj
-2dxof=-7
-2dyof=-6
-2dzoom=1580
-2dyan=400
-2dxan=224
-weight=10lb
-
 [warhammer]
 name=Warhammer
 model=model_2731_obj
@@ -726,21 +635,6 @@ cost=25
 members=yes
 stackable=yes
 weight=5g
-
-[display_weapon_poison]
-name=Weapon poison
-desc=For use on daggers and projectiles.
-cost=11
-model=model_2789_obj
-recol1s=15855
-recol1d=15871
-2dyof=-1
-2dzoom=550
-2dyan=1996
-2dxan=84
-weight=20g
-members=yes
-tradeable=no
 
 [seasluginv]
 cost=4
@@ -850,31 +744,6 @@ model=model_loc_3366_8
 2dxan=116
 weight=1oz
 
-[ice_gloves]
-name=Ice gloves
-desc=These will keep my hands cold!
-cost=6
-model=model_2649_obj
-recol1s=9473
-recol1d=14175
-recol2s=10468
-recol2d=14175
-2dxof=8
-2dyof=-8
-2dzoom=930
-2dyan=828
-2dxan=420
-iop2=Wear
-wearpos=hands
-manwear=model_179_obj_wear,0
-womanwear=model_356_obj_wear,0
-weight=8oz
-members=yes
-param=slashdefence,3
-param=crushdefence,4
-param=rangedefence,2
-tradeable=no
-
 [oily_fishing_rod]
 name=Oily fishing rod
 desc=Useful for catching lava eels.
@@ -890,9 +759,6 @@ members=yes
 tradeable=no
 
 // rename: cert_grip_keys
-[obj_1589]
-tradeable=no
-
 [dusty_key]
 name=Dusty key
 desc=I wonder what this unlocks?
@@ -1014,28 +880,6 @@ members=yes
 tradeable=no
 
 // rename: cert_blondwig
-[obj_2420]
-tradeable=no
-
-// rename: cert_plainwig
-[obj_2422]
-tradeable=no
-
-// rename: cert_skinpaste
-[obj_2425]
-tradeable=no
-
-// rename: cert_ground_charcoal
-[obj_2480]
-tradeable=no
-
-[newbieshrimp]
-tradeable=no
-
-// rename: cert_newbieshrimp
-[obj_2513]
-tradeable=no
-
 [rotten_tomato]
 model=model_2632_obj
 recol1s=15393
