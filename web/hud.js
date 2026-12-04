@@ -790,26 +790,127 @@
             return `${side} ${kind}`;
         };
 
-        // ---------- skill icons, cut out of the game's own Stats tab ----------
-        // The Stats tab draws each skill's icon in a 3x7 grid. The first time after login the HUD opens Stats for a
-        // few frames (without showing a panel), lifts each icon off its stone background and keeps it, so XP drops,
-        // level-ups, the Tasks sheet and the strips show the game's real icons.
-        const ICON_KEY = 'hud.skillIcons.v1';
-        const STAT_CELLS = { 0: [0, 0], 3: [1, 0], 14: [2, 0], 2: [0, 1], 16: [1, 1], 13: [2, 1], 1: [0, 2], 15: [1, 2], 10: [2, 2], 4: [0, 3], 17: [1, 3], 7: [2, 3], 5: [0, 4], 12: [1, 4], 11: [2, 4], 6: [0, 5], 9: [1, 5], 8: [2, 5], 20: [0, 6] };
-        let skillIcons = null;
-        try {
-            skillIcons = JSON.parse(load(ICON_KEY, 'null'));
-        } catch {
-            skillIcons = null;
-        }
-        const skillIcon = i => {
-            const url = skillIcons?.[i];
-            return url ? el('img', { class: 'hud-skill-icon', src: url, alt: '', draggable: 'false' }) : null;
+        // ---------- skill icons ----------
+        // Drawn for Wenmoor: one 25x27 pixel grid per skill, a letter per colour ('.' is clear, 'k' the dark outline).
+        // Merged stats (Strength, Hitpoints, Fletching, Herblore, Runecraft) show the icon of the skill that took them over.
+        const ICON_COLOURS = {
+            k: '#140e06',
+            g: '#3d9a2a',
+            G: '#7cd04a',
+            d: '#24611a',
+            b: '#6b4421',
+            B: '#966230',
+            n: '#462c14',
+            s: '#9696a0',
+            S: '#d4d7de',
+            D: '#5a5c64',
+            w: '#b0783e',
+            W: '#d6a05c',
+            o: '#784e24',
+            r: '#3c2814',
+            u: '#3f7fd0',
+            U: '#8cc4f4',
+            v: '#244a86',
+            y: '#e0b030',
+            Y: '#ffe07a',
+            e: '#a06a10',
+            p: '#8a4fd0',
+            P: '#d4a8ff',
+            q: '#4c2480',
+            m: '#c03a2a',
+            M: '#ff8a6a',
+            x: '#7a1c14',
+            f: '#e8e8e8',
+            c: '#4a4c54'
         };
-        window.hudSkillIcon = skillIcon; // bot.js uses them too
-        // icons for the skills still to come, drawn for Wenmoor in the same 25x27 size as the game's skill icons
-        const NEW_ICON_COLOURS = { k: '#140e06', g: '#3d9a2a', G: '#7cd04a', d: '#24611a', b: '#6b4421', B: '#966230', n: '#462c14', s: '#9696a0', S: '#cdd0d7', D: '#5a5c64', w: '#b0783e', W: '#d6a05c', o: '#784e24', r: '#3c2814' };
-        const NEW_ICONS = {
+        const ICONS = {
+            woodcutting: [
+                '.........................',
+                '.........................',
+                '.....................k...',
+                '...............kkkkkkSk..',
+                '..............kssssskSk..',
+                '..............ksssssssSk.',
+                '..............ksDsssssSk.',
+                '..............ksDsssssSk.',
+                '.............kwsDsssssSk.',
+                '.............kwsDsssssSk.',
+                '............kwosDsssssSk.',
+                '...........kwwosssssssSk.',
+                '...........kwoossssskSk..',
+                '..........kwookkkkkk.k...',
+                '.........kwwok...........',
+                '.........kwook...........',
+                '........kwook............',
+                '.......kwwok.............',
+                '.......kwook.............',
+                '......kwook..............',
+                '.....kwwok...............',
+                '....kkwook...............',
+                '...kowook................',
+                '....kook.................',
+                '...kokok.................',
+                '....k.k..................',
+                '.........................'
+            ],
+            mining: [
+                '.........................',
+                '...........kkkk..........',
+                '.........kkSSSSkk........',
+                '.......kkSSssssSSkk......',
+                '......kSSssssssssSSk.....',
+                '.....kssssskkkksssssk....',
+                '....ksssskk....kkssssk...',
+                '...kssskk.....kkkkksssk..',
+                '..ksssk......kwook.ksssk.',
+                '..kssk......kwwok...kssk.',
+                '..kDk.......kwook....kDk.',
+                '...k.......kwwok......k..',
+                '...........kwook.........',
+                '..........kwwok..........',
+                '..........kwook..........',
+                '.........kwwok...........',
+                '.........kwook...........',
+                '........kwwok............',
+                '........kwook............',
+                '.......kwwok.............',
+                '.......kwook.............',
+                '......kwwok..............',
+                '.....kowook..............',
+                '......kook...............',
+                '.....kokok...............',
+                '......k.k................',
+                '.........................'
+            ],
+            fishing: [
+                '.........................',
+                '.........................',
+                '.........................',
+                '.........................',
+                '.........................',
+                '.........................',
+                '.........................',
+                '.......................k.',
+                '......................kvk',
+                '........kkkkkkk......kvuk',
+                '.....kkkUUUUUUvkkk..kvuuk',
+                '....kUUUUUUUUUvUUUkkvuuuk',
+                '...kUUfUUUUUUUvUUUUvuuuuk',
+                '...kuukuuuuuuuvuuuvuuuuuk',
+                '..kuuuuuuuuuuuvuuuvuuuuuk',
+                '...kuuuuuuuuuuvuuuvuuuuuk',
+                '...kuuvvvvvvvvvvvuuvuuuuk',
+                '....kuvvvvvvvvvvvukkvuuuk',
+                '.....kkkuvvvvvvkkk..kvuuk',
+                '........kkkkkkk......kvuk',
+                '......................kvk',
+                '.......................k.',
+                '.........................',
+                '.........................',
+                '.........................',
+                '.........................',
+                '.........................'
+            ],
             farming: [
                 '.........................',
                 '...............kkkk......',
@@ -837,6 +938,93 @@
                 '.knnnnnnnnnnnnnnnnnnnnk..',
                 '..kkkkkkkkkkkkkkkkkkkk...',
                 '.........................',
+                '.........................'
+            ],
+            smithing: [
+                '.........................',
+                '........kkkkkk...........',
+                '.......kssssssk..........',
+                '.......kcccccck..........',
+                '.......kccccccok.........',
+                '.......kccccccook........',
+                '.......kccccccoook.......',
+                '........kkkkkkkoook......',
+                '...............koook.....',
+                '................koook....',
+                '.................koook...',
+                '..................kkk....',
+                'kkkkkkkkkkkkkkkkkkkkk....',
+                'sssssSSSSSSSSSSSSSSSSk...',
+                'kssssssssssssssssssssk...',
+                '.kkksssssssssssssssssk...',
+                '....kkkkkDDDDDDDkkkkk....',
+                '........kDDDDDDDk........',
+                '........kDDDDDDDk........',
+                '......kkkDDDDDDDkkk......',
+                '.....kSSSSSSSSSSSSSk.....',
+                '.....ksssssssssssssk.....',
+                '.....ksssssssssssssk.....',
+                '......kkkkkkkkkkkkk......',
+                '.........................',
+                '.........................',
+                '.........................'
+            ],
+            crafting: [
+                '.........................',
+                '.........................',
+                '.........................',
+                '........kkkkkkkkk........',
+                '.......kmmmmmmmmmk.......',
+                '......kmmmMMMMMmmmk......',
+                '.....kmmmffMMMMmmmmk.....',
+                '....kmmmmMMMMMMMmmmmk....',
+                '...kmmmmmMMMMMMMmmmmmk...',
+                '..kmmmmmMMMMMMMMMmmmmmk..',
+                '.kMMMMMMMMMMMMMMMMMMMMMk.',
+                '..kmmmmmmmmmmxxxxxxxxxk..',
+                '...kmmmmmmmmmxxxxxxxxk...',
+                '....kmmmmmmmmxxxxxxxk....',
+                '.....kmmmmmmmxxxxxxk.....',
+                '.....kmmmmmmmmxxxxxk.....',
+                '......kmmmmmmmxxxxk......',
+                '.......kmmmmmmxxxk.......',
+                '........kmmmmmxxk........',
+                '........kmmmmmxxk........',
+                '.........kmmmmmk.........',
+                '..........kmmmk..........',
+                '...........kmk...........',
+                '...........kmk...........',
+                '............k............',
+                '.........................',
+                '.........................'
+            ],
+            cooking: [
+                '.........................',
+                '.........................',
+                '........k..k....k........',
+                '.......kfkkfk..kfk.......',
+                '.......kSkkSk...kSk......',
+                '......kfk..kfk..kfk......',
+                '......kSk...kSkkSk.......',
+                '.......kfk..kfkkfk.......',
+                '........kSkkSkkSk........',
+                '........kfkkfkkfk........',
+                '.......kSkkSk..kSk.......',
+                '...kkkkkkkkkkkkkkkkkkk...',
+                '..ksSSSSSSSSSSSSSSSSSsk..',
+                '.kkssssssssssssssssssskk.',
+                'kcckkccccccccccccccckkcck',
+                '.kkkcccDDcccccccccccckkk.',
+                '...kcccDDcccccccccccck...',
+                '..kcccDDDccccccccccccck..',
+                '...kcccDDcccccccccccck...',
+                '...kcccDDcccccccccccck...',
+                '....kccccccccccccccck....',
+                '.....kccccccccccccck.....',
+                '......kkccccccccckk......',
+                '.......kmmmmmmmmmk.......',
+                '........kyyyyyyyk........',
+                '.........kkkkkkk.........',
                 '.........................'
             ],
             carpentry: [
@@ -867,81 +1055,147 @@
                 '.........................',
                 '.........................',
                 '.........................'
+            ],
+            melee: [
+                '.........................',
+                '..................k.k....',
+                '.................ksksk...',
+                '.................ksSk....',
+                '................ksSssk...',
+                '...............ksSskk....',
+                '..............ksSsk......',
+                '.............ksSssk......',
+                '.............kSSsk.......',
+                '............kSSsk........',
+                '...........kSSsk.........',
+                '....k.....ksSsk..........',
+                '...kyk...ksSssk..........',
+                '...kyyk..kSssk...........',
+                '...kyyykkSssk............',
+                '....kyyySssk.............',
+                '.....kyyysk..............',
+                '....kkkyyyk..............',
+                '...koookyyyk.............',
+                '..koook.kyyyk............',
+                '.kooook..kyyyk...........',
+                '..kook....kkk............',
+                '.kykok...................',
+                '.kyyk....................',
+                '..kk.....................',
+                '.........................',
+                '.........................'
+            ],
+            defence: [
+                '.........................',
+                '.........................',
+                '...kkkkkkkkkkkkkkkkkkk...',
+                '..kyyyyyyyyyyyyyyyyyyyk..',
+                '..kyyuuuuuuuuuuuuuuuyyk..',
+                '..kyyuuuuuuuYuuuuuuuyyk..',
+                '..kyyuuuuUuuYuuuuuuuyyk..',
+                '..kyyuuUUUUUYuuuuuuuyyk..',
+                '..kyyuuuuUuuYuuuuuuuyyk..',
+                '..kyyuuuuuuuYuuuuuuuyyk..',
+                '..kyyYYYYYYYYYYYYYYYyyk..',
+                '..kyyuuuuuuuYuuuuuuuyyk..',
+                '..kyyuuuuuuuYuuuuuuuyyk..',
+                '...kyuuuuuuuYuuuuuuuyk...',
+                '....kyuuuuuuYuuuuuuyk....',
+                '.....kyuuuuuYuuuuuyk.....',
+                '.....kyyuuuuYuuuuyyk.....',
+                '......kyuuuuYuuuuyk......',
+                '.......kyuuuYuuuyk.......',
+                '........kyuuYuuyk........',
+                '........kyyuYuyyk........',
+                '.........kyuYuyk.........',
+                '..........kyYyk..........',
+                '...........kyk...........',
+                '...........kyk...........',
+                '............k............',
+                '.........................'
+            ],
+            ranged: [
+                '.........................',
+                '......kkkk...............',
+                '.....kfoowkk.............',
+                '.....kfkkoowk............',
+                '.....kfk.kkowk...........',
+                '.....kfk...kowk..........',
+                '.....kfk....kowk.........',
+                '.....kfk....koowk........',
+                '.....kfk.....kowk........',
+                '.....kfk.....kowk........',
+                '.....kfk......kowk.......',
+                '..kk.kfk......kowk.kkkk..',
+                '.kmmkkfkkkkkkkkowkkssssk.',
+                '..kwwwwwwwwwwwwwwwwsssssk',
+                '.kmmkkfkkkkkkkkowkkssssk.',
+                '..kk.kfk......kowk.kkkk..',
+                '.....kfk......kowk.......',
+                '.....kfk.....kowk........',
+                '.....kfk.....kowk........',
+                '.....kfk....kowwk........',
+                '.....kfk....kowk.........',
+                '.....kfk...kowk..........',
+                '.....kfk.kkowk...........',
+                '.....kfkkowwk............',
+                '.....kfwwwkk.............',
+                '......kkkk...............',
+                '.........................'
+            ],
+            magic: [
+                '.........................',
+                '......................k..',
+                '...........k....kkk..kYk.',
+                '..........kYk..kpppk..kYk',
+                '...........k..kpPpppk..k.',
+                '.............kpfPPpppk...',
+                '............kpPPPPPpppk..',
+                '............kppPPPppppk..',
+                '.........k..kpppPpppppk..',
+                '........kYk..kpppppppk...',
+                '.........k...kwpppppk....',
+                '............kwoopppk.....',
+                '............kwookkk..k...',
+                '...........kwook....kYk..',
+                '..........kwwok......k...',
+                '..........kwook..........',
+                '.........kwook...........',
+                '.........kwok............',
+                '........kwook............',
+                '.......kwwok.............',
+                '.......kwook.............',
+                '......kwook..............',
+                '.....kowok...............',
+                '.....kwook...............',
+                '.....kook................',
+                '......kk.................',
+                '.........................'
             ]
         };
-        const newIconUrls = {};
-        const newSkillIcon = name => {
-            if (!newIconUrls[name]) {
+        const STAT_ICON = { 0: 'melee', 2: 'melee', 1: 'defence', 3: 'defence', 4: 'ranged', 6: 'magic', 20: 'magic', 7: 'cooking', 15: 'cooking', 8: 'woodcutting', 10: 'fishing', 12: 'crafting', 9: 'crafting', 13: 'smithing', 14: 'mining' };
+        const iconUrls = {};
+        const iconUrl = name => {
+            if (!iconUrls[name]) {
                 const cv = el('canvas');
                 cv.width = 25;
                 cv.height = 27;
                 const ctx = cv.getContext('2d');
-                NEW_ICONS[name].forEach((row, y) =>
+                ICONS[name].forEach((row, y) =>
                     [...row].forEach((c, x) => {
                         if (c === '.') return;
-                        ctx.fillStyle = NEW_ICON_COLOURS[c];
+                        ctx.fillStyle = ICON_COLOURS[c];
                         ctx.fillRect(x, y, 1, 1);
                     })
                 );
-                newIconUrls[name] = cv.toDataURL();
+                iconUrls[name] = cv.toDataURL();
             }
-            return el('img', { class: 'hud-skill-icon', src: newIconUrls[name], alt: '', draggable: 'false' });
+            return iconUrls[name];
         };
-        const captureSkillIcons = () => {
-            const ctx = source().getContext('2d', { willReadFrequently: true });
-            if (!ctx) return false;
-            const icons = {};
-            const W = 25;
-            const H = 27;
-            for (const [i, [col, row]] of Object.entries(STAT_CELLS)) {
-                const img = ctx.getImageData(SIDE.x + 4 + 63 * col, SIDE.y + 4 + 31 * row, W, H);
-                const d = img.data;
-                // flood the stone background away from the edges; the icons' dark outlines stop it
-                const stone = k => {
-                    const mx = Math.max(d[k], d[k + 1], d[k + 2]);
-                    return d[k + 3] && mx - Math.min(d[k], d[k + 1], d[k + 2]) < 26 && mx >= 50 && mx <= 150;
-                };
-                const stack = [];
-                for (let x = 0; x < W; x++) stack.push(x, 0, x, H - 1);
-                for (let y = 0; y < H; y++) stack.push(0, y, W - 1, y);
-                while (stack.length) {
-                    const y = stack.pop();
-                    const x = stack.pop();
-                    if (x < 0 || y < 0 || x >= W || y >= H) continue;
-                    const k = (y * W + x) * 4;
-                    if (!stone(k)) continue;
-                    d[k + 3] = 0;
-                    stack.push(x + 1, y, x - 1, y, x, y + 1, x, y - 1);
-                }
-                let solid = 0;
-                for (let k = 3; k < d.length; k += 4) if (d[k]) solid++;
-                if (solid < 30) return false; // not drawn yet
-                const cv = el('canvas');
-                cv.width = W;
-                cv.height = H;
-                cv.getContext('2d').putImageData(img, 0, 0);
-                icons[i] = cv.toDataURL();
-            }
-            skillIcons = icons;
-            store(ICON_KEY, JSON.stringify(icons));
-            return true;
-        };
-        let iconGrab = null;
-        const grabSkillIcons = () => {
-            if (skillIcons || !client?.ingame || windowOpen || client.tabInterfaceId?.[1] === -1) return;
-            if (!iconGrab) {
-                if (performance.now() - ingameSince < 2500 || panelTab !== null) return;
-                iconGrab = { back: client.selectedTab, since: draws, tries: 0 };
-                click(tab(1).x, tab(1).y);
-                return;
-            }
-            if (draws - iconGrab.since < 4) return;
-            if (client.selectedTab === 1 && captureSkillIcons()) {
-                const back = tab(iconGrab.back);
-                if (back && panelTab === null) click(back.x, back.y);
-                iconGrab = null;
-            } else if (++iconGrab.tries > 120) iconGrab = null;
-        };
+        const namedIcon = name => (ICONS[name] ? el('img', { class: 'hud-skill-icon', src: iconUrl(name), alt: '', draggable: 'false' }) : null);
+        // by stat number (XP drops, level-ups, Tasks, bot.js) or by skill name (the skills still to come)
+        const skillIcon = i => namedIcon(typeof i === 'number' ? STAT_ICON[i] : i);
+        window.hudSkillIcon = skillIcon; // bot.js uses them too
         // XP drops (under the minimap) and level-up toasts, like RuneLite
         const xpColumn = el('div', { class: 'hud-xp', 'aria-hidden': 'true' });
         const levelToast = el('div', { class: 'hud-level hud-glass', role: 'status', 'aria-live': 'polite' });
@@ -1300,7 +1554,7 @@
                 rows.push(el('h3', {}, group));
                 for (const [i, note, soon] of list) {
                     if (i === null) {
-                        rows.push(el('div', { class: 'hud-task hud-skill-row off' }, el('span', { class: 'hud-task-icon' }, newSkillIcon(note.toLowerCase())), el('span', { class: 'hud-task-text' }, el('b', {}, note), el('small', {}, soon))));
+                        rows.push(el('div', { class: 'hud-task hud-skill-row off' }, el('span', { class: 'hud-task-icon' }, skillIcon(note.toLowerCase())), el('span', { class: 'hud-task-text' }, el('b', {}, note), el('small', {}, soon))));
                         continue;
                     }
                     const level = base[i] ?? 1;
@@ -2060,7 +2314,6 @@
             moreButton.classList.toggle('on', moreOpen || tasksOpen || (typeof panelTab === 'number' && !GROUPS[0].tabs.includes(panelTab)));
             updateJob();
             updateSheet();
-            grabSkillIcons();
 
             // side interfaces the game opens itself (shop, bank inventory...) show the panel
             if (side !== lastSide) {
