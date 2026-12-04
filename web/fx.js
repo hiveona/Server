@@ -21,16 +21,24 @@
         /* storage unavailable */
     }
 
-    // Renderer (beta): 'gpu' draws the 3D world with WebGL2 at the screen's real resolution
-    // (webclient/src/graphics/GpuWorld.ts); 'classic' keeps the 2004 software picture.
+    // Renderer: 'gpu' (the default) draws the 3D world with WebGL2 at the screen's real resolution
+    // (webclient/src/graphics/GpuWorld.ts); 'classic' keeps the 2004 software picture. Without WebGL2,
+    // or if the GPU renderer fails, the game uses classic.
     const RENDERERS = [
-        ['classic', 'Renderer: classic'],
-        ['gpu', 'Renderer: GPU (beta)']
+        ['gpu', 'Renderer: GPU'],
+        ['classic', 'Renderer: classic']
     ];
     const RKEY = 'singleplayer.renderer';
-    let renderer = 'classic';
+    const RDEFAULT_KEY = 'singleplayer.rendererGpuDefault'; // set once GPU became the default, so a later pick of classic sticks
+    let renderer = 'gpu';
     try {
-        renderer = localStorage.getItem(RKEY) || renderer;
+        if (localStorage.getItem(RDEFAULT_KEY)) {
+            renderer = localStorage.getItem(RKEY) || renderer;
+        } else {
+            // classic used to be the default: start everyone on GPU once
+            localStorage.setItem(RDEFAULT_KEY, '1');
+            localStorage.setItem(RKEY, renderer);
+        }
     } catch {
         /* storage unavailable */
     }

@@ -1,0 +1,4 @@
+// which lap bit an agility obstacle sets (worldgen/scripts/skills.rs2)
+[wm_agility_bit]
+type=int
+default=0

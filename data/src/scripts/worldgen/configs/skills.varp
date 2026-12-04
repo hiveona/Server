@@ -1,0 +1,6 @@
+// agility on the island: the course you are lapping (1-3) and the obstacles done this lap, one bit each
+[wm_agility_course]
+scope=perm
+
+[wm_agility_lap]
+scope=perm

@@ -1,0 +1,48 @@
+// Agility obstacles for the island's three courses (placed by tools/worldgen/Generate.ts, scripted in
+// worldgen/scripts/skills.rs2). One set of obstacles serves every course; the course you are standing
+// in decides the level needed and the experience.
+[wm_agility_wall]
+name=Low wall
+desc=Low enough to scramble over.
+model=model_loc_1660
+op1=Climb-over
+retex1s=wall
+retex1d=mossybricks
+recol2s=6342
+recol2d=5248
+param=wm_agility_bit,0
+
+[wm_agility_net]
+name=Obstacle net
+desc=This must be climbed over.
+model=model_loc_2284
+width=2
+op1=Climb-over
+param=wm_agility_bit,1
+
+[wm_agility_pipe]
+name=Obstacle pipe
+desc=A pipe I can squeeze through.
+model=model_loc_2287
+width=2
+op1=Squeeze-through
+retex1s=wall
+retex1d=planks
+param=wm_agility_bit,2
+
+[wm_agility_rocks]
+name=Scramble rocks
+desc=A heap of rocks to clamber over.
+model=plainrock2
+resizex=190
+resizey=170
+resizez=190
+op1=Climb-over
+param=wm_agility_bit,3
+
+[wm_agility_stile]
+name=Stile
+desc=I can vault over this.
+model=model_loc_993
+op1=Vault-over
+param=wm_agility_bit,4
