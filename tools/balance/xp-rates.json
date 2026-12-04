@@ -1,41 +1,26 @@
 [
   {
-    "case": "Cooking 1, shrimps",
+    "case": "Mining 60, mithril at Stonering",
     "started": true,
-    "minutes": 10,
+    "minutes": 30,
     "stoppedEarly": null,
-    "restarts": 3,
-    "xpPerHour": 12228,
-    "endLevel": 13,
+    "restarts": 0,
+    "xpPerHour": 9120,
+    "endLevel": 60,
     "gained": {
-      "COOKING": 2040,
-      "HERBLORE": 2040
+      "MINING": 4560
     }
   },
   {
-    "case": "Cooking 20, trout",
+    "case": "Mining 30, coal at Stonering",
     "started": true,
-    "minutes": 10,
+    "minutes": 30,
     "stoppedEarly": null,
-    "restarts": 5,
-    "xpPerHour": 26250,
-    "endLevel": 26,
+    "restarts": 0,
+    "xpPerHour": 8691,
+    "endLevel": 32,
     "gained": {
-      "COOKING": 4375,
-      "HERBLORE": 4375
-    }
-  },
-  {
-    "case": "Cooking 40, lobster",
-    "started": true,
-    "minutes": 10,
-    "stoppedEarly": null,
-    "restarts": 5,
-    "xpPerHour": 45000,
-    "endLevel": 41,
-    "gained": {
-      "COOKING": 7500,
-      "HERBLORE": 7500
+      "MINING": 4350
     }
   }
 ]

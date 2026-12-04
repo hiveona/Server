@@ -22,7 +22,7 @@ const minutes = Number(process.argv[3] ?? 60);
 // 'bank' = the scripts walk to the bank as in the game; anything else = instant banking, to compare the skills themselves
 const SHORTCUT_BANK = (process.argv[4] ?? 'instant') !== 'bank';
 
-type Case = { name: string; script: string; stat: number; levels: Record<string, number>; worn?: string[]; inv?: [string, number][]; bank?: [string, number][]; near?: string };
+type Case = { name: string; script: string; stat: number; levels: Record<string, number>; worn?: string[]; inv?: [string, number][]; bank?: [string, number][]; near?: string; startAt?: [number, number] };
 
 const S: Record<string, number> = Object.fromEntries(PlayerStatMap);
 const cases: Case[] = [
@@ -34,6 +34,8 @@ const cases: Case[] = [
     { name: 'Mining 30, iron', script: 'Mining:Iron rocks:1', stat: S.MINING, levels: { MINING: 30 }, inv: [['mithril_pickaxe', 1]] },
     { name: 'Mining 30, coal', script: 'Mining:Coal rocks:1', stat: S.MINING, levels: { MINING: 30, ATTACK: 40, DEFENCE: 40 }, inv: [['mithril_pickaxe', 1]] },
     { name: 'Mining 60, mithril', script: 'Mining:Mithril rocks:1', stat: S.MINING, levels: { MINING: 60, ATTACK: 50, DEFENCE: 50 }, inv: [['rune_pickaxe', 1]] },
+    { name: 'Mining 60, mithril at Stonering', script: 'Mining:Mithril rocks:1', stat: S.MINING, levels: { MINING: 60, ATTACK: 50, DEFENCE: 50 }, inv: [['rune_pickaxe', 1]], startAt: [1428, 2144] },
+    { name: 'Mining 30, coal at Stonering', script: 'Mining:Coal rocks:1', stat: S.MINING, levels: { MINING: 30, ATTACK: 40, DEFENCE: 40 }, inv: [['mithril_pickaxe', 1]], startAt: [1428, 2144] },
     { name: 'Fishing 1, net', script: 'Fishing:Fishing spot (Net):1', stat: S.FISHING, levels: { FISHING: 1 }, inv: [['net', 1]] },
     {
         name: 'Fishing 30, lure',
@@ -172,6 +174,11 @@ for (const c of cases) {
             await ticks(3);
         }
     }
+    if (c.startAt) {
+        const free = findFree(c.startAt[0], c.startAt[1], p.level);
+        if (free) p.teleJump(free[0], free[1], p.level);
+        await ticks(3);
+    }
     const fight = /^(Fight|Magic):(.+)$/.exec(c.script);
     if (fight) {
         // start among the monsters, so the test measures fighting rather than the walk there
@@ -186,6 +193,15 @@ for (const c of cases) {
         await ticks(3);
     }
     const ok = AutoPlay.startScript(p, c.script);
+    if (ok && !fight && !c.near) {
+        // gathering: start at the spot the script picked, so the test measures the skill rather than the walk there
+        await ticks(2);
+        const sess = (AutoPlay as any).sessions.get(p);
+        if (sess && Math.max(Math.abs(sess.homeX - p.x), Math.abs(sess.homeZ - p.z)) > 15) {
+            const free = findFree(sess.homeX, sess.homeZ, p.level);
+            if (free) p.teleJump(free[0], free[1], p.level);
+        }
+    }
     const n = Math.round((minutes * 60) / 0.6);
     let stoppedAt = -1;
     const inv = p.getInventory(InvType.INV);
@@ -216,6 +232,7 @@ for (const c of cases) {
                 }
             }
         }
+        if (process.env.SIM_TRACE && World.currentTick % 25 === 0) console.log('TRACE', p.x, p.z, JSON.stringify(AutoPlay.summary(p)), (AutoPlay as any).sessions.get(p)?.note);
         if (!AutoPlay.isRunning(p)) {
             if (stoppedAt < 0) stoppedAt = World.currentTick - startTick;
             if (++restarts > 5 || !AutoPlay.startScript(p, c.script)) break;
