@@ -120,3 +120,15 @@ colour=0x75716A
 
 [wn_cliffdark]
 colour=0x55524D
+
+[wn_snow]
+colour=0xE4E8EA
+
+[wn_heath]
+colour=0x6A6E3A
+
+[wn_fieldsoil]
+colour=0x6E5232
+
+[wn_pinefloor]
+colour=0x3A4A22

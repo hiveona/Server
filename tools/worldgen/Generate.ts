@@ -55,7 +55,11 @@ const UNDER = {
     meadow2: 85,
     forestfloor: 86,
     cliffrock: 87,
-    cliffdark: 88
+    cliffdark: 88,
+    snow: 89, // the Greyspine's peaks
+    heath: 90, // heather moor on the coast
+    fieldsoil: 91, // ploughed fields
+    pinefloor: 92 // under Thornwood's pines
 };
 
 // locs
@@ -68,6 +72,14 @@ const LOC = {
     yew: 1309,
     magic: 1306,
     dead: 1282,
+    // region trees: all chop like a normal tree
+    pine: 1315,
+    bigPine: 1316,
+    snowPine: 1319,
+    snowPine2: 1318,
+    deadLarge: 1283,
+    deadThin: 1289,
+    deadTwisted: 1290,
     copper: 2090,
     tin: 2094,
     clay: 2108,
@@ -84,7 +96,7 @@ const LOC = {
     range: 2728,
     well: 884
 };
-const TREES = [LOC.tree, LOC.tree2, LOC.oak, LOC.willow, LOC.maple, LOC.yew, LOC.magic, LOC.dead];
+const TREES = [LOC.tree, LOC.tree2, LOC.oak, LOC.willow, LOC.maple, LOC.yew, LOC.magic, LOC.dead, LOC.pine, LOC.bigPine, LOC.snowPine, LOC.snowPine2, LOC.deadLarge, LOC.deadThin, LOC.deadTwisted];
 const ORES = [LOC.copper, LOC.tin, LOC.clay, LOC.iron, LOC.silver, LOC.coal, LOC.gold, LOC.mithril, LOC.adamant, LOC.rune];
 // decoration: ground cover (shape 22, can share a tile) and small scenery
 const DECOR = {
@@ -99,9 +111,45 @@ const DECOR = {
     boulders: [450, 452],
     lilies: [1175, 1176, 1177],
     shells: [1266, 1267, 1269, 1270],
-    driftwood: 1338 // a small hollow log, washed up
+    driftwood: 1338, // a small hollow log, washed up
+    // region scenery
+    pineNeedles: 1261,
+    fallenTree: 1297,
+    bullrushes: 1162,
+    fungus: [1170, 1171],
+    vineTree: 1333,
+    snow: [559, 560, 561],
+    heather: [1178, 1179, 1180],
+    hay: [1262, 1263],
+    wheat: 313,
+    cabbage: 1161,
+    hedge: 1116,
+    scarecrow: 297
 };
-const SIZE: Record<number, number> = { [LOC.tree]: 2, [LOC.tree2]: 2, [LOC.oak]: 3, [LOC.willow]: 2, [LOC.maple]: 2, [LOC.yew]: 3, [LOC.magic]: 2, [LOC.dead]: 1, [LOC.furnace]: 3, [LOC.well]: 2 };
+const SIZE: Record<number, number> = {
+    [LOC.tree]: 2,
+    [LOC.tree2]: 2,
+    [LOC.oak]: 3,
+    [LOC.willow]: 2,
+    [LOC.maple]: 2,
+    [LOC.yew]: 3,
+    [LOC.magic]: 2,
+    [LOC.dead]: 1,
+    [LOC.pine]: 2,
+    [LOC.bigPine]: 3,
+    [LOC.snowPine]: 3,
+    [LOC.snowPine2]: 3,
+    [LOC.deadLarge]: 2,
+    [LOC.deadThin]: 1,
+    [LOC.deadTwisted]: 2,
+    1297: 3,
+    1333: 2,
+    296: 3,
+    720: 3,
+    306: 3,
+    [LOC.furnace]: 3,
+    [LOC.well]: 2
+};
 
 // npcs
 const NPC = {
@@ -210,6 +258,7 @@ const rockNoise = fbm(SEED + 31, 3, 25);
 const patchNoise = fbm(SEED + 41, 3, 14);
 const bumpNoise = fbm(SEED + 43, 2, 6);
 const flowerNoise = fbm(SEED + 47, 2, 9);
+const heathNoise = fbm(SEED + 71, 2, 12);
 
 // ---------------------------------------------------------------- the island of Wenmoor
 //
@@ -604,6 +653,26 @@ const coastKind = (x: number, z: number): Coast => {
 // on the shore: lowered to the water, and not a village, a jetty or a river mouth
 const shoreTile = (x: number, z: number) => coastD[x][z] <= COAST_REACH && !fresh[x][z] && !jettyNear[x][z] && townDist(x, z) > TOWN_R + 6 && coastKind(x, z) !== 'cliff';
 const isBeach = (x: number, z: number) => elev[x][z] >= 0 && shoreTile(x, z) && coastD[x][z] <= beachW(x, z);
+
+// ---- regions: each part of Wenmoor has its own trees, plants and ground, so they don't all look alike
+//   Thornwood: dark pine forest with fallen trunks and needles underfoot
+//   Fenmarsh: dead and twisted trees, bullrushes and fungus
+//   the Greyspine: snow on the peaks, snowy pines on the slopes
+//   the farms: hedged fields of wheat and cabbages
+//   the coast: open heather moor, few trees
+//   the heartland round Brackenford: the green meadows and mixed woods it always had
+type Region = 'thornwood' | 'fen' | 'greyspine' | 'farms' | 'coast' | 'heart';
+const FARMS: P = [-44, -48];
+const regionAt = (x: number, z: number): Region => {
+    const dx = x - C;
+    const dz = z - C;
+    if (near(dx, dz, FEN, 70) > 0.3) return 'fen';
+    if (lineDist(dx, dz, GREYSPINE) < 30 || elev[x][z] > 0.47) return 'greyspine';
+    if (near(dx, dz, THORNWOOD, 100) > 0.3) return 'thornwood';
+    if (near(dx, dz, FARMS, 46) > 0.3) return 'farms';
+    if (coastD[x][z] <= 18) return 'coast';
+    return 'heart';
+};
 const nearWater = (x: number, z: number, r: number, freshOnly = false) => {
     for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (isWater(x + dx, z + dz) && (!freshOnly || (inBounds(x + dx, z + dz) && fresh[x + dx][z + dz]))) return true;
     return false;
@@ -1147,6 +1216,216 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
     for (let i = 0; i < 6; i++) putNpc(C + kx + 2 + ((i * 5) % 13), C + kz + 3 + ((i * 7) % 11), i < 2 ? NPC.greaterDemon : i < 4 ? NPC.lesserDemon : NPC.blackKnight);
 }
 
+// ---- more places to find, each with its name on the world map
+const landmarkLabels: { x: number; z: number; name: string }[] = [];
+const label = (dx: number, dz: number, name: string) => landmarkLabels.push({ x: C + dx, z: C + dz, name });
+label(-58, 30, 'Stonering Hill');
+label(121, -22, 'Sunken chapel');
+label(160, 156, 'The Hollow Keep');
+// the nearest spot (tiles from the centre) within r where every tile of a w x l footprint is dry, free and off the roads
+const findSpot = (tx: number, tz: number, r: number, w: number, l: number, ok: (x: number, z: number) => boolean = () => true): P | null => {
+    let best: P | null = null;
+    let bd = Infinity;
+    for (let dx = -r; dx <= r; dx++) {
+        for (let dz = -r; dz <= r; dz++) {
+            const d = Math.hypot(dx, dz);
+            if (d >= bd) continue;
+            let good = true;
+            for (let i = -1; i <= w && good; i++) {
+                for (let j = -1; j <= l && good; j++) {
+                    const x = C + tx + dx + i;
+                    const z = C + tz + dz + j;
+                    if (!inBounds(x, z) || isWater(x, z) || used[x][z] || overlay[x][z] || onRoad[x][z] || !ok(x, z)) good = false;
+                }
+            }
+            if (good) {
+                best = [tx + dx, tz + dz];
+                bd = d;
+            }
+        }
+    }
+    return best;
+};
+
+// the Bracken farms: hedged fields of wheat and cabbages round a farmhouse and a barn
+const field: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
+{
+    const [fx, fz] = FARMS;
+    const house = findSpot(fx - 2, fz + 2, 8, 9, 12);
+    if (house) {
+        const [hx, hz] = house;
+        clearSite(hx + 4, hz + 6, 8);
+        building(hx, hz + 7, hx + 5, hz + 11, STYLE.timber, [['e', 2]], { chimney: true });
+        prop(hx + 1, hz + 10, BLD.bed);
+        prop(hx + 3, hz + 9, BLD.table);
+        building(hx, hz, hx + 7, hz + 4, STYLE.workshop, [['e', 2]]); // the barn
+        prop(hx + 1, hz + 1, BLD.barrel);
+        prop(hx + 1, hz + 3, BLD.crate);
+        for (const [ox, oz] of [
+            [9, 1],
+            [9, 3],
+            [10, 2],
+            [-2, 5]
+        ] as P[])
+            scatter(hx + ox, hz + oz, pick(DECOR.hay), Math.floor(rand() * 4), 22);
+        label(hx + 4, hz + 14, 'Bracken farm');
+    }
+    // fields [dx, dz, width, length] from the farm, each a crop in rows with a hedge round it
+    const FIELDS: [number, number, number, number][] = [
+        [-24, 6, 11, 8],
+        [-24, -6, 11, 9],
+        [10, 8, 10, 7],
+        [12, -6, 9, 10],
+        [-8, -20, 14, 7],
+        [-26, -20, 12, 8],
+        [8, -22, 11, 7]
+    ];
+    FIELDS.forEach(([ox, oz, w, l], i) => {
+        // nudge each field until it fits between the roads, the river and its neighbours
+        const spot = findSpot(fx + ox, fz + oz, 8, w, l, (x, z) => townDist(x, z) > TOWN_R + 4);
+        if (!spot) return;
+        const x0 = C + spot[0];
+        const z0 = C + spot[1];
+        const crop = i % 3 === 1 ? DECOR.cabbage : DECOR.wheat;
+        const gate = Math.floor(w / 2);
+        for (let x = x0; x < x0 + w; x++) {
+            for (let z = z0; z < z0 + l; z++) {
+                used[x][z] = true;
+                const edge = x === x0 || z === z0 || x === x0 + w - 1 || z === z0 + l - 1;
+                if (edge) {
+                    if (!(z === z0 + l - 1 && (x === x0 + gate || x === x0 + gate + 1))) locs.push({ x, z, id: DECOR.hedge, shape: 10, angle: x === x0 || x === x0 + w - 1 ? 1 : 0 });
+                } else {
+                    field[x][z] = true;
+                    if ((z - z0) % 2 === 1) locs.push({ x, z, id: crop, shape: 10, angle: Math.floor(rand() * 4) });
+                }
+            }
+        }
+        if (crop === DECOR.wheat && i === 0) locs.push({ x: x0 + Math.floor(w / 2), z: z0 + 2, id: DECOR.scarecrow, shape: 10, angle: 0 });
+    });
+}
+
+// the Old Watchtower: a broken stone tower on the downs between the Bracken and the fen
+{
+    const spot = findSpot(62, -64, 12, 7, 7);
+    if (spot) {
+        const [tx, tz] = spot;
+        clearSite(tx + 3, tz + 3, 7);
+        ruin(tx, tz, tx + 6, tz + 6, LM.castleWall, 0.5, FLOOR.oldbrick);
+        scatter(tx + 3, tz + 3, LM.brokenPillar);
+        scatter(tx + 2, tz + 4, 659, 0, 22); // charred bones
+        scatter(tx + 8, tz + 1, 327, 1); // a broken cart wheel
+        scatter(tx - 2, tz + 5, 697, 2, 22); // an animal skull
+        label(tx + 3, tz + 10, 'Old Watchtower');
+    }
+}
+
+// a wreck on the west coast, below Thornwood
+{
+    let best: P | null = null;
+    let bd = Infinity;
+    for (let x = 2; x < N - 2; x++) {
+        for (let z = 2; z < N - 2; z++) {
+            if (coastD[x][z] !== 2 || biome(x, z) !== 'beach' || used[x][z]) continue;
+            const d = Math.hypot(x - C + 170, z - C + 50);
+            if (d < bd) {
+                bd = d;
+                best = [x, z];
+            }
+        }
+    }
+    if (best && bd < 60) {
+        const [wx, wz] = best;
+        // which way the sea is, so the hull lies along the shore
+        let sx = 0;
+        let sz = 0;
+        for (let ox = -4; ox <= 4; ox++)
+            for (let oz = -4; oz <= 4; oz++)
+                if (inBounds(wx + ox, wz + oz) && sea(wx + ox, wz + oz)) {
+                    sx += ox;
+                    sz += oz;
+                }
+        const alongX = Math.abs(sz) > Math.abs(sx); // sea to the north or south: the hull runs east-west
+        const at = (i: number, j: number): P => (alongX ? [wx + i, wz + j] : [wx + j, wz + i]);
+        const hull = [283, 285, 286, 285, 284];
+        hull.forEach((id, i) => {
+            const [x, z] = at(i - 2, 0);
+            if (inBounds(x, z) && !used[x][z]) {
+                locs.push({ x, z, id, shape: 10, angle: alongX ? 0 : 1 });
+                used[x][z] = true;
+            }
+        });
+        const place = (i: number, j: number, id: number, angle = 0, shape = 10) => {
+            const [x, z] = at(i, j);
+            if (!inBounds(x, z) || isWater(x, z) || used[x][z]) return;
+            locs.push({ x, z, id, shape, angle });
+            used[x][z] = true;
+        };
+        place(0, 2, 263, alongX ? 0 : 1); // the broken mast
+        place(-4, 1, 260, alongX ? 1 : 0); // the figurehead
+        place(3, 2, BLD.barrel);
+        place(4, 3, 356, 1);
+        place(-2, 3, 358);
+        place(1, -2, DECOR.driftwood, 2);
+        landmarkLabels.push({ x: wx, z: wz + 6, name: 'Wreck of the Gannet' });
+    }
+}
+
+// the old Cragmouth mine: a caved-in tunnel on the mountainside, its cart left on the tracks
+{
+    const spot = findSpot(-16, 124, 14, 6, 6);
+    if (spot) {
+        const [mx, mz] = spot;
+        clearSite(mx + 2, mz + 2, 6);
+        scatter(mx + 1, mz + 4, 720, 0); // the cave mouth
+        for (let i = 0; i < 4; i++) scatter(mx + 2, mz + 3 - i, 638, 0, 22); // track
+        scatter(mx + 2, mz + 1, 637, 0); // mine cart
+        scatter(mx + 5, mz + 4, 471, 0); // the rockfall
+        scatter(mx - 1, mz + 1, 306, 1); // a broken cart
+        scatter(mx + 4, mz, LM.logpile, 0);
+        label(mx + 2, mz + 9, 'Old Cragmouth mine');
+    }
+}
+
+// a hermit's hut deep in Fenmarsh
+{
+    const spot = findSpot(96, -52, 16, 6, 5, (x, z) => elev[x][z] > 0.01);
+    if (spot) {
+        const [hx, hz] = spot;
+        clearSite(hx + 2, hz + 2, 6);
+        building(hx, hz, hx + 4, hz + 3, STYLE.timber, [['s', 2]]);
+        prop(hx + 1, hz + 2, BLD.bed);
+        prop(hx + 3, hz + 2, BLD.table);
+        scatter(hx + 2, hz - 2, 714, 0); // the ashes of a fire
+        scatter(hx + 5, hz - 1, BLD.barrel);
+        label(hx + 2, hz + 7, "Hermit's hut");
+    }
+}
+
+// a broken bridge over the Thorn: stone piers on each bank and in the stream
+{
+    const dz = -2;
+    const z = C + dz;
+    let run: P | null = null;
+    for (let x = C - 160; x < C - 110; x++) {
+        if (fresh[x][z] && !fresh[x - 1][z]) run = [x, x];
+        if (run && fresh[x][z]) run[1] = x;
+        if (run && !fresh[x][z] && x > run[0]) break;
+    }
+    if (run) {
+        const [a, b] = run;
+        for (const x of [a - 1, b + 1]) {
+            if (!isWater(x, z)) locs.push({ x, z, id: LM.pillar, shape: 10, angle: 0 }, { x, z: z + 1, id: LM.brokenPillar, shape: 10, angle: 0 });
+            for (const t of [x - 1, x + 1]) if (inBounds(t, z) && !isWater(t, z) && !used[t][z]) locs.push({ x: t, z: z + 2, id: pick(LM.rubble), shape: 22, angle: 0 });
+        }
+        // what's left of the deck: planks out from each bank, broken off over the stream
+        for (const x of [a, a + 1, b - 1, b]) for (const t of [z, z + 1]) if (fresh[x][t]) isBridge[x][t] = true;
+        const mid = Math.round((a + b) / 2);
+        locs.push({ x: mid, z, id: LM.brokenPillar, shape: 10, angle: 0 });
+        for (let x = a - 1; x <= b + 1; x++) used[x][z] = used[x][z + 1] = true;
+        landmarkLabels.push({ x: mid, z: z + 6, name: 'Broken bridge' });
+    }
+}
+
 // ---- country roads (the town's own streets are laid above)
 for (const [x, z] of roadTiles) if (!overlay[x][z]) overlay[x][z] = `o${FLOOR.road}`;
 
@@ -1199,13 +1478,22 @@ const tierTree = (d: number, s: number) => {
     if (d > 0.3) return s > 0.5 ? LOC.oak : LOC.tree;
     return s > 0.5 ? LOC.tree : LOC.tree2;
 };
+const DEAD_TREES = [LOC.dead, LOC.deadLarge, LOC.deadThin, LOC.deadTwisted];
 const treeFor = (x: number, z: number) => {
     const b = biome(x, z);
-    if (b === 'swamp') return rand() < 0.6 ? LOC.dead : LOC.willow;
+    const region = regionAt(x, z);
+    if (b === 'swamp' || region === 'fen') return rand() < 0.7 ? pick(DEAD_TREES) : LOC.willow;
     if (nearWater(x, z, 2, true) || (nearWater(x, z, 3) && dist(x, z) > 0.25 && rand() < 0.5)) return LOC.willow;
     // mostly the local species, sometimes the tier below
     const d = dist(x, z);
-    return tierTree(rand() < 0.18 ? Math.max(0, d - 0.2) : d, speciesNoise(x, z));
+    const t = tierTree(rand() < 0.18 ? Math.max(0, d - 0.2) : d, speciesNoise(x, z));
+    // the plain trees take the region's own look; the better trees (oak and up) stay, for woodcutting
+    if (t === LOC.tree || t === LOC.tree2) {
+        if (region === 'greyspine') return elev[x][z] > 0.4 ? pick([LOC.snowPine, LOC.snowPine2]) : rand() < 0.7 ? LOC.pine : LOC.bigPine;
+        if (region === 'thornwood') return rand() < 0.75 ? (rand() < 0.6 ? LOC.pine : LOC.bigPine) : t;
+    }
+    if (region === 'thornwood' && (t === LOC.oak || t === LOC.maple) && rand() < 0.4) return LOC.bigPine;
+    return t;
 };
 for (let x = 2; x < N - 3; x++) {
     for (let z = 2; z < N - 3; z++) {
@@ -1215,6 +1503,10 @@ for (let x = 2; x < N - 3; x++) {
         let chance = 0.002 + f * f * 0.2;
         if (b === 'swamp') chance = 0.05;
         if (b === 'hills') chance *= 0.4;
+        const region = regionAt(x, z);
+        if (region === 'coast' && b !== 'forest') chance *= 0.35; // the coast is open and windswept
+        if (region === 'farms') chance *= 0.3; // cleared for fields
+        if (region === 'greyspine' && b === 'hills') chance *= 2; // pines climb the slopes
         if (nearWater(x, z, 2, true)) chance += 0.03; // trees line the rivers
         if (rand() < chance) putLoc(x, z, treeFor(x, z), Math.floor(rand() * 4), 1);
     }
@@ -1255,7 +1547,29 @@ for (let x = 1; x < N - 1; x++) {
         }
         if (b === 'town') continue;
         const f = forestDensity(x, z);
-        if (b === 'forest' || f > 0.3) {
+        const region = regionAt(x, z);
+        if (region === 'thornwood' && (b === 'forest' || f > 0.3)) {
+            // pine forest: fallen trunks, ferns, needles underfoot
+            if (r < 0.005) putLoc(x, z, DECOR.fallenTree, Math.floor(rand() * 4));
+            else if (r < 0.05) putLoc(x, z, pick(DECOR.ferns), Math.floor(rand() * 4));
+            else if (r < 0.06) putLoc(x, z, pick(DECOR.mushrooms), Math.floor(rand() * 4));
+            else if (r < 0.064) putLoc(x, z, DECOR.stump, Math.floor(rand() * 4));
+            else if (r < 0.2) putGround(x, z, DECOR.pineNeedles);
+        } else if (region === 'fen' && b !== 'beach') {
+            // the marsh: reeds by the water, fungus and the odd vine-choked tree
+            if (nearWater(x, z, 1) && r < 0.25) putLoc(x, z, DECOR.bullrushes, Math.floor(rand() * 4));
+            else if (r < 0.004) putLoc(x, z, DECOR.vineTree, Math.floor(rand() * 4));
+            else if (r < 0.03) putLoc(x, z, pick(DECOR.fungus), Math.floor(rand() * 4));
+            else if (r < 0.22) putGround(x, z, pick(DECOR.swampGrass));
+        } else if (region === 'greyspine' && elev[x][z] > 0.55 && b !== 'beach') {
+            // snow lying on the high ground
+            if (r < 0.01) putLoc(x, z, pick(DECOR.boulders), Math.floor(rand() * 4));
+            else if (r < 0.3) putGround(x, z, pick(DECOR.snow));
+        } else if (region === 'coast' && b === 'grass') {
+            // heather moor above the beaches
+            if (heathNoise(x, z) > 0.5 && r < 0.12) putLoc(x, z, pick(DECOR.heather), Math.floor(rand() * 4));
+            else if (r < 0.1) putGround(x, z, pick(DECOR.grass));
+        } else if (b === 'forest' || f > 0.3) {
             if (r < 0.03) putLoc(x, z, pick(DECOR.ferns), Math.floor(rand() * 4));
             else if (r < 0.045) putLoc(x, z, pick(DECOR.bushes), Math.floor(rand() * 4));
             else if (r < 0.055) putLoc(x, z, pick(DECOR.mushrooms), Math.floor(rand() * 4));
@@ -1418,6 +1732,13 @@ const under = (x: number, z: number) => {
         if (shoreTile(x, z) && coastKind(x, z) === 'mudflat' && coastD[x][z] <= beachW(x, z)) return coastD[x][z] <= 2 || p < 0.4 ? UNDER.mudflat : UNDER.swamp;
         // river banks: a little shingle and wet ground right at the water
         if (coastD[x][z] > 2 && nearWater(x, z, 1, true)) return p > 0.45 ? UNDER.shingle : UNDER.wetsand;
+    }
+    if (field[x][z]) return UNDER.fieldsoil;
+    if (b !== 'sea' && b !== 'town' && b !== 'beach' && !verge[x][z]) {
+        const region = regionAt(x, z);
+        if (region === 'greyspine' && elev[x][z] > 0.68) return p > 0.35 ? UNDER.snow : UNDER.cliffrock; // snowfields on the peaks
+        if (region === 'thornwood' && (b === 'forest' || forestDensity(x, z) > 0.3)) return p > 0.7 ? UNDER.forestfloor : p < 0.25 ? UNDER.grass : UNDER.pinefloor;
+        if (region === 'coast' && b === 'grass') return heathNoise(x, z) > 0.5 ? UNDER.heath : p > 0.5 ? UNDER.meadow2 : UNDER.meadow;
     }
     switch (b) {
         case 'sea':
@@ -1667,6 +1988,7 @@ for (const c of clusters(
 // village names sit just north of each village on the world map
 const VILLAGE_NAMES = ['Brackenford', 'Gullhaven', 'Thornby'];
 const labels = VILLAGES.map(([vx, vz], i) => ({ x: ORIGIN_MX * 64 + C + vx, z: ORIGIN_MZ * 64 + C + vz + 20, name: VILLAGE_NAMES[i] }));
+for (const l of landmarkLabels) labels.push({ x: ORIGIN_MX * 64 + l.x, z: ORIGIN_MZ * 64 + l.z, name: l.name });
 fs.writeFileSync(
     path.join(WEB_DIR, 'island.json'),
     JSON.stringify({
