@@ -31,7 +31,32 @@ const SEED = argSeed > -1 ? Number(process.argv[argSeed + 1]) : Math.floor(Math.
 
 // floors (map files store floor id + 1)
 const FLOOR = { water: 6, road: 22, pebbles: 12, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27 };
-const UNDER = { grass: 48, muddygrass: 49, vmuddygrass: 50, lightgrass: 51, sandygrass: 52, swamp: 53, swamp2: 54, lightrock: 55, darkrock: 56, sand: 68, mud: 63, mud2: 64, seabed: 65 };
+const UNDER = {
+    grass: 48,
+    muddygrass: 49,
+    vmuddygrass: 50,
+    lightgrass: 51,
+    sandygrass: 52,
+    swamp: 53,
+    swamp2: 54,
+    lightrock: 55,
+    darkrock: 56,
+    sand: 68,
+    mud: 63,
+    mud2: 64,
+    seabed: 65,
+    // Wenmoor's own ground colours (underlay.flo, wn_*): pale sand, wet sand at the waterline, clearer greens, grey cliff rock
+    drysand: 79,
+    wetsand: 80,
+    dunegrass: 81,
+    shingle: 82,
+    mudflat: 83,
+    meadow: 84,
+    meadow2: 85,
+    forestfloor: 86,
+    cliffrock: 87,
+    cliffdark: 88
+};
 
 // locs
 const LOC = {
@@ -72,7 +97,9 @@ const DECOR = {
     mushrooms: [1166, 1164, 1165, 1171],
     stump: 1341,
     boulders: [450, 452],
-    lilies: [1175, 1176, 1177]
+    lilies: [1175, 1176, 1177],
+    shells: [1266, 1267, 1269, 1270],
+    driftwood: 1338 // a small hollow log, washed up
 };
 const SIZE: Record<number, number> = { [LOC.tree]: 2, [LOC.tree2]: 2, [LOC.oak]: 3, [LOC.willow]: 2, [LOC.maple]: 2, [LOC.yew]: 3, [LOC.magic]: 2, [LOC.dead]: 1, [LOC.furnace]: 3, [LOC.well]: 2 };
 
@@ -508,10 +535,75 @@ for (const road of ROADS) {
 // widen the bridges along the road a little so they reach dry land on both banks
 for (let pass = 0; pass < 2; pass++) {
     const add: P[] = [];
-    for (let x = 1; x < N - 1; x++) for (let z = 1; z < N - 1; z++) if (isBridge[x][z]) for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as P[]) if (fresh[x + ox][z + oz] && (onRoad[x - ox]?.[z - oz] || isBridge[x - ox][z - oz])) add.push([x + ox, z + oz]);
+    for (let x = 1; x < N - 1; x++)
+        for (let z = 1; z < N - 1; z++)
+            if (isBridge[x][z])
+                for (const [ox, oz] of [
+                    [1, 0],
+                    [-1, 0],
+                    [0, 1],
+                    [0, -1]
+                ] as P[])
+                    if (fresh[x + ox][z + oz] && (onRoad[x - ox]?.[z - oz] || isBridge[x - ox][z - oz])) add.push([x + ox, z + oz]);
     for (const [x, z] of add) isBridge[x][z] = true;
 }
 
+// ---- the coast
+//
+// How far each land tile is from the sea decides the shore. Most of the coast gets a beach: flat sand at the
+// waterline, a few tiles wide, rising into the land behind. High ground at the sea stays a rocky cliff, the
+// fen runs out into mudflats, and here and there a cove is shingle instead of sand.
+const beachNoise = fbm(SEED + 61, 2, 24);
+const shingleNoise = fbm(SEED + 67, 2, 40);
+const COAST_REACH = 16;
+const coastD: number[][] = Array.from({ length: N }, () => Array(N).fill(COAST_REACH + 1));
+{
+    let queue: P[] = [];
+    for (let x = 0; x < N; x++) {
+        for (let z = 0; z < N; z++) {
+            if (elev[x][z] < 0 && !fresh[x][z]) {
+                coastD[x][z] = 0;
+                queue.push([x, z]);
+            }
+        }
+    }
+    for (let d = 1; d <= COAST_REACH && queue.length; d++) {
+        const next: P[] = [];
+        for (const [x, z] of queue) {
+            for (const [ox, oz] of [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1],
+                [1, 1],
+                [1, -1],
+                [-1, 1],
+                [-1, -1]
+            ] as P[]) {
+                const a = x + ox;
+                const b = z + oz;
+                if (inBounds(a, b) && coastD[a][b] > d) {
+                    coastD[a][b] = d;
+                    next.push([a, b]);
+                }
+            }
+        }
+        queue = next;
+    }
+}
+// near a sea jetty the shore keeps its height, so the planks meet the land
+const jettyNear: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
+for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) if (isBridge[x][z] && !fresh[x][z]) for (let ox = -6; ox <= 6; ox++) for (let oz = -6; oz <= 6; oz++) if (inBounds(x + ox, z + oz)) jettyNear[x + ox][z + oz] = true;
+type Coast = 'sand' | 'shingle' | 'cliff' | 'mudflat';
+const beachW = (x: number, z: number) => 4 + beachNoise(x, z) * 6; // 4..10 tiles from the water to the grass (wide enough to survive the ground-colour blending)
+const coastKind = (x: number, z: number): Coast => {
+    if (elev[x][z] > 0.24) return 'cliff';
+    if (near(x - C, z - C, FEN, 60) > 0.25) return 'mudflat';
+    return shingleNoise(x, z) > 0.62 ? 'shingle' : 'sand';
+};
+// on the shore: lowered to the water, and not a village, a jetty or a river mouth
+const shoreTile = (x: number, z: number) => coastD[x][z] <= COAST_REACH && !fresh[x][z] && !jettyNear[x][z] && townDist(x, z) > TOWN_R + 6 && coastKind(x, z) !== 'cliff';
+const isBeach = (x: number, z: number) => elev[x][z] >= 0 && shoreTile(x, z) && coastD[x][z] <= beachW(x, z);
 const nearWater = (x: number, z: number, r: number, freshOnly = false) => {
     for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (isWater(x + dx, z + dz) && (!freshOnly || (inBounds(x + dx, z + dz) && fresh[x + dx][z + dz]))) return true;
     return false;
@@ -524,7 +616,7 @@ const biome = (x: number, z: number): Biome => {
     const e = elev[x][z];
     if (e < 0) return 'sea';
     if (townDist(x, z) < TOWN_R) return 'town';
-    if (e < 0.035 && !nearWater(x, z, 1, true)) return 'beach';
+    if (isBeach(x, z)) return coastKind(x, z) === 'mudflat' ? 'swamp' : 'beach';
     if (e > 0.62) return 'mountain';
     if (e > 0.47) return 'hills';
     if (moist[x][z] > 0.66 && e < 0.2) return 'swamp';
@@ -760,11 +852,15 @@ const folk = (v: P, n: number) => {
         [-2, 16],
         [0, 24]
     ]);
-    lane(v, [
-        [1, 3],
-        [-6, 6],
-        [-12, 10]
-    ], 0);
+    lane(
+        v,
+        [
+            [1, 3],
+            [-6, 6],
+            [-12, 10]
+        ],
+        0
+    );
     green(v, -9, -3, 4);
     // the bank, east of the street, booths facing the door
     vb(v, 4, -2, 12, 5, STYLE.stone, [['w', 3]], { floor: FLOOR.marble, ridge: 'z' });
@@ -834,11 +930,15 @@ const folk = (v: P, n: number) => {
         [-8, -12],
         [-20, -10]
     ]);
-    lane(v, [
-        [-1, -8],
-        [8, -12],
-        [18, -8]
-    ], 0);
+    lane(
+        v,
+        [
+            [-1, -8],
+            [8, -12],
+            [18, -8]
+        ],
+        0
+    );
     green(v, 9, 2, 3);
     // Old Tam's tackle shop by the water
     vb(v, -15, -7, -9, -2, STYLE.workshop, [['s', 3]], { floor: FLOOR.wood });
@@ -889,11 +989,15 @@ const folk = (v: P, n: number) => {
         [-18, 3],
         [-26, 6]
     ]);
-    lane(v, [
-        [2, 2],
-        [0, -6],
-        [-3, -12]
-    ], 0);
+    lane(
+        v,
+        [
+            [2, 2],
+            [0, -6],
+            [-3, -12]
+        ],
+        0
+    );
     green(v, -4, -9, 4);
     // Elwyn the bowyer and Rosalind the outfitter, north of the lane
     vb(v, -13, 6, -7, 11, STYLE.timber, [['s', 3]]);
@@ -1033,7 +1137,13 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
     clearSite(kx + 8, kz + 8, 14);
     ruin(kx, kz, kx + 16, kz + 16, LM.castleWall, 0.7, FLOOR.oldbrick);
     ruin(kx + 5, kz + 5, kx + 11, kz + 11, LM.castleWall, 0.6);
-    for (const [px, pz] of [[2, 2], [14, 2], [2, 14], [14, 14]] as P[]) scatter(kx + px, kz + pz, pick([LM.pillar, LM.brokenPillar]));
+    for (const [px, pz] of [
+        [2, 2],
+        [14, 2],
+        [2, 14],
+        [14, 14]
+    ] as P[])
+        scatter(kx + px, kz + pz, pick([LM.pillar, LM.brokenPillar]));
     for (let i = 0; i < 6; i++) putNpc(C + kx + 2 + ((i * 5) % 13), C + kz + 3 + ((i * 7) % 11), i < 2 ? NPC.greaterDemon : i < 4 ? NPC.lesserDemon : NPC.blackKnight);
 }
 
@@ -1166,7 +1276,12 @@ for (let x = 1; x < N - 1; x++) {
             if (r < 0.015) putLoc(x, z, pick(DECOR.boulders), Math.floor(rand() * 4));
             else if (r < 0.08) putGround(x, z, pick(DECOR.stones));
         } else if (b === 'beach') {
-            if (r < 0.02) putGround(x, z, pick(DECOR.stones));
+            // shells and the odd stone along the tideline, a log washed up now and then, beach grass at the top
+            const d = coastD[x][z];
+            if (d <= 3 && r < 0.004) putLoc(x, z, DECOR.driftwood, Math.floor(rand() * 4));
+            else if (d <= 3 && r < 0.035) putGround(x, z, pick(DECOR.shells));
+            else if (r < 0.05) putGround(x, z, pick(DECOR.stones));
+            else if (d >= beachW(x, z) - 2 && r < 0.2) putGround(x, z, pick(DECOR.grass));
         }
     }
 }
@@ -1257,37 +1372,82 @@ for (let x = 0; x < N; x++) {
         freshLevel[x][z] = low === Infinity ? 1 : Math.max(1, low - 4);
     }
 }
+// the shore sits just above the sea (height 1), so the water meets it flat instead of climbing a bank
+const SHORE_H = 2;
+const shoreHeight = (x: number, z: number) => {
+    const h = landHeight(x, z);
+    if (!shoreTile(x, z)) return h;
+    const ramp = smoothstep(0, beachW(x, z) + 6, coastD[x][z] - 1); // flat at the water, rising into the land behind
+    return Math.round(SHORE_H + (h - SHORE_H) * ramp);
+};
 const height = (x: number, z: number) => {
     if (isBridge[x][z]) return fresh[x][z] ? freshLevel[x][z] + 4 : 9; // level with the banks (a sea jetty sits just above the waves)
     if (fresh[x][z]) return freshLevel[x][z];
     if (elev[x][z] < 0) return 1;
-    return landHeight(x, z);
+    return shoreHeight(x, z);
 };
+// how steep the ground is at a tile: the biggest height step to a dry neighbour (cliff faces turn to rock)
+const slope: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
+{
+    const hs: number[][] = Array.from({ length: N }, (_, x) => Array.from({ length: N }, (_, z) => height(x, z)));
+    for (let x = 1; x < N - 1; x++) {
+        for (let z = 1; z < N - 1; z++) {
+            if (isWater(x, z)) continue;
+            let m = 0;
+            for (const [a, b] of [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1]
+            ])
+                m = Math.max(m, Math.abs(hs[x + a][z + b] - hs[x][z]));
+            slope[x][z] = m;
+        }
+    }
+}
 const under = (x: number, z: number) => {
     const b = biome(x, z);
     const p = patchNoise(x, z);
     const m = moist[x][z];
+    if (b !== 'sea' && b !== 'town' && !onRoad[x][z] && !verge[x][z]) {
+        // cliff faces and steep slopes are bare rock
+        if (slope[x][z] >= 8) return p > 0.5 ? UNDER.cliffrock : UNDER.cliffdark;
+        // the foot of a sea cliff: a strip of shingle
+        if (coastD[x][z] <= 2 && coastKind(x, z) === 'cliff') return UNDER.shingle;
+        // the fen runs out into mudflats
+        if (shoreTile(x, z) && coastKind(x, z) === 'mudflat' && coastD[x][z] <= beachW(x, z)) return coastD[x][z] <= 2 || p < 0.4 ? UNDER.mudflat : UNDER.swamp;
+        // river banks: a little shingle and wet ground right at the water
+        if (coastD[x][z] > 2 && nearWater(x, z, 1, true)) return p > 0.45 ? UNDER.shingle : UNDER.wetsand;
+    }
     switch (b) {
         case 'sea':
             return fresh[x][z] ? UNDER.mud : UNDER.seabed;
-        case 'beach':
-            return p > 0.62 ? UNDER.sandygrass : UNDER.sand;
+        case 'beach': {
+            // wet sand at the waterline, pale dry sand above it, then dune grass into the meadow
+            const d = coastD[x][z];
+            const w = beachW(x, z);
+            if (coastKind(x, z) === 'shingle') return d >= w - 1 ? UNDER.dunegrass : UNDER.shingle;
+            if (d <= 1) return UNDER.wetsand;
+            if (d >= w) return UNDER.dunegrass;
+            return UNDER.drysand;
+        }
         case 'swamp':
             return p > 0.55 ? UNDER.swamp2 : p < 0.35 ? UNDER.mud2 : UNDER.swamp;
         case 'mountain':
-            return elev[x][z] > 0.75 || p > 0.6 ? UNDER.darkrock : UNDER.lightrock;
+            return elev[x][z] > 0.75 || p > 0.6 ? UNDER.cliffdark : UNDER.cliffrock;
         case 'hills':
+            // upland grass with rocky patches
             if (verge[x][z]) return UNDER.muddygrass;
-            return p > 0.66 ? UNDER.lightrock : m > 0.55 ? UNDER.muddygrass : UNDER.sandygrass;
+            return p > 0.68 ? UNDER.cliffrock : p < 0.3 ? UNDER.meadow2 : m > 0.6 ? UNDER.muddygrass : UNDER.meadow;
         case 'forest':
-            return p > 0.72 ? UNDER.mud : p < 0.36 ? UNDER.grass : UNDER.vmuddygrass;
+            // a dark forest floor, with patches of grass and bare earth
+            return p > 0.74 ? UNDER.mud : p < 0.3 ? UNDER.grass : UNDER.forestfloor;
         default: // meadows, and the villages, which sit in the meadow rather than on a patch of their own
-            if (verge[x][z]) return p > 0.5 ? UNDER.muddygrass : UNDER.vmuddygrass;
-            // meadows: soft patches of different grasses, sandier near the coast
-            if (elev[x][z] < 0.07 && !nearWater(x, z, 2, true)) return p > 0.5 ? UNDER.sandygrass : UNDER.lightgrass;
-            if (p > 0.66) return UNDER.muddygrass;
-            if (p < 0.33) return UNDER.lightgrass;
-            return m > 0.55 ? UNDER.vmuddygrass : UNDER.grass;
+            if (verge[x][z]) return p > 0.5 ? UNDER.muddygrass : UNDER.grass;
+            // meadows: soft patches of different greens; the browner grasses only where it's wet
+            if (p > 0.7) return m > 0.55 ? UNDER.muddygrass : UNDER.meadow2;
+            if (p < 0.22) return UNDER.lightgrass;
+            return m > 0.6 ? UNDER.grass : UNDER.meadow;
     }
 };
 
@@ -1332,7 +1492,7 @@ for (let sx = 0; sx < SQUARES; sx++) {
                     parts.push(rot ? `o${FLOOR.water};1;${rot}` : `o${FLOOR.water};1`, 'f1');
                 } else if (overlay[x][z]) parts.push(overlay[x][z]!);
                 if (roofed[x][z]) parts.push('f4'); // indoors: the roof hides while you stand here
-                parts.push(`u${isWater(x, z) ? under(x, z) : corner ? UNDER.sand : under(x, z)}`);
+                parts.push(`u${under(x, z)}`);
                 lines.push(`0 ${lx} ${lz}: ${parts.join(' ')}`);
             }
         }
@@ -1362,7 +1522,6 @@ fs.writeFileSync(
         ''
     ].join('\n')
 );
-
 
 // ---------------------------------------------------------------- world map for the HUD
 // a top-down picture of the island (north up) and a coarse grid of area types, so the HUD can
@@ -1453,10 +1612,11 @@ let cells = '';
 for (let cz = 0; cz < N / CELL; cz++) {
     for (let cx = 0; cx < N / CELL; cx++) {
         const counts: Record<string, number> = {};
-        for (let dx = 0; dx < CELL; dx++) for (let dz = 0; dz < CELL; dz++) {
-            const c = CODE[biome(cx * CELL + dx, cz * CELL + dz)];
-            counts[c] = (counts[c] ?? 0) + 1;
-        }
+        for (let dx = 0; dx < CELL; dx++)
+            for (let dz = 0; dz < CELL; dz++) {
+                const c = CODE[biome(cx * CELL + dx, cz * CELL + dz)];
+                counts[c] = (counts[c] ?? 0) + 1;
+            }
         const land = Object.entries(counts).filter(([c]) => c !== 's');
         cells += land.length && land.reduce((n, [, v]) => n + v, 0) > 12 ? land.sort((a, b) => b[1] - a[1])[0][0] : 's';
     }
@@ -1477,7 +1637,10 @@ function clusters<T extends { x: number; z: number }>(items: T[], radius: number
         return { x: mid.x, z: mid.z, members: g };
     });
 }
-for (const c of clusters(npcs.filter(n => FISH.includes(n.id)), 6)) {
+for (const c of clusters(
+    npcs.filter(n => FISH.includes(n.id)),
+    6
+)) {
     const sea = c.members.some(n => n.id !== NPC.freshfish);
     pois.push({ kind: 'fishing', x: c.x, z: c.z, name: sea ? 'Sea fishing' : 'River fishing' });
 }
@@ -1493,7 +1656,10 @@ const ORE_NAME: Record<number, string> = {
     [LOC.adamant]: 'adamant',
     [LOC.rune]: 'rune'
 };
-for (const c of clusters(locs.filter(l => ORES.includes(l.id)), 5)) {
+for (const c of clusters(
+    locs.filter(l => ORES.includes(l.id)),
+    5
+)) {
     if (c.members.length < 3) continue; // a lone rock or two is not a mine
     const ores = ORES.filter(id => c.members.some(l => l.id === id)).map(id => ORE_NAME[id]);
     pois.push({ kind: 'mine', x: c.x, z: c.z, name: 'Rocks: ' + ores.join(', ') });
