@@ -93,7 +93,7 @@
         null,
         null,
         null,
-        null,
+        ['Farming', 'Farm', '#4f9a35'],
         null
     ];
     // the Skills sheet: groups of [stat, what the skill is for]; a null stat is a skill that is still to come
@@ -104,7 +104,7 @@
                 [8, 'Logs for building, bows and fires'],
                 [14, 'Ore, stone and gems'],
                 [10, 'Fish to cook'],
-                [null, 'Farming', 'Crops, herbs and flax. Coming soon']
+                [19, 'Crops, herbs and flax from the Thornby plots']
             ]
         ],
         [
@@ -220,7 +220,24 @@
 
     // map symbols: original 12x12 pixel art in the stonework palette. Kinds match the points of interest that
     // tools/worldgen/Generate.ts writes to worldmap/island.json; the order is the priority when symbols crowd together.
-    const MAP_COLOURS = { k: '#17110b', w: '#fff4d6', y: '#f2c440', Y: '#a8761c', g: '#b4b8bc', G: '#6c7076', n: '#9a6430', N: '#5e3c1c', r: '#d8483a', o: '#f08a24', b: '#4f94dc', B: '#2c5c9c', p: '#a764d8', P: '#6a3a96' };
+    const MAP_COLOURS = {
+        k: '#17110b',
+        w: '#fff4d6',
+        y: '#f2c440',
+        Y: '#a8761c',
+        g: '#b4b8bc',
+        G: '#6c7076',
+        n: '#9a6430',
+        N: '#5e3c1c',
+        r: '#d8483a',
+        o: '#f08a24',
+        b: '#4f94dc',
+        B: '#2c5c9c',
+        p: '#a764d8',
+        P: '#6a3a96',
+        e: '#5cb84a',
+        E: '#2f7a28'
+    };
     const MAP_ICONS = {
         bank: { label: 'Bank', px: ['............', '....kkkk....', '...kywyyk...', '...kYYYYk...', '..kkkkkkkk..', '.kyywyyyyyk.', '.kYYYYYYYYk.', '.kkkkkkkkkk.', '.kyyyyywyyk.', '.kYYYYYYYYk.', '.kkkkkkkkkk.', '............'] },
         altar: { label: 'Altar', px: ['.....kk.....', '....kyyk....', 'kkkkyyyykkkk', 'kyyyywwyyyyk', '.kyyywwyyyk.', '..kyyyyyyk..', '.kyyykkyyyk.', '.kyykkkkyyk.', '..kk....kk..', 'kkkkkkkkkkkk', 'kwgggggggGGk', 'kkkkkkkkkkkk'] },
@@ -239,7 +256,8 @@
         fishing: { label: 'Fishing spot', px: ['............', '............', '...kkkkk....', '..kbbbbbk..k', '.kbwkbbbbkbk', '.kbbbbbbbbbk', '.kbbbbbbbkbk', '..kBBBBBk..k', '...kkkkk....', '............', '............', '............'] },
         mine: { label: 'Rocks to mine', px: ['...kkkkkk...', '.kkgwwgggkk.', 'kggkknnkkggk', 'kGk.knnk.kGk', 'kk..knnk..kk', '....knnk....', '....knnk....', '....knNk....', '....knNk....', '....knNk....', '....kNNk....', '.....kk.....'] },
         craft: { label: 'Crafting', px: ['............', '.........kk.', '....kkk.kgk.', '..kkyyykgk..', '.kyyYyykgk..', '.kyYyyYgkk..', '.kYyyYgkyk..', '.kyyYgkyyk..', '..kykgkyk...', '...kgkkk....', '..kgk.......', '..kk........'] },
-        herbs: { label: 'Herbalist', px: ['............', '....kkkk....', '....kwwk....', '.....kk.....', '....kwwk....', '....kwwk....', '...kwwwwk...', '..kbbbbbbk..', '.kbbwbbbbBk.', '.kbbbbbbBBk.', '..kBBBBBBk..', '...kkkkkk...'] }
+        herbs: { label: 'Herbalist', px: ['............', '....kkkk....', '....kwwk....', '.....kk.....', '....kwwk....', '....kwwk....', '...kwwwwk...', '..kbbbbbbk..', '.kbbwbbbbBk.', '.kbbbbbbBBk.', '..kBBBBBBk..', '...kkkkkk...'] },
+        farm: { label: 'Farm', px: ['............', '.kkk....kkk.', 'keeek..keeek', 'keeeEkkEeeek', '.kkeEkkEekk.', '...kkEEkk...', '....kEEk....', '....kEEk....', '..kkkEEkkk..', '.knnnnnnnnk.', 'knNnnNnnNnnk', '.kkkkkkkkkk.'] }
     };
     const MAP_KINDS = Object.keys(MAP_ICONS);
     const mapIcon = kind => {
@@ -406,8 +424,9 @@
         // The client has its own phone keyboard: a hidden text box it focuses for amount prompts
         // (and marks "autofocus"). The HUD has its own amount box instead, and while that hidden
         // box holds focus, Android brings up the keyboard on every tap. So it never gets focus here.
+        // (The party sheet's name box, party.js, is a real text box and keeps it.)
         const keepClientKeyboardShut = t => {
-            if (t instanceof HTMLInputElement && !hud.contains(t)) {
+            if (t instanceof HTMLInputElement && !hud.contains(t) && !t.closest('.party')) {
                 t.removeAttribute('autofocus');
                 t.blur();
             }
@@ -872,6 +891,7 @@
             skillIcons = null;
         }
         const skillIcon = i => {
+            if (i === 19) return newSkillIcon('farming'); // Farming: drawn for Wenmoor
             const url = skillIcons?.[i];
             return url ? el('img', { class: 'hud-skill-icon', src: url, alt: '', draggable: 'false' }) : null;
         };
@@ -1416,7 +1436,7 @@
         const skillsKey = () => [...SKILLS.map((sk, i) => (sk ? client?.skillExperience?.[i] : '')), client?.skillLevel?.[3], client?.skillBaseLevel?.[3]].join();
         // the classic Stats tab look: a 3-column grid of stone tiles, icon and "level/level" in yellow, total level last.
         // Columns: fight, gather, make. Tap a tile for its xp and what the skill is for.
-        const SKILL_GRID = [0, 8, 13, 1, 14, 12, 4, 10, 7, 6, 'farming', 'carpentry'];
+        const SKILL_GRID = [0, 8, 13, 1, 14, 12, 4, 10, 7, 6, 19, 'carpentry'];
         let skillPicked = null;
         const renderSkills = () => {
             const exp = client?.skillExperience || [];
@@ -1437,11 +1457,16 @@
                 }
                 const level = base[i] ?? 1;
                 total += level;
+                // a tiny bar along the bottom of the tile: progress to the next level
+                const xp = exp[i] ?? 0;
+                const bar = el('i', {});
+                bar.style.width = (level >= 99 ? 100 : Math.max(0, Math.min(100, ((xp - XP_AT[level]) / (XP_AT[level + 1] - XP_AT[level])) * 100))) + '%';
                 const tile = el(
                     'button',
                     { class: 'hud-skilltile', 'aria-label': SKILLS[i][0], onclick: () => ((skillPicked = skillPicked === i && i === 6 ? 'spells' : i), skillPicked === 'spells' ? ((skillPicked = null), openGroup('spells')) : renderSkills()) },
                     el('span', { class: 'hud-skilltile-icon' }, skillIcon(i) || icon('stats')),
-                    el('span', { class: 'hud-skilltile-lv' }, el('b', {}, String(now[i] ?? level)), '/', el('b', {}, String(level)))
+                    el('span', { class: 'hud-skilltile-lv' }, el('b', {}, String(now[i] ?? level)), '/', el('b', {}, String(level))),
+                    el('span', { class: 'hud-skilltile-bar' }, bar)
                 );
                 if (skillPicked === i) tile.classList.add('on');
                 return tile;
@@ -1882,7 +1907,7 @@
         // edge (or on a message box, which lets taps through), and the browser's "ghost" mouse click that follows a
         // touch, which lands on the game when the HUD element under the finger closed itself on touch.
         const GUARD_PX = 14;
-        const GUARDED = '.hud-talk, #hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
+        const GUARDED = '.hud-talk, #hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, .party-bar, .party-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
         function nearHud(x, y, selector = GUARDED) {
             for (const n of document.querySelectorAll(selector)) {
                 if (!n.getClientRects().length || n.closest('[hidden]')) continue; // (fixed elements have no offsetParent)
@@ -2273,6 +2298,11 @@
         let lastLv = null;
         let ingameSince = 0;
         let wasIn = false;
+        // after switching characters (party.js) the stats and bag change at once: don't show them as gains
+        window.hudResync = () => {
+            ingameSince = performance.now();
+            lastExp = null;
+        };
         const setRing = (row, value, max) => {
             const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
             row.fill.style.width = pct + '%';

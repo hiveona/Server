@@ -279,7 +279,7 @@
 278=varp_278
 279=varp_279
 280=varp_280
-281=tutorial
+281=wm_started
 282=rotten_tomato_delay
 283=varp_283
 284=duel2accept
@@ -303,3 +303,7 @@
 302=tj_swaps
 303=wm_agility_course
 304=wm_agility_lap
+305=wm_plot1
+306=wm_plot2
+307=wm_plot3
+308=wm_plot4

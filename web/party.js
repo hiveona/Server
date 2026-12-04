@@ -1,0 +1,268 @@
+/* global window, document */
+// Party: up to 3 of your characters in the same world at the same time, sharing one bank.
+// You play one; the others keep doing the script you gave them (one chops, one mines...).
+// A column of portraits on the left: tap one to play that character, "+" to add or remove one.
+// The world side is src/engine/Party.ts. Worker commands go through window.singlePlayerParty(cmd);
+// replies arrive as 'sp-party' events.
+(() => {
+    const KEY = 'singleplayer.party';
+    const MAX = 3;
+    const send = cmd => window.singlePlayerParty && window.singlePlayerParty(cmd);
+    const el = (tag, cls, text) => {
+        const n = document.createElement(tag);
+        if (cls) n.className = cls;
+        if (text !== undefined) n.textContent = text;
+        return n;
+    };
+    const title = n =>
+        String(n)
+            .replace(/_/g, ' ')
+            .replace(/\b\w/g, c => c.toUpperCase());
+
+    const loadNames = () => {
+        try {
+            const v = JSON.parse(localStorage.getItem(KEY) || '[]');
+            return Array.isArray(v) ? v.filter(n => typeof n === 'string') : [];
+        } catch {
+            return [];
+        }
+    };
+    const saveNames = names => {
+        try {
+            localStorage.setItem(KEY, JSON.stringify(names));
+        } catch {
+            /* private mode: the party is just this visit */
+        }
+    };
+    const safe = n =>
+        String(n || '')
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9]+/g, '_')
+            .replace(/^_+|_+$/g, '')
+            .slice(0, 12);
+
+    // ---- elements
+    const root = el('div', 'party');
+    root.hidden = true;
+    const bar = el('div', 'party-bar');
+    const sheet = el('div', 'party-sheet');
+    sheet.hidden = true;
+    const panel = el('div', 'party-panel');
+    sheet.append(panel);
+    const toast = el('div', 'party-toast');
+    toast.hidden = true;
+    root.append(bar, sheet, toast);
+    // typing a name must not reach the game
+    for (const type of ['keydown', 'keyup', 'keypress']) sheet.addEventListener(type, e => e.stopPropagation());
+
+    let members = [];
+    let wasIngame = false;
+    let switching = null;
+    let lastList = 0;
+    let error = '';
+    let lastKey = '';
+
+    const showToast = text => {
+        toast.textContent = text;
+        toast.hidden = false;
+        clearTimeout(showToast.t);
+        showToast.t = setTimeout(() => (toast.hidden = true), 3500);
+    };
+
+    // what a character is up to, in a word
+    const doing = m => {
+        if (!m.online) return 'Away';
+        if (!m.script) return 'Idle';
+        if (m.phase === 'to_bank' || m.phase === 'banking') return 'Bank';
+        if (m.phase === 'walking' || m.phase === 'returning') return 'Walk';
+        if (m.phase === 'break') return 'Rest';
+        const word = m.script.split(' ')[0];
+        return word.length > 5 ? word.slice(0, 5) : word;
+    };
+
+    const renderBar = () => {
+        bar.textContent = '';
+        for (const m of members) {
+            const b = el('button', 'party-chip');
+            b.type = 'button';
+            b.classList.toggle('on', m.controlled);
+            b.classList.toggle('away', !m.online);
+            b.classList.toggle('busy', !!m.script);
+            b.setAttribute('aria-label', `${m.display}${m.controlled ? ' (playing)' : ''}: ${doing(m)}`);
+            const face = el('span', 'party-face', m.display.charAt(0).toUpperCase());
+            const hp = el('span', 'party-hp');
+            const fill = el('i');
+            fill.style.width = (m.maxHp ? Math.max(0, Math.min(100, (100 * m.hp) / m.maxHp)) : 0) + '%';
+            hp.append(fill);
+            b.append(face, el('span', 'party-doing', doing(m)), hp);
+            b.onclick = () => {
+                if (m.controlled) {
+                    openSheet();
+                    return;
+                }
+                if (!m.online || switching) return;
+                switching = m.name;
+                b.classList.add('wait');
+                send({ type: 'switch', name: m.name });
+            };
+            bar.append(b);
+        }
+        const more = el('button', 'party-chip party-more', members.length < MAX ? '+' : '⋯');
+        more.type = 'button';
+        more.setAttribute('aria-label', 'Characters');
+        more.onclick = () => openSheet();
+        bar.append(more);
+    };
+
+    const renderSheet = () => {
+        panel.textContent = '';
+        const head = el('div', 'party-head');
+        head.append(el('b', '', 'Characters'));
+        const close = el('button', 'party-x', '✕');
+        close.type = 'button';
+        close.setAttribute('aria-label', 'Close');
+        close.onclick = () => (sheet.hidden = true);
+        head.append(close);
+        panel.append(head);
+        panel.append(el('p', 'party-note', `Up to ${MAX} characters play in the same world at once and share one bank. Give each a script in Tasks, then switch.`));
+        members.forEach((m, i) => {
+            const row = el('div', 'party-row');
+            row.classList.toggle('on', m.controlled);
+            const face = el('span', 'party-face', m.display.charAt(0).toUpperCase());
+            const text = el('div', 'party-text');
+            text.append(el('b', '', m.display + (m.controlled ? ' (you)' : '')));
+            const what = !m.online ? 'Logging in…' : m.script ? m.script : m.stopped ? `Idle: ${m.stopped}` : 'Idle';
+            text.append(el('span', '', `Combat ${m.combat} · ${what}`));
+            row.append(face, text);
+            if (!m.controlled && m.online) {
+                const play = el('button', 'party-btn', 'Play');
+                play.type = 'button';
+                play.onclick = () => {
+                    sheet.hidden = true;
+                    switching = m.name;
+                    send({ type: 'switch', name: m.name });
+                };
+                row.append(play);
+            }
+            if (i > 0 && !m.controlled) {
+                const rm = el('button', 'party-btn quiet', 'Remove');
+                rm.type = 'button';
+                rm.onclick = () => {
+                    if (rm.dataset.sure) send({ type: 'remove', name: m.name });
+                    else {
+                        rm.dataset.sure = '1';
+                        rm.textContent = 'Sure?';
+                    }
+                };
+                row.append(rm);
+            }
+            panel.append(row);
+        });
+        if (members.length < MAX) {
+            const form = el('form', 'party-add');
+            const input = el('input');
+            input.type = 'text';
+            input.maxLength = 12;
+            input.placeholder = 'Name (or leave empty)';
+            input.autocomplete = 'off';
+            input.setAttribute('autocapitalize', 'words');
+            const add = el('button', 'party-btn', 'Add');
+            add.setAttribute('aria-label', 'Add a character');
+            add.type = 'submit';
+            form.append(input, add);
+            form.onsubmit = e => {
+                e.preventDefault();
+                const name = input.value.trim(); // empty: the world picks a random name
+                error = '';
+                send({ type: 'create', name });
+                input.value = '';
+                input.blur();
+            };
+            panel.append(form);
+        }
+        if (error) panel.append(el('p', 'party-error', error));
+    };
+
+    const openSheet = () => {
+        error = '';
+        renderSheet();
+        sheet.hidden = false;
+        send({ type: 'list' });
+    };
+
+    window.addEventListener('sp-party', e => {
+        const r = e.detail || {};
+        if (r.kind === 'party') {
+            // only redraw when something changed, so a finger on a button never loses it
+            const key = JSON.stringify(r.members || []);
+            if (key === lastKey && !switching) return;
+            lastKey = key;
+            members = r.members || [];
+            renderBar();
+            if (!sheet.hidden && !(document.activeElement?.tagName === 'INPUT' && sheet.contains(document.activeElement))) renderSheet();
+        } else if (r.kind === 'party-created' || r.kind === 'party-removed') {
+            saveNames(r.names);
+            if (r.kind === 'party-created') showToast(`${title(r.name)} joined. They start in Brackenford.`);
+        } else if (r.kind === 'party-switched') {
+            switching = null;
+            if (window.singlePlayerSetName) window.singlePlayerSetName(r.name);
+            if (window.hudResync) window.hudResync();
+            if (window.hudBot && window.hudBot.refresh) window.hudBot.refresh();
+            showToast(`Playing as ${r.display}`);
+        } else if (r.kind === 'party-error') {
+            switching = null;
+            lastKey = '';
+            error = r.message || '';
+            if (!sheet.hidden) renderSheet();
+            else showToast(error);
+        }
+    });
+
+    const tick = () => {
+        const c = window.gameClient;
+        const ingame = !!(c && c.ingame);
+        if (ingame && !wasIngame) {
+            // tell the world who is in the party; it logs the others in alongside you
+            const me = safe(window.singlePlayerName ? window.singlePlayerName() : '');
+            let names = loadNames().map(safe).filter(Boolean);
+            if (me && !names.includes(me)) names.unshift(me);
+            names = [...new Set(names)].slice(0, MAX);
+            saveNames(names);
+            send({ type: 'roster', names });
+            lastList = performance.now();
+        }
+        wasIngame = ingame;
+        const hud = document.getElementById('hud');
+        const covered = !!(hud && (hud.classList.contains('window-open') || hud.classList.contains('world-open')));
+        root.hidden = !ingame;
+        bar.hidden = covered;
+        if (!ingame) {
+            sheet.hidden = true;
+            return;
+        }
+        if (performance.now() - lastList > (sheet.hidden ? 2000 : 1000)) {
+            lastList = performance.now();
+            send({ type: 'list' });
+        }
+        // under the status box, the town job strip and the running script strip
+        let top = 10;
+        let left = 12;
+        for (const n of document.querySelectorAll('#hud .hud-status, #hud .hud-strip, .bot-paint')) {
+            if (n.hidden || n.closest('[hidden]') || !n.getClientRects().length) continue;
+            const r = n.getBoundingClientRect();
+            if (!r.height) continue;
+            top = Math.max(top, r.bottom);
+            if (n.matches('.hud-status')) left = r.left;
+        }
+        root.style.setProperty('--party-top', Math.round(top + 8) + 'px');
+        root.style.setProperty('--party-left', Math.round(left) + 'px');
+    };
+
+    const mount = () => {
+        document.body.append(root);
+        setInterval(tick, 250);
+    };
+    if (document.body) mount();
+    else document.addEventListener('DOMContentLoaded', mount);
+})();

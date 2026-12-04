@@ -51,6 +51,12 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   XP drops and level-ups use the game's own skill icons, cut out of the Stats tab once after login and kept in
   localStorage. Lighting is fixed to HD daylight. Taps go back to the client, hold = right-click; taps on or just beside
   the HUD never reach the world
+- Party (`party.js` / `party.css`, world side `src/engine/Party.ts`): up to 3 of your characters play in the same world at
+  the same time. A column of portraits on the left shows each one and what it's doing; tap one to play it, tap your own
+  (or the last button) for the Characters sheet to add or remove one. Switching hands the client's connection to the other
+  character (no logout), so the one you left keeps running its script. They share one bank: the first character's. The
+  others skip the bank in their own saves while they share it, so nothing is counted twice. Party members never idle out.
+  The roster is kept in localStorage (`singleplayer.party`), and the page logs the others in after you
 - One character per phone: each browser keeps its own save and logs straight in (no login screen).
   Loading and logging out show a simple cover with "Tap to play" instead
 - Saves happen on logout, every 30 seconds, and when the tab is hidden

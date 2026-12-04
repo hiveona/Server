@@ -230,6 +230,9 @@ export default class Player extends PathingEntity {
             if (invType.scope !== InvType.SCOPE_PERM) {
                 continue;
             }
+            if (this.bankShared && invType.debugname === 'bank') {
+                continue; // the shared bank is saved with the character that owns it
+            }
 
             sav.p2(typeId);
             sav.p2(inventory.capacity);
@@ -297,6 +300,7 @@ export default class Player extends PathingEntity {
     vars: Int32Array;
     varsString: string[];
     invs: Map<number, Inventory> = new Map<number, Inventory>();
+    bankShared: boolean = false; // uses another party member's bank (single-player Party.ts); not saved with this character
     nextTarget: Entity | null = null;
 
     publicChat: ChatModePublic = ChatModePublic.ON;

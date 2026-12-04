@@ -10,3 +10,8 @@
 ^wm_tele_cragmouth = 0_23_35_4_10
 ^wm_tele_fenmarsh = 0_24_32_46_30
 ^wm_tele_keep = 0_25_35_19_1
+// Farming: the four Thornby plots (worldgen/scripts/farming.rs2)
+^wm_plot1 = 0_21_33_62_45
+^wm_plot2 = 0_22_33_1_45
+^wm_plot3 = 0_22_33_4_45
+^wm_plot4 = 0_22_33_7_45

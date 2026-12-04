@@ -102,6 +102,7 @@ const LOC = {
     potteryOven: 2643,
     sandPit: 2645,
     flax: 2646,
+    plot: 3393 // Farming plot (worldgen/configs/farming.loc)
 };
 // rune altars: [name, loc, level]. Each stands in the open as a shrine (skill_runecraft/configs/runecraft.loc)
 const RUNE_ALTARS = { air: 2478, mind: 2479, water: 2480, earth: 2481, fire: 2482, body: 2483, cosmic: 2484, law: 2485, nature: 2486, chaos: 2487, death: 2488 };
@@ -214,6 +215,7 @@ const NPC = {
     warden: 1037,
     champion: 1038,
     hesper: 1039,
+    wren: 1041,
     sorrel: 1040,
     tanner: 804,
     chaosDruid: 181
@@ -1532,6 +1534,10 @@ const settle = (dx: number, dz: number, id: number, count: number, spread: numbe
 const sprop = (dx: number, dz: number, id: number, angle = 0, w = 1, l = 1) => prop(dx, dz, id, angle, w, l);
 const sfolk = (dx: number, dz: number, id: number) => npcs.push({ x: C + dx, z: C + dz, id });
 
+const pave = (dx: number, dz: number, floor: number) => {
+    if (!isWater(C + dx, C + dz)) overlay[C + dx][C + dz] = `o${floor}`;
+};
+
 findSite('market', BRACKENFORD[0] + 14, BRACKENFORD[1] - 36, 8); // where the market was (see the note at the courses below)
 settle(-44, -48, NPC.farmhand, 5, 8); // the Bracken farms
 
@@ -2019,6 +2025,20 @@ const shoreShape = (x: number, z: number): string | null => {
     stock(NPC.deepfish, 7, 24, (x, z) => dist(x, z) > 0.55);
 }
 
+const plotAt: P[] = [];
+// Farming: four plots on a patch of tilled ground outside Thornby, and Wren who sells the seeds
+// (worldgen/scripts/farming.rs2). Placed last so nothing else on the island moves.
+{
+    const [px, pz] = findSite('Thornby farm', THORNBY[0] - 4, THORNBY[1] + 16, 4);
+    for (const ox of [-5, -2, 1, 4]) {
+        for (let tx = 0; tx < 2; tx++) for (let tz = 0; tz < 2; tz++) pave(px + ox + tx, pz - 1 + tz, FLOOR.road); // tilled earth
+        sprop(px + ox, pz - 1, LOC.plot, 0, 2, 2);
+        plotAt.push([px + ox, pz - 1]);
+    }
+    sfolk(px, pz + 3, NPC.wren);
+    poi('farm', px, pz, 'Thornby farm');
+}
+
 // remove any old generated squares first
 for (const f of fs.readdirSync(MAPS_DIR)) {
     const m = /^m(\d+)_(\d+)\.jm2$/.exec(f);
@@ -2071,6 +2091,8 @@ fs.writeFileSync(
         `^worldgen_max = 3_${ORIGIN_MX + SQUARES - 1}_${ORIGIN_MZ + SQUARES - 1}_63_63`,
         '// skills: where the teleport spells land (worldgen/scripts/skills.rs2)',
         ...Object.entries(TELEPORTS).map(([name, [dx, dz]]) => `^wm_tele_${name} = ${coord(C + dx, C + dz)}`),
+        '// Farming: the four Thornby plots (worldgen/scripts/farming.rs2)',
+        ...plotAt.map(([x, z], i) => `^wm_plot${i + 1} = ${coord(C + x, C + z)}`),
         ''
     ].join('\n')
 );
