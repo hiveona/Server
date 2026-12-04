@@ -51,6 +51,7 @@ From the page: `window.gameClient` (the client), `window.singlePlayerBot(cmd)`, 
 | Model generators (logs, fish, herbs icons) | `tools/models/*.mjs` |
 | Engine (TypeScript) | `src/engine/` (`World.ts` main loop, `entity/Player.ts`, `script/` RuneScript runtime and opcodes) |
 | Colony work (survivors pick jobs from priorities + storage targets; Work sheet) | `src/engine/Colony.ts`, `renderWork` in `web/hud.js` |
+| Needs (food, rest, mood) and the day/night clock | `src/engine/Needs.ts` (run by Colony), night wash + clock in `web/hud.js` |
 | Bots / auto-play, one-off tasks | `src/engine/AutoPlay.ts` (+ `AutoPlayRecipes.ts`, `AutoPlayKnowledge.ts`, `AutoPlayRoute.ts`); page side `web/bot.js` |
 | Party (3 characters, shared bank) | `src/engine/Party.ts`, `web/party.js` |
 | Phone HUD (bag, menu, sheets, shops, bank, dialogues, map) | `web/hud.js`, `web/hud.css` |

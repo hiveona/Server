@@ -23,6 +23,7 @@ import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import World from '#/engine/World.js';
 import AutoPlay, { ScriptInfo } from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
+import { freshNeeds, hourOfDay, shiftClock, isNight, moodBits, moodWord, nearestFire, Needs, needsTick } from '#/engine/Needs.js';
 import { toDisplayName, toSafeName } from '#/util/JString.js';
 
 // the kinds of work, in column order (the skills AutoPlay has scripts for; fights come later, with raids)
@@ -42,6 +43,8 @@ type Member = {
     nextCheck: number;
     manual: boolean; // you took control
     lastInput: number; // tick of your last tap while in control
+    needs: Needs;
+    toBed: boolean; // walking to the campfire to sleep
     idle: string; // why there's nothing to do
     cooldown: Map<string, number>;
     failed: Map<string, string>; // kind of work -> why its last task couldn't start
@@ -58,6 +61,13 @@ export type ColonyMember = {
     work: string | null;
     idle: string | null;
     prio: Record<string, number>;
+    food: number;
+    rest: number;
+    mood: number;
+    moodWord: string;
+    moodBits: { text: string; value: number }[];
+    state: string; // awake, to_bed, sleeping, break
+    ate: string | null;
 };
 
 // "you haven't found any fishing spot (net) yet. Explore more..." -> "hasn't found any fishing spot (net) yet"
@@ -83,6 +93,8 @@ class ColonyManager {
     takeOver(player: Player): void {
         const m = this.member(player.username);
         if (!m.manual) this.list();
+        if (m.needs.state !== 'awake') m.needs.state = 'awake'; // you woke them, or got them up from their sulk
+        m.toBed = false;
         m.manual = true;
         m.job = null;
         m.lastInput = World.currentTick;
@@ -91,7 +103,7 @@ class ColonyManager {
     private member(name: string): Member {
         let m = this.members.get(name);
         if (!m) {
-            m = { job: null, jobName: '', jobWork: '', jobPriority: 0, jobStart: 0, nextCheck: 0, manual: false, idle: '', cooldown: new Map(), failed: new Map(), lastInput: 0 };
+            m = { job: null, jobName: '', jobWork: '', jobPriority: 0, jobStart: 0, nextCheck: 0, manual: false, idle: '', cooldown: new Map(), failed: new Map(), lastInput: 0, needs: freshNeeds(), toBed: false };
             this.members.set(name, m);
         }
         return m;
@@ -155,6 +167,16 @@ class ColonyManager {
                 const n = Number(count);
                 if (Number.isInteger(id) && id >= 0 && id < ObjType.count && Number.isFinite(n) && n > 0) this.targets.set(id, Math.min(1_000_000, Math.floor(n)));
             }
+            // needs saved by the page, for survivors this world hasn't seen yet (the game was reopened)
+            for (const [raw, v] of Object.entries((cmd.needs ?? {}) as Record<string, Record<string, unknown>>)) {
+                const name = toSafeName(raw);
+                if (this.members.has(name)) continue;
+                const n = this.member(name).needs;
+                const num = (x: unknown, d: number) => (Number.isFinite(Number(x)) ? Math.max(0, Math.min(100, Number(x))) : d);
+                n.food = num(v?.food, n.food);
+                n.rest = num(v?.rest, n.rest);
+                n.mood = num(v?.mood, n.mood);
+            }
             // settings changed: everyone looks again soon
             for (const m of this.members.values()) m.nextCheck = 0;
             this.list();
@@ -162,6 +184,9 @@ class ColonyManager {
             const m = this.member(toSafeName(String(cmd.name ?? '')));
             m.manual = false;
             m.nextCheck = 0;
+            this.list();
+        } else if (cmd?.type === 'clock') {
+            shiftClock(Number(cmd.hours)); // testing: move the island clock
             this.list();
         } else if (cmd?.type === 'list') {
             this.list();
@@ -172,6 +197,13 @@ class ColonyManager {
     private think(player: Player, everyone: Player[]): void {
         const name = player.username;
         const m = this.member(name);
+        const own = this.auto.get(name) !== false;
+        const need = needsTick(player, m.needs, own && !m.manual);
+        if (need) {
+            this.tend(player, m, need);
+            return;
+        }
+        m.toBed = false;
         // in your control and left alone for 2 minutes: back to their own work
         if (m.manual && World.currentTick - m.lastInput > RELEASE_TICKS && !AutoPlay.isRunning(player) && !player.hasWaypoints() && player.target === null) {
             m.manual = false;
@@ -233,6 +265,29 @@ class ColonyManager {
         m.jobWork = best.work;
         m.jobPriority = best.priority;
         m.jobStart = World.currentTick;
+    }
+
+    // stop work to sleep or sulk; walk to the nearest campfire first to sleep by it
+    private tend(player: Player, m: Member, need: 'sleep' | 'break'): void {
+        const running = AutoPlay.isRunning(player);
+        if (running && (m.job || need === 'break' || !m.toBed)) {
+            AutoPlay.stop(player, need === 'break' ? 'needs a break.' : 'too tired to work.');
+            m.job = null;
+        }
+        m.nextCheck = World.currentTick + PICK_TICKS;
+        if (need === 'break' || m.needs.state === 'sleeping') return;
+        // to bed
+        if (m.toBed && running) return; // still walking
+        const fire = nearestFire(player);
+        if (!m.toBed && fire && Math.max(Math.abs(fire.x - player.x), Math.abs(fire.z - player.z)) > 3) {
+            m.toBed = true;
+            AutoPlay.start(player, { walk: { x: fire.x, z: fire.z, name: 'the campfire' } } as never);
+            if (AutoPlay.isRunning(player)) return;
+        }
+        // there, or no fire to go to, or the walk ended: sleep here
+        m.toBed = false;
+        m.needs.state = 'sleeping';
+        player.messageGame(fire && Math.max(Math.abs(fire.x - player.x), Math.abs(fire.z - player.z)) <= 4 ? 'You lie down by the fire.' : 'You lie down on the cold ground.');
     }
 
     // the most important task with something to do, or null (and the reason in member.idle)
@@ -335,7 +390,14 @@ class ColonyManager {
                 own,
                 work: own ? m.jobWork : null,
                 idle: run || m.manual ? null : m.idle || shortReason(AutoPlay.lastReason(p) ?? '') || null,
-                prio
+                prio,
+                food: Math.round(m.needs.food),
+                rest: Math.round(m.needs.rest),
+                mood: Math.round(m.needs.mood),
+                moodWord: moodWord(m.needs.mood),
+                moodBits: moodBits(p, m.needs),
+                state: m.needs.state,
+                ate: m.needs.ate
             };
         });
         const stock = this.stock(everyone);
@@ -346,7 +408,7 @@ class ColonyManager {
             items.push({ id, name: type.name, count });
         }
         items.sort((a, b) => a.name.localeCompare(b.name));
-        this.onReply({ kind: 'colony', members, work: WORK, stock: items, targets: Object.fromEntries(this.targets) });
+        this.onReply({ kind: 'colony', members, work: WORK, stock: items, targets: Object.fromEntries(this.targets), hour: hourOfDay(), night: isNight() });
     }
 }
 

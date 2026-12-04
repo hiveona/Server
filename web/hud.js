@@ -1972,6 +1972,20 @@
         // ---------- Work: survivors pick their own work (src/engine/Colony.ts) ----------
         // A grid of kinds of work x survivors: 1 is done first, 4 last, – never. Under it, who is doing what, and
         // "keep in storage" targets that stop work on an item once there's enough of it.
+        // ---------- day and night (src/engine/Needs.ts): a dark wash over the game at night, and the island clock ----------
+        const nightWash = el('div', { class: 'hud-night', 'aria-hidden': 'true' });
+        (document.getElementById('game') || document.body.firstChild)?.after(nightWash); // above the game, under the HUD
+        const clock = el('div', { class: 'hud-clock hud-glass', 'aria-label': 'Time of day' }, '');
+        hud.append(clock);
+        const setNight = (hour, night) => {
+            if (typeof hour !== 'number') return;
+            // dusk 19-21, night 21-5, dawn 5-7
+            const dark = hour >= 21 || hour < 5 ? 1 : hour >= 19 ? (hour - 19) / 2 : hour < 7 ? (7 - hour) / 2 : 0;
+            nightWash.style.opacity = String(dark * 0.6);
+            const h = Math.floor(hour);
+            const mins = Math.floor((hour - h) * 60);
+            clock.textContent = `${night ? '☾' : '☀'} ${String(h).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+        };
         const WORK_KEY = 'singleplayer.colony';
         const WORK_STAT = { Woodcutting: 8, Mining: 14, Fishing: 10, Cooking: 7, Smithing: 13, Crafting: 12, Magic: 6 };
         const WORK_SHORT = { Woodcutting: 'Wood', Mining: 'Mining', Fishing: 'Fishing', Cooking: 'Cooking', Smithing: 'Smithing', Crafting: 'Crafting', Magic: 'Magic' };
@@ -1982,7 +1996,7 @@
         const workState = (() => {
             try {
                 const v = JSON.parse(load(WORK_KEY, '{}'));
-                return { prio: v.prio || {}, targets: v.targets || {}, auto: v.auto || {} };
+                return { prio: v.prio || {}, targets: v.targets || {}, auto: v.auto || {}, needs: v.needs || {} };
             } catch {
                 return { prio: {}, targets: {}, auto: {} };
             }
@@ -1995,6 +2009,10 @@
         window.addEventListener('sp-colony', e => {
             if (e.detail?.kind !== 'colony') return;
             colony = e.detail;
+            // needs are kept here too, so a reopened game picks up where it was (sent back with the settings)
+            workState.needs = Object.fromEntries(colony.members.map(m => [m.name, { food: m.food, rest: m.rest, mood: m.mood }]));
+            store(WORK_KEY, JSON.stringify(workState));
+            setNight(colony.hour, colony.night);
             if (tasksOpen && sheetMode === 'tasks' && tasksPage === 'work') renderTasks();
         });
         const tasksSwitch = () =>
@@ -2047,7 +2065,18 @@
                     right = el('button', { class: 'hud-task-go hud-work-release', onclick: () => window.singlePlayerColony?.({ type: 'release', name: p.name }) }, 'Release');
                 } else if (p.doing) line = p.own ? p.doing : `${p.doing} (you asked)`;
                 else line = p.idle ? `Idle: ${p.idle}` : 'Looking for work…';
-                const row = el('div', { class: 'hud-work-now' + (p.doing ? '' : ' idle') }, el('b', {}, p.display), el('small', {}, line));
+                if (p.state === 'sleeping') line = 'Sleeping';
+                else if (p.state === 'to_bed') line = 'Going to sleep by the fire';
+                else if (p.state === 'break') line = 'Having a break: sulking';
+                const needs = el(
+                    'span',
+                    { class: 'hud-work-needs' },
+                    el('span', { class: p.food < 25 ? 'low' : '' }, `Food ${p.food}`),
+                    el('span', { class: p.rest < 25 ? 'low' : '' }, `Rest ${p.rest}`),
+                    el('span', { class: p.mood < 30 ? 'low' : '', title: p.moodBits.map(b => `${b.text} ${b.value > 0 ? '+' : ''}${b.value}`).join(', ') }, `${p.moodWord} ${p.mood}`)
+                );
+                const busy = !!p.doing || p.state !== 'awake';
+                const row = el('div', { class: 'hud-work-now' + (busy ? '' : ' idle') }, el('b', {}, p.display), el('small', {}, line, needs));
                 if (right) row.append(right);
                 parts.push(row);
             }

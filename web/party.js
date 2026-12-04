@@ -85,6 +85,14 @@
     let error = '';
     let lastKey = '';
     let rosterSent = false;
+    let needs = {}; // name -> { mood, food, rest, state } from the colony
+    window.addEventListener('sp-colony', e => {
+        if (e.detail?.kind !== 'colony') return;
+        const next = Object.fromEntries(e.detail.members.map(m => [m.name, { mood: m.mood, food: m.food, rest: m.rest, state: m.state, moodWord: m.moodWord }]));
+        const changed = JSON.stringify(next) !== JSON.stringify(needs);
+        needs = next;
+        if (changed && members.length) renderBar();
+    });
     let looked = null; // colony view: whose portrait was tapped last (the camera went to them)
 
     const showToast = text => {
@@ -119,7 +127,18 @@
             const fill = el('i');
             fill.style.width = (m.maxHp ? Math.max(0, Math.min(100, (100 * m.hp) / m.maxHp)) : 0) + '%';
             hp.append(fill);
-            b.append(face, el('span', 'party-doing', doing(m)), hp);
+            // needs from the colony (src/engine/Colony.ts): sleeping or sulking, and a mood bar
+            const need = needs[m.name];
+            const word = need?.state === 'sleeping' ? 'Zzz' : need?.state === 'to_bed' ? 'Bed' : need?.state === 'break' ? 'Sulk' : doing(m);
+            const mood = el('span', 'party-mood');
+            if (need) {
+                const mf = el('i');
+                mf.style.width = Math.max(4, Math.min(100, need.mood)) + '%';
+                mf.style.background = need.mood < 30 ? '#e0573a' : need.mood < 50 ? '#e0b43a' : '#7fcf4f';
+                mood.append(mf);
+                b.title = `${need.moodWord} · food ${need.food} · rest ${need.rest}`;
+            }
+            b.append(face, el('span', 'party-doing', word), hp, mood);
             b.classList.toggle('looked', looked === m.name);
             b.onclick = () => {
                 // colony view: the first tap looks at them, a second tap takes control (they must be nearby to look)
