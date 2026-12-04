@@ -3014,6 +3014,12 @@ p.hud-skill-info {
     text-align: center;
 }
 
+/* the Pick up loot switch above the fight scripts */
+#hud .hud-task-toggle[aria-pressed='false'] .hud-task-go {
+    background: #6d5d47;
+    color: var(--ink);
+}
+
 /* ---------- compact Menu: four icon tiles in a 2x2 grid over the thumb buttons ---------- */
 #hud .hud-more,
 #hud.portrait .hud-more,

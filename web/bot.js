@@ -104,8 +104,8 @@
     // the script list comes from the world: every tree, rock, fishing spot and monster on the map,
     // with your levels and tools already checked
     let scripts = null;
-    const SKILL_ICON = { Woodcutting: 'axe', Mining: 'pick', Fishing: 'fish', Combat: 'sword' };
-    const SKILL_ORDER = ['Woodcutting', 'Mining', 'Fishing', 'Combat'];
+    const SKILL_ICON = { Woodcutting: 'axe', Mining: 'pick', Fishing: 'fish', Cooking: 'tasks', Smithing: 'tasks', Crafting: 'tasks', Combat: 'sword', Magic: 'tasks' };
+    const SKILL_ORDER = ['Woodcutting', 'Mining', 'Fishing', 'Cooking', 'Smithing', 'Crafting', 'Combat', 'Magic'];
 
     function startScript(id) {
         if (running) return;
@@ -117,7 +117,7 @@
         starting = true;
         settings.last = id;
         store(settings);
-        send({ type: 'start', settings: { id } });
+        send({ type: 'start', settings: { id, loot: settings.loot !== false } });
         close();
     }
 
@@ -167,6 +167,15 @@
             send({ type: 'scripts' });
         },
         start: startScript,
+        order: SKILL_ORDER,
+        // fights pick up what monsters drop (on unless turned off)
+        get loot() {
+            return settings.loot !== false;
+        },
+        set loot(on) {
+            settings.loot = !!on;
+            store(settings);
+        },
         stop() {
             send({ type: 'stop' });
         }

@@ -968,7 +968,7 @@ const folk = (v: P, n: number) => {
     vp(v, 3, 0, BLD.torch);
     // the Bracken Arms, west of the street, turned end-on
     vb(v, -15, -14, -6, -8, STYLE.plaster, [['e', 3]]);
-    vp(v, -14, -9, LOC.range, 3);
+    vp(v, -14, -10, LOC.range, 0); // against the west wall: the range is cooked on from its east side, which faces the room
     vp(v, -12, -12, BLD.table);
     vp(v, -12, -11, BLD.chair, 1);
     vp(v, -12, -13, BLD.chair, 3);
@@ -976,7 +976,7 @@ const folk = (v: P, n: number) => {
     vp(v, -10, -10, BLD.counter, 0, 2, 1);
     vn(v, -9, -9, NPC.marta);
     vpoi(v, 'inn', -11, -11, 'The Bracken Arms');
-    vpoi(v, 'range', -14, -9, 'Cooking range');
+    vpoi(v, 'range', -14, -10, 'Cooking range');
     // the general store, a little back from the street
     vb(v, 5, -13, 11, -8, STYLE.timber, [['w', 2]]);
     vp(v, 8, -11, BLD.counter, 1, 1, 2);

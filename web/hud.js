@@ -1514,7 +1514,7 @@
             const row = (ic, title, sub, right, onclick, skill) =>
                 el('button', { class: 'hud-task', onclick }, el('span', { class: 'hud-task-icon' }, (skill !== undefined && skillIcon(skill)) || icon(ic)), el('span', { class: 'hud-task-text' }, el('b', {}, title), el('small', {}, sub)), right);
             // auto-play scripts, grouped by skill; ones you can't run yet say why
-            const SKILL_ICON = { Woodcutting: 'axe', Mining: 'pick', Fishing: 'fish', Combat: 'sword' };
+            const SKILL_ICON = { Woodcutting: 'axe', Mining: 'pick', Fishing: 'fish', Combat: 'sword' }; // the others use the game's own skill icons
             const scriptRow = sc => {
                 const isOn = bot.running && bot.current === sc.name;
                 const right = el('span', { class: 'hud-task-go' }, isOn ? 'Running' : bot.running ? '' : sc.ready ? 'Start' : sc.locked ? 'Locked' : '');
@@ -1530,9 +1530,27 @@
             const scriptRows = [];
             if (!bot || !bot.scripts) scriptRows.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Loading scripts…'));
             else {
-                for (const skill of ['Woodcutting', 'Mining', 'Fishing', 'Combat']) {
+                for (const skill of bot.order || ['Woodcutting', 'Mining', 'Fishing', 'Combat']) {
                     const list = bot.scripts.filter(x => x.skill === skill);
-                    if (list.length) scriptRows.push(el('h3', {}, `Scripts: ${skill}`), ...list.map(scriptRow));
+                    if (!list.length) continue;
+                    scriptRows.push(el('h3', {}, `Scripts: ${skill}`));
+                    if (skill === 'Combat') {
+                        // one switch for every fight: pick up drops, and bank them when the bag is full
+                        const on = bot.loot;
+                        const toggle = el(
+                            'button',
+                            { class: 'hud-task hud-task-toggle', 'aria-pressed': String(on) },
+                            el('span', { class: 'hud-task-icon' }, icon('inventory')),
+                            el('span', { class: 'hud-task-text' }, el('b', {}, 'Pick up loot'), el('small', {}, on ? 'Fights pick up drops and bank them when the bag is full' : 'Fights leave drops on the ground')),
+                            el('span', { class: 'hud-task-go' }, on ? 'On' : 'Off')
+                        );
+                        toggle.addEventListener('click', () => {
+                            bot.loot = !bot.loot;
+                            renderTasks();
+                        });
+                        scriptRows.push(toggle);
+                    }
+                    scriptRows.push(...list.map(scriptRow));
                 }
             }
             tasks.replaceChildren(
