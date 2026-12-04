@@ -132,18 +132,19 @@ export function generateServerSymbols() {
         }
 
         const com = Component.get(i);
-        const name = com.comName || coms[i];
+        // a name kept in the pack without a component (e.g. a removed spell) still resolves for scripts
+        const name = com?.comName || coms[i];
 
         if (name.indexOf(':') !== -1) {
             comSymbols += `${i}\t${name}\n`;
-        } else if (com.overlay) {
+        } else if (com?.overlay) {
             overlaySymbols += `${i}\t${name}\n`;
         } else {
             interfaceSymbols += `${i}\t${name}\n`;
         }
 
         // temporary: until compiler updates
-        if (com.overlay) {
+        if (com?.overlay) {
             interfaceSymbols += `${i}\t${name}\n`;
         }
     }

@@ -17,6 +17,8 @@ import Environment from '#/util/Environment.js';
 
 // Wenmoor has no bones: Prayer was cut, so nothing drops them on the ground.
 const isBones = (objType: ObjType): boolean => objType.category !== -1 && objType.category === CategoryType.getId('bones');
+// The old runes were taken out with the Magic rework (runestones replaced them), so monsters no longer drop them.
+const isOldRune = (objType: ObjType): boolean => objType.category !== -1 && objType.category === CategoryType.getId('category_149');
 
 const ObjOps: CommandHandlers = {
     // https://x.com/JagexAsh/status/1679942100249464833
@@ -41,7 +43,7 @@ const ObjOps: CommandHandlers = {
             return;
         }
 
-        if (isBones(objType)) {
+        if (isBones(objType) || isOldRune(objType)) {
             return;
         }
 
@@ -83,7 +85,7 @@ const ObjOps: CommandHandlers = {
             return;
         }
 
-        if (isBones(objType)) {
+        if (isBones(objType) || isOldRune(objType)) {
             return;
         }
 

@@ -22,7 +22,7 @@
 ~townjob_talk(8, "A good staff makes all the difference. Care to browse?");
 
 [opnpc1,bf_mervyn]
-~townjob_talk(9, "Runes! Fresh from the altar stones. What can I get you?");
+~townjob_talk(9, "Runestones are made by hand now. I sell chisels, and I buy any stones you carve.");
 
 [opnpc1,bf_marta]
 ~townjob_talk(6, "Welcome to the Bracken Arms! Hungry?");

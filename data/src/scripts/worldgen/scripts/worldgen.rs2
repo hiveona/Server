@@ -23,5 +23,6 @@ if ($new = true) {
     inv_add(inv, wooden_shield, 1);
     inv_add(inv, bread, 2);
     inv_add(inv, coins, 25);
+    inv_add(inv, wm_rune_plain, 30);
     mes("Welcome to the island. Explore, gather and fight - it gets tougher the further you go.");
 }

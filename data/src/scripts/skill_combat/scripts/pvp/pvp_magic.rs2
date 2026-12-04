@@ -8,32 +8,11 @@ if (~check_spell_requirements($spell_data) = false) {
 }
 p_opplayert(db_getfield($spell_data, magic_spell_table:spellcom, 0));
 
-[applayert,magic:wind_strike] ~pvp_default_spell(^wind_strike);
-[applayert,magic:water_strike] ~pvp_default_spell(^water_strike);
-[applayert,magic:earth_strike] ~pvp_default_spell(^earth_strike);
-[applayert,magic:fire_strike] ~pvp_default_spell(^fire_strike);
-[applayert,magic:wind_bolt] ~pvp_default_spell(^wind_bolt);
-[applayert,magic:water_bolt] ~pvp_default_spell(^water_bolt);
-[applayert,magic:earth_bolt] ~pvp_default_spell(^earth_bolt);
-[applayert,magic:fire_bolt] ~pvp_default_spell(^fire_bolt);
-[applayert,magic:wind_blast] ~pvp_default_spell(^wind_blast);
-[applayert,magic:water_blast] ~pvp_default_spell(^water_blast);
-[applayert,magic:earth_blast] ~pvp_default_spell(^earth_blast);
-[applayert,magic:fire_blast] ~pvp_default_spell(^fire_blast);
-[applayert,magic:wind_wave] ~pvp_default_spell(^wind_wave);
-[applayert,magic:water_wave] ~pvp_default_spell(^water_wave);
-[applayert,magic:earth_wave] ~pvp_default_spell(^earth_wave);
-[applayert,magic:fire_wave] ~pvp_default_spell(^fire_wave);
-[applayert,magic:curse] ~pvp_default_spell(^curse);
-[applayert,magic:weaken] ~pvp_default_spell(^weaken);
-[applayert,magic:confuse] ~pvp_default_spell(^confuse);
-[applayert,magic:bind] ~pvp_default_spell(^bind);
-[applayert,magic:snare] ~pvp_default_spell(^snare);
-[applayert,magic:entangle] ~pvp_default_spell(^entangle);
-[applayert,magic:vulnerability] ~pvp_default_spell(^vulnerability);
-[applayert,magic:enfeeble] ~pvp_default_spell(^enfeeble);
-[applayert,magic:stun] ~pvp_default_spell(^stun);
-[applayert,magic:crumble_undead] ~pvp_default_spell(^crumble_undead);
+// Wenmoor spellbook: the attack spells work on players too
+[applayert,magic:bolt] ~pvp_default_spell(^wm_bolt);
+[applayert,magic:freeze] ~pvp_default_spell(^wm_freeze);
+[applayert,magic:fireball] ~pvp_default_spell(^wm_fireball);
+
 
 [proc,pvp_default_spell](int $spell)
 def_dbrow $spell_data = ~get_spell_data($spell);
@@ -236,8 +215,11 @@ return($duration);
 [proc,magic_spell_maxhit](dbrow $spell_data)(int)
 def_int $maxhit = db_getfield($spell_data, magic_spell_table:maxhit, 0);
 def_int $spell = db_getfield($spell_data, magic_spell_table:spell, 0);
-if (inv_total(worn, gauntlets_of_chaos) > 0 & $spell >= ^wind_bolt & $spell <= ^fire_bolt) {
-    $maxhit = add($maxhit, 3);
+// Wenmoor: Bolt and Fireball grow with your Magic level and the staff you hold
+if ($spell = ^wm_bolt) {
+    $maxhit = calc($maxhit + stat(magic) / 10 + ~wm_staff_power);
+} else if ($spell = ^wm_fireball) {
+    $maxhit = calc($maxhit + stat(magic) / 8 + ~wm_staff_power);
 }
 return($maxhit);
 

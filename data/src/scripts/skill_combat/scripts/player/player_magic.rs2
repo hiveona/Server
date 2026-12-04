@@ -16,47 +16,10 @@ if (~check_spell_requirements($spell_data) = false) {
 }
 p_opnpct(db_getfield($spell_data, magic_spell_table:spellcom, 0));
 
-// osrs's opnpct triggers are unused
-[apnpct,magic:wind_strike] ~pvm_default_spell(^wind_strike);
-[apnpct,magic:water_strike] ~pvm_default_spell(^water_strike);
-[apnpct,magic:earth_strike] ~pvm_default_spell(^earth_strike);
-[apnpct,magic:fire_strike] ~pvm_default_spell(^fire_strike);
-[apnpct,magic:wind_bolt] ~pvm_default_spell(^wind_bolt);
-[apnpct,magic:water_bolt] ~pvm_default_spell(^water_bolt);
-[apnpct,magic:earth_bolt] ~pvm_default_spell(^earth_bolt);
-[apnpct,magic:fire_bolt] ~pvm_default_spell(^fire_bolt);
-[apnpct,magic:wind_blast] ~pvm_default_spell(^wind_blast);
-[apnpct,magic:water_blast] ~pvm_default_spell(^water_blast);
-[apnpct,magic:earth_blast] ~pvm_default_spell(^earth_blast);
-[apnpct,magic:fire_blast] ~pvm_default_spell(^fire_blast);
-[apnpct,magic:wind_wave] ~pvm_default_spell(^wind_wave);
-[apnpct,magic:water_wave] ~pvm_default_spell(^water_wave);
-[apnpct,magic:earth_wave] ~pvm_default_spell(^earth_wave);
-[apnpct,magic:fire_wave] ~pvm_default_spell(^fire_wave);
-[apnpct,magic:curse] 
-if (npc_type = ungadulu_good) {
-   ~legends_spell_usage(^curse);
-} else {
-   ~pvm_default_spell(^curse);
-}
-[apnpct,magic:weaken]
-if (npc_type = ungadulu_good) {
-   ~legends_spell_usage(^weaken);
-} else {
-   ~pvm_default_spell(^weaken);
-}
-[apnpct,magic:confuse]
-if (npc_type = ungadulu_good) {
-   ~legends_spell_usage(^confuse);
-} else {
-   ~pvm_default_spell(^confuse);
-}
-[apnpct,magic:bind] ~pvm_default_spell(^bind);
-[apnpct,magic:snare] ~pvm_default_spell(^snare);
-[apnpct,magic:entangle] ~pvm_default_spell(^entangle);
-[apnpct,magic:vulnerability] ~pvm_default_spell(^vulnerability);
-[apnpct,magic:enfeeble] ~pvm_default_spell(^enfeeble);
-[apnpct,magic:stun] ~pvm_default_spell(^stun);
+// Wenmoor spellbook: Bolt (level 1), Freeze (25) and Fireball (40). The old spells are only cast by monsters now.
+[apnpct,magic:bolt] ~pvm_default_spell(^wm_bolt);
+[apnpct,magic:freeze] ~pvm_default_spell(^wm_freeze);
+[apnpct,magic:fireball] ~pvm_default_spell(^wm_fireball);
 
 [proc,pvm_default_spell](int $spell)
 def_dbrow $spell_data = ~get_spell_data($spell);
@@ -73,14 +36,15 @@ def_int $duration = ~pvm_spell_cast($spell_data);
 // if player DOESNT splash:
 if (~player_npc_hit_roll(^magic_style) = true) {
     def_int $maxhit = ~magic_spell_maxhit($spell_data);
-    if (npc_type = count_draynor & inv_total(inv, garlic) > 0) {
-        $maxhit = add($maxhit, 1);
-    }
     ~pvm_spell_success($spell_data, $maxhit, $duration);
     ~pvm_stat_change_effect($spell_data);
     ~pvm_freeze_effect($spell_data);
 } else {
     ~pvm_spell_fail($spell_data, $duration);
+}
+// Fireball bursts on the monsters standing next to its target too
+if ($spell = ^wm_fireball) {
+    ~wm_fireball_splash(~magic_spell_maxhit($spell_data), $duration);
 }
 
 // no 0 hp check for magic: you can attack slayer npcs when they're at 0 hp

@@ -11,8 +11,8 @@ import ParamType from '#/cache/config/ParamType.js';
 import StructType from '#/cache/config/StructType.js';
 import { PlayerStat } from '#/engine/entity/PlayerStat.js';
 
-export type MakeSkill = 'Cooking' | 'Smithing' | 'Crafting';
-export type Station = 'range' | 'furnace' | 'anvil';
+export type MakeSkill = 'Cooking' | 'Smithing' | 'Crafting' | 'Magic';
+export type Station = 'range' | 'furnace' | 'anvil' | 'spring';
 
 // what to answer when the game asks what to make
 export type Choice = { resume?: number; smith?: number } | null;
@@ -63,6 +63,7 @@ export function plural(n: string): string {
 export function isStation(station: Station, type: LocType): boolean {
     if (station === 'range') return type.category !== -1 && type.category === CategoryType.getId('cooking_oven');
     if (station === 'furnace') return type.category !== -1 && type.category === CategoryType.getId('smithing_furnace');
+    if (station === 'spring') return type.name === 'Frost spring';
     return type.name === 'Anvil';
 }
 
@@ -224,6 +225,22 @@ export function allRecipes(foods: number[]): Recipe[] {
                 what: lowerName(log)
             });
         }
+    }
+
+    // Magic: the four runestones (skill_magic/scripts/runestones.rs2). Each action does the whole bagful.
+    const plain = obj('wm_rune_plain');
+    const essence = obj('blankrune');
+    const chisel = obj('chisel');
+    if (plain !== -1 && essence !== -1 && chisel !== -1) {
+        const stone = (id: string, name: string, stat: number, level: number, station: Station | null, use: number, on: number, inputs: number[], tool: number, product: string, what: string) => {
+            const made = obj(product);
+            if (made === -1 || inputs.some(i => i === -1)) return;
+            list.push({ id: `Runestones:${id}`, skill: 'Magic', name, stat, hudStat: PlayerStat.MAGIC, level, station, use, on, inputs: inputs.map(o => ({ obj: o, count: 1 })), tool, choose: null, products: [made], what });
+        };
+        stone('plain', 'Carve plain runestones', PlayerStat.CRAFTING, 1, null, chisel, essence, [essence], chisel, 'wm_rune_plain', 'rune essence');
+        stone('frost', 'Soak frost runestones', PlayerStat.MAGIC, 25, 'spring', plain, -1, [plain, obj('wm_frost_scale')], -1, 'wm_rune_frost', 'plain runestones and frost scales');
+        stone('ember', 'Fire ember runestones', PlayerStat.MAGIC, 40, 'furnace', plain, -1, [plain, obj('coal')], -1, 'wm_rune_ember', 'plain runestones and coal');
+        stone('verdant', 'Grow verdant runestones', PlayerStat.MAGIC, 55, null, plain, obj('wm_manaleaf'), [plain, obj('wm_manaleaf')], -1, 'wm_rune_verdant', 'plain runestones and manaleaf');
     }
 
     recipes = list;

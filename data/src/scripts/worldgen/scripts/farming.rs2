@@ -167,7 +167,7 @@ settimer(wm_farm_grow, 50);
 
 [proc,wm_seed_crop](obj $seed)(int)
 def_int $crop = 1;
-while ($crop <= 15) {
+while ($crop <= 16) {
     if (enum(int, obj, wm_crop_seed, $crop) = $seed) {
         return ($crop);
     }

@@ -1,7 +1,3 @@
-[magic_staff_table]
-column=staff,obj,LIST,INDEXED,REQUIRED
-column=rune,namedobj
-
 [magic_spell_table]
 column=spell,int,INDEXED,REQUIRED
 column=spellcom,component

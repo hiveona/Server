@@ -52,6 +52,7 @@ if ($fish2 ! null) { // if fish2 isnt null and roll for 2nd fish passes
         }
         // give fish and display message
         inv_add(inv, $fish2, 1);
+        ~wm_frost_scale_roll;
         stat_advance(fishing, struct_param($struct2, productexp));
         mes(struct_param($struct2, productmessage));
         return;
@@ -66,6 +67,7 @@ if ($fish1 ! null) { // else if fish1 isnt null and roll for 1st fish passes
         }
         // give fish and display message
         inv_add(inv, $fish1, 1);
+        ~wm_frost_scale_roll;
         stat_advance(fishing, struct_param($struct1, productexp));
         mes(struct_param($struct1, productmessage));
         return;
@@ -82,6 +84,7 @@ if ($fish2 ! null) { // if fish2 isnt null and roll for 2nd fish passes
         }
         // give fish and display message
         inv_add(inv, $fish2, 1);
+        ~wm_frost_scale_roll;
         stat_advance(fishing, struct_param($struct2, productexp));
         mes(struct_param($struct2, productmessage));
         return;
@@ -96,7 +99,15 @@ if ($fish1 ! null) { // else if fish1 isnt null and roll for 1st fish passes
         }
         // give fish and display message
         inv_add(inv, $fish1, 1);
+        ~wm_frost_scale_roll;
         stat_advance(fishing, struct_param($struct1, productexp));
         mes(struct_param($struct1, productmessage));
     }
+}
+
+// Wenmoor Magic: about one catch in six brings up a frost scale, for Frost runestones (skill_magic/scripts/runestones.rs2)
+[proc,wm_frost_scale_roll]
+if (random(6) = 0 & (inv_freespace(inv) > 0 | inv_total(inv, wm_frost_scale) > 0)) {
+    inv_add(inv, wm_frost_scale, 1);
+    mes("A frost scale comes up with the catch.");
 }

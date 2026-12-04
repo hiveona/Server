@@ -1,0 +1,283 @@
+// Wenmoor Magic. Six spells, unlocked by level, each paid for with runestones like ammo:
+//   Bolt (1)           1 plain                 a ranged hit; a staff casts it by itself when you attack
+//   Heal (10)          3 plain                 restores some health
+//   Freeze (25)        1 frost + 1 plain       a light hit that roots a monster for a few seconds
+//   Fireball (40)      2 ember                 hits the target and everything next to it
+//   Teleport home (55) 2 verdant               back to Brackenford, then 5 minutes to recharge
+//   Enchant (70)       4 verdant               boosts Melee, Woodcutting, Mining and Fishing for a while
+//
+// The runestones tie Magic to the gathering skills:
+//   plain    rune essence (Mining) carved with a chisel (Crafting)
+//   ember    plain + coal, fired in any furnace (Magic 40)
+//   frost    plain + a frost scale (Fishing), soaked at the Frost spring (Magic 25)
+//   verdant  plain used on manaleaf (Farming) (Magic 55)
+// Staffs (logs + a cut gem, Crafting) add damage; linen robes (flax + needle, Crafting) help spells land.
+// Bolt, Freeze and Fireball live in skill_combat/scripts/player/player_magic.rs2.
+
+// ================================================================ spells you cast on yourself
+[if_button,magic:heal] @wm_cast_heal;
+[if_button,magic:teleport_home] @wm_cast_teleport_home;
+[if_button,magic:enchant] @wm_cast_enchant;
+
+[label,wm_cast_heal]
+if (p_finduid(uid) = false) {
+    return;
+}
+if (%action_delay > map_clock) {
+    return;
+}
+def_dbrow $data = ~get_spell_data(^wm_heal);
+if (~check_spell_requirements($data) = false) {
+    return;
+}
+if (stat(hitpoints) >= stat_base(hitpoints)) {
+    mes("You are already at full health.");
+    return;
+}
+~delete_spell_runes($data);
+~give_spell_xp($data);
+def_int $amount = calc(3 + stat_base(magic) / 6);
+anim(human_castheal, 0);
+spotanim_pl(heal_casting, 92, 0);
+sound_synth(heal, 0, 0);
+stat_heal(hitpoints, $amount, 0);
+%action_delay = calc(map_clock + 3);
+mes("You heal yourself for <tostring($amount)>.");
+
+[label,wm_cast_teleport_home]
+if (p_finduid(uid) = false) {
+    return;
+}
+def_dbrow $data = ~get_spell_data(^wm_teleport_home);
+if (~check_spell_requirements($data) = false) {
+    return;
+}
+if (%wm_hometele_clock > map_clock) {
+    def_int $seconds = calc((%wm_hometele_clock - map_clock) * 6 / 10 + 1);
+    mes("Teleport home is still recharging: <tostring($seconds)> seconds left.");
+    return;
+}
+if (~pre_tele_checks(coord) = false) {
+    return;
+}
+~delete_spell_runes($data);
+~give_spell_xp($data);
+%wm_hometele_clock = calc(map_clock + 500);
+~player_teleport_normal(map_findsquare(db_getfield($data, magic_spell_table:tele_coord, 0), 0, 2, ^map_findsquare_lineofwalk));
+
+[label,wm_cast_enchant]
+if (p_finduid(uid) = false) {
+    return;
+}
+def_dbrow $data = ~get_spell_data(^wm_enchant);
+if (~check_spell_requirements($data) = false) {
+    return;
+}
+~delete_spell_runes($data);
+~give_spell_xp($data);
+anim(human_casthighlvlalchemy, 0);
+spotanim_pl(enchant_ring, 92, 0);
+sound_synth(enchant_ruby_amulet, 0, 0);
+stat_boost(attack, 4, 6);
+stat_boost(strength, 4, 6);
+stat_boost(woodcutting, 4, 6);
+stat_boost(mining, 4, 6);
+stat_boost(fishing, 4, 6);
+mes("Your weapon and tools glow. Melee, Woodcutting, Mining and Fishing are boosted for a while.");
+
+// ================================================================ combat helpers
+// the extra damage of the staff in your hand (0 without one)
+[proc,wm_staff_power]()(int)
+def_obj $weapon = inv_getobj(worn, ^wearpos_rhand);
+if ($weapon = null) {
+    return(0);
+}
+return(oc_param($weapon, wm_staff_power));
+
+// Fireball: everything else that can be attacked within a tile of the target takes a hit too
+[proc,wm_fireball_splash](int $maxhit, int $duration)
+def_coord $centre = npc_coord;
+def_npc_uid $target = npc_uid;
+npc_huntall($centre, 1, 0);
+while (.npc_huntnext = true) {
+    if (.npc_uid ! $target & .npc_hasop(2) = true) {
+        def_int $damage = randominc($maxhit);
+        .npc_queue(2, $damage, calc($duration / 30 + 1));
+        stat_advance(magic, calc($damage * 20));
+    }
+}
+
+// ================================================================ making runestones
+// plain: a chisel on rune essence carves the whole bagful
+[label,wm_carve_runestones]
+if (inv_total(inv, blankrune) = 0) {
+    return;
+}
+anim(human_sapphirecutting, 0);
+sound_synth(chisel, 0, 0);
+p_delay(2);
+def_int $count = inv_total(inv, blankrune);
+if ($count = 0) {
+    return;
+}
+inv_del(inv, blankrune, $count);
+inv_add(inv, wm_rune_plain, $count);
+stat_advance(crafting, calc($count * 50));
+mes("You carve <~wm_stones($count, "plain")>.");
+
+// ember: plain runestones and coal on a furnace (skill_smithing/scripts/smelting/smelting.rs2)
+[label,wm_fire_ember]
+p_arrivedelay();
+if (stat(magic) < 40) {
+    ~mesbox("You need a Magic level of 40 to fire Ember runestones.");
+    return;
+}
+if (inv_total(inv, coal) = 0) {
+    ~mesbox("You need coal to fire runestones in the furnace.");
+    return;
+}
+anim(human_furnace, 0);
+sound_synth(furnace, 0, 0);
+p_delay(2);
+def_int $count = min(inv_total(inv, wm_rune_plain), inv_total(inv, coal));
+if ($count = 0) {
+    return;
+}
+inv_del(inv, wm_rune_plain, $count);
+inv_del(inv, coal, $count);
+inv_add(inv, wm_rune_ember, $count);
+stat_advance(magic, calc($count * 90));
+mes("The coal burns into the stones. You fire <~wm_stones($count, "ember")>.");
+
+// frost: plain runestones and frost scales soaked at the Frost spring
+[oploc1,wm_frost_spring]
+mes("Ice-cold water. Use plain runestones on it while you carry frost scales from Fishing.");
+
+[oplocu,wm_frost_spring]
+if (last_useitem ! wm_rune_plain & last_useitem ! wm_frost_scale) {
+    mes("Nothing interesting happens.");
+    return;
+}
+p_arrivedelay();
+if (stat(magic) < 25) {
+    ~mesbox("You need a Magic level of 25 to soak Frost runestones.");
+    return;
+}
+if (inv_total(inv, wm_frost_scale) = 0) {
+    ~mesbox("You need frost scales to soak with the runestones. Fishing turns them up now and then.");
+    return;
+}
+if (inv_total(inv, wm_rune_plain) = 0) {
+    ~mesbox("You need plain runestones to soak.");
+    return;
+}
+anim(human_pickupfloor, 0);
+p_delay(2);
+def_int $count = min(inv_total(inv, wm_rune_plain), inv_total(inv, wm_frost_scale));
+if ($count = 0) {
+    return;
+}
+inv_del(inv, wm_rune_plain, $count);
+inv_del(inv, wm_frost_scale, $count);
+inv_add(inv, wm_rune_frost, $count);
+stat_advance(magic, calc($count * 70));
+mes("Frost creeps over the stones. You soak <~wm_stones($count, "frost")>.");
+
+// verdant: plain runestones used on manaleaf
+[opheldu,wm_manaleaf]
+if (last_useitem ! wm_rune_plain) {
+    ~displaymessage(^dm_default);
+    return;
+}
+if (stat(magic) < 55) {
+    ~mesbox("You need a Magic level of 55 to grow Verdant runestones.");
+    return;
+}
+anim(human_herbing_grind, 0);
+p_delay(2);
+def_int $count = min(inv_total(inv, wm_rune_plain), inv_total(inv, wm_manaleaf));
+if ($count = 0) {
+    return;
+}
+inv_del(inv, wm_rune_plain, $count);
+inv_del(inv, wm_manaleaf, $count);
+inv_add(inv, wm_rune_verdant, $count);
+stat_advance(magic, calc($count * 120));
+mes("The manaleaf roots through the stones. You grow <~wm_stones($count, "verdant")>.");
+
+[proc,wm_stones](int $count, string $kind)(string)
+if ($count = 1) {
+    return("1 <$kind> runestone");
+}
+return("<tostring($count)> <$kind> runestones");
+
+// ================================================================ staffs: a cut gem on logs, with a knife in the bag
+[opheldu,sapphire] @wm_make_staff(sapphire, oak_logs, wm_staff_sapphire, 10, 250);
+[opheldu,emerald] @wm_make_staff(emerald, willow_logs, wm_staff_emerald, 25, 450);
+[opheldu,ruby] @wm_make_staff(ruby, maple_logs, wm_staff_ruby, 40, 700);
+[opheldu,diamond] @wm_make_staff(diamond, yew_logs, wm_staff_diamond, 55, 1000);
+[opheldu,dragonstone] @wm_make_staff(dragonstone, magic_logs, wm_staff_dragonstone, 70, 1500);
+
+[label,wm_make_staff](namedobj $gem, namedobj $logs, namedobj $staff, int $level, int $xp)
+if (last_useitem ! $logs) {
+    if (oc_category(last_useitem) = category_22) {
+        mes("<oc_name($gem)> staffs are made from <lowercase(oc_name($logs))>.");
+        return;
+    }
+    ~displaymessage(^dm_default);
+    return;
+}
+if (stat(crafting) < $level) {
+    ~mesbox("You need a Crafting level of <tostring($level)> to make <~add_article(lowercase(oc_name($staff)))>.");
+    return;
+}
+if (inv_total(inv, knife) = 0) {
+    ~mesbox("You need a knife to shape the staff.");
+    return;
+}
+anim(human_sapphirecutting, 0);
+sound_synth(chisel, 0, 0);
+p_delay(2);
+if (inv_total(inv, $gem) = 0 | inv_total(inv, $logs) = 0) {
+    return;
+}
+inv_del(inv, $gem, 1);
+inv_del(inv, $logs, 1);
+inv_add(inv, $staff, 1);
+stat_advance(crafting, $xp);
+mes("You shape the logs and set the <lowercase(oc_name($gem))> in the head. You make <~add_article(lowercase(oc_name($staff)))>.");
+
+// the Magic level to wield each staff
+[opheld2,wm_staff_sapphire] @levelrequire_magic(1, last_slot);
+[opheld2,wm_staff_emerald] @levelrequire_magic(20, last_slot);
+[opheld2,wm_staff_ruby] @levelrequire_magic(35, last_slot);
+[opheld2,wm_staff_diamond] @levelrequire_magic(50, last_slot);
+[opheld2,wm_staff_dragonstone] @levelrequire_magic(65, last_slot);
+
+// ================================================================ linen robes: a needle on flax
+[label,wm_sew_linen]
+def_int $choice = ~p_choice3("Linen hood (2 flax, Crafting 8)", 1, "Linen robe bottom (4 flax, Crafting 14)", 2, "Linen robe top (6 flax, Crafting 20)", 3);
+switch_int ($choice) {
+    case 1 : @wm_sew(wm_linen_hood, 2, 8, 200);
+    case 2 : @wm_sew(wm_linen_bottom, 4, 14, 400);
+    case 3 : @wm_sew(wm_linen_top, 6, 20, 600);
+}
+
+[label,wm_sew](namedobj $robe, int $flax, int $level, int $xp)
+if (stat(crafting) < $level) {
+    ~mesbox("You need a Crafting level of <tostring($level)> to sew <~add_article(lowercase(oc_name($robe)))>.");
+    return;
+}
+if (inv_total(inv, flax) < $flax) {
+    ~mesbox("You need <tostring($flax)> flax to sew <~add_article(lowercase(oc_name($robe)))>.");
+    return;
+}
+anim(human_pickuptable, 0);
+p_delay(2);
+if (inv_total(inv, flax) < $flax) {
+    return;
+}
+inv_del(inv, flax, $flax);
+inv_add(inv, $robe, 1);
+stat_advance(crafting, $xp);
+mes("You sew <~add_article(lowercase(oc_name($robe)))>.");
