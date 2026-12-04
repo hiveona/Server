@@ -4034,6 +4034,14 @@ export class Client extends GameShell {
             return;
         }
 
+        // custom: the title screen loads asynchronously, and on a slow first frame it can finish after login,
+        // tearing down the game's draw areas (the screen then stays on the loading picture). Put them back.
+        if (!this.areaViewport || !this.areaChatback || this.flameActive) {
+            this.unloadTitle();
+            this.areaChatback = null;
+            this.prepareGameScreen();
+        }
+
         if (this.redrawTitleBackground) {
             this.redrawTitleBackground = false;
             this.areaBackleft1?.draw(0, 11);

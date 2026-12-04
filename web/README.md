@@ -23,7 +23,7 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   the client's cache URLs to static files
 - `fx.js` draws the game through a cheap WebGL shader (one texture read per pixel): color grading, vignette,
   day/night. It only redraws when the game has drawn a new frame
-- Renderer: GPU (beta), in Menu > Options (phones) or the controls row (desktop). The 3D world is then drawn by WebGL2 at the
+- Renderer: GPU (the default; classic in Menu > Options on phones or the controls row on desktop). The 3D world is drawn by WebGL2 at the
   screen's real resolution (`webclient/src/graphics/GpuWorld.ts`). The client still walks the scene each frame to decide
   what's visible and what's under your finger, but stops painting pixels; it records each tile and model instead,
   and fills its 3D view with magenta. `fx.js` draws the recorded world with a depth buffer, textures and distance fog,
