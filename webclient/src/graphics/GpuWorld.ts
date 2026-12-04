@@ -36,7 +36,7 @@ type Entry = {
 type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number };
 
 const NEAR = 50;
-const FAR = 10000; // covers the software far plane at the longest view distance (Pix3D.farZ)
+const FAR = 14000; // covers the software far plane at the longest view distance and zoom (Pix3D.farZ)
 
 const VERT = `#version 300 es
 layout(location = 0) in vec3 a_pos;
@@ -676,7 +676,7 @@ export default class GpuWorld {
         gl.uniform2f(u.u_proj, 512 / (viewW / 2), 512 / (viewH / 2));
         gl.uniform3f(u.u_fog, fog[0], fog[1], fog[2]);
         // fade out before the edge of the drawn area (25 tiles = 3200 by default, more with a longer view distance)
-        const fogEnd = Math.max(3200, Pix3D.farZ - 2800);
+        const fogEnd = Pix3D.drawEdge;
         gl.uniform2f(u.u_fogRange, fogEnd * 0.84, fogEnd);
         gl.uniform1f(u.u_night, night);
         gl.uniform1f(u.u_dusk, dusk);
