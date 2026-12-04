@@ -843,6 +843,60 @@
             xpColumn.append(drop);
             setTimeout(() => drop.remove(), 2200);
         };
+        // items you gain: a small stone pill per item ("+5 Logs"), bottom left; the same item again adds to its pill,
+        // so auto-play stays one line per item instead of a stream
+        const lootColumn = el('div', { class: 'hud-loot', 'aria-live': 'polite' });
+        hud.append(lootColumn);
+        const lootPills = new Map();
+        const showLoot = (id, name, count) => {
+            let pill = lootPills.get(id);
+            if (pill) {
+                pill.count += count;
+                pill.num.textContent = '+' + pill.count.toLocaleString();
+                pill.classList.remove('bump');
+                void pill.offsetWidth; // restart the bump
+                pill.classList.add('bump');
+            } else {
+                if (lootPills.size >= 4) {
+                    const [oldId, old] = lootPills.entries().next().value;
+                    old.remove();
+                    lootPills.delete(oldId);
+                }
+                const num = el('b', {}, '+' + count.toLocaleString());
+                pill = el('div', { class: 'hud-loot-pill' }, itemIcon(id, count), num, el('span', {}, name));
+                pill.count = count;
+                pill.num = num;
+                lootPills.set(id, pill);
+                lootColumn.append(pill);
+            }
+            clearTimeout(pill.timer);
+            pill.timer = setTimeout(() => {
+                pill.classList.add('out');
+                setTimeout(() => {
+                    pill.remove();
+                    if (lootPills.get(id) === pill) lootPills.delete(id);
+                }, 350);
+            }, 2800);
+        };
+        let lastBag = null;
+        const watchBag = () => {
+            const items = client.hudInv?.(3214); // inventory:inv
+            if (!items) return;
+            const counts = new Map();
+            for (const i of items) {
+                const c = counts.get(i.id) || { name: i.name, n: 0 };
+                c.n += i.count;
+                counts.set(i.id, c);
+            }
+            // moving things in and out of the bank or a shop isn't "getting" them
+            if (lastBag && !bankOpen && !shopOpen && performance.now() - ingameSince > 3000) {
+                for (const [id, c] of counts) {
+                    const before = lastBag.get(id)?.n || 0;
+                    if (c.n > before) showLoot(id, c.name, c.n - before);
+                }
+            }
+            lastBag = counts;
+        };
         const levelQueue = [];
         let levelBusy = false;
         const nextLevel = () => {
@@ -2069,6 +2123,7 @@
             moreButton.classList.toggle('on', moreOpen || tasksOpen || (typeof panelTab === 'number' && !GROUPS[0].tabs.includes(panelTab)));
             updateJob();
             updateSheet();
+            if (frameNo % 6 === 0) watchBag();
             grabSkillIcons();
 
             // side interfaces the game opens itself (shop, bank inventory...) show the panel
