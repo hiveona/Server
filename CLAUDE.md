@@ -50,7 +50,8 @@ From the page: `window.gameClient` (the client), `window.singlePlayerBot(cmd)`, 
 | Island generator (terrain, villages, buildings, map symbols, skill spots) | `tools/worldgen/Generate.ts` -> `data/src/maps/m2*_3*.jm2`, `worldgen.constant`, `web/worldmap/island.{png,json}` |
 | Model generators (logs, fish, herbs icons) | `tools/models/*.mjs` |
 | Engine (TypeScript) | `src/engine/` (`World.ts` main loop, `entity/Player.ts`, `script/` RuneScript runtime and opcodes) |
-| Bots / auto-play, Tasks list | `src/engine/AutoPlay.ts` (+ `AutoPlayRecipes.ts`, `AutoPlayKnowledge.ts`, `AutoPlayRoute.ts`); page side `web/bot.js` |
+| Colony work (survivors pick jobs from priorities + storage targets; Work sheet) | `src/engine/Colony.ts`, `renderWork` in `web/hud.js` |
+| Bots / auto-play, one-off tasks | `src/engine/AutoPlay.ts` (+ `AutoPlayRecipes.ts`, `AutoPlayKnowledge.ts`, `AutoPlayRoute.ts`); page side `web/bot.js` |
 | Party (3 characters, shared bank) | `src/engine/Party.ts`, `web/party.js` |
 | Phone HUD (bag, menu, sheets, shops, bank, dialogues, map) | `web/hud.js`, `web/hud.css` |
 | Rendering (GPU renderer, colour grading) | `web/fx.js`, `webclient/src/graphics/GpuWorld.ts` |
@@ -62,7 +63,7 @@ More detail on the web build and HUD: `web/README.md`. Mobile controls: `webclie
 
 ## Gotchas
 
-- `AutoPlay` must be imported last in `World.ts` (then `Party`), and after World in `web/entry/world.ts`, or the worker breaks.
+- `AutoPlay` must be imported last in `World.ts` (then `Party`, then `Colony`), and after World in `web/entry/world.ts`, or the worker breaks.
 - A new model id needs entries in both `data/src/pack/model.pack` and `model.order`.
 - New floor/underlay types must be added to `flo.pack` by hand.
 - `npc_death` runs as an npc script: varps written there need `protect=no`.

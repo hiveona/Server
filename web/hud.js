@@ -65,7 +65,7 @@
         { key: 'bag', name: 'Bag', icon: 'inventory', tabs: [3] },
         { key: 'gear', name: 'Gear', icon: 'equipment', tabs: [4, 0, 6], labels: ['Equipment', 'Combat', 'Spells'] },
         { key: 'skills', name: 'Skills', icon: 'stats', tabs: [] }, // the 12 skills: drawn by the HUD, not the classic Stats tab
-        { key: 'tasks', name: 'Tasks', icon: 'tasks', tabs: [] } // scripts and town jobs: drawn by the HUD, not a game tab
+        { key: 'tasks', name: 'Work', icon: 'tasks', tabs: [] } // work priorities and one-off scripts: drawn by the HUD, not a game tab
     ];
     const groupOf = id => GROUPS.find(g => g.tabs.includes(id));
     const MORE = [11, 13]; // Options, with Music as its second page (run is the energy bar on the status box)
@@ -1952,7 +1952,146 @@
             card.append(go);
             return card;
         };
-        const renderTasks = () => {
+        // ---------- Work: survivors pick their own work (src/engine/Colony.ts) ----------
+        // A grid of kinds of work x survivors: 1 is done first, 4 last, – never. Under it, who is doing what, and
+        // "keep in storage" targets that stop work on an item once there's enough of it.
+        const WORK_KEY = 'singleplayer.colony';
+        const WORK_STAT = { Woodcutting: 8, Mining: 14, Fishing: 10, Cooking: 7, Smithing: 13, Crafting: 12, Magic: 6 };
+        const WORK_SHORT = { Woodcutting: 'Wood', Mining: 'Mining', Fishing: 'Fishing', Cooking: 'Cooking', Smithing: 'Smithing', Crafting: 'Crafting', Magic: 'Magic' };
+        const TARGET_STEPS = [10, 25, 50, 100, 200, 500, 1000, 2000, 5000];
+        let tasksPage = load('hud.tasksPage', 'work'); // 'work' or 'scripts'
+        let colony = null; // last reply from the world
+        let addingTarget = false;
+        const workState = (() => {
+            try {
+                const v = JSON.parse(load(WORK_KEY, '{}'));
+                return { prio: v.prio || {}, targets: v.targets || {}, auto: v.auto || {} };
+            } catch {
+                return { prio: {}, targets: {}, auto: {} };
+            }
+        })();
+        const sendWork = () => {
+            store(WORK_KEY, JSON.stringify(workState));
+            window.singlePlayerColony?.({ type: 'state', ...workState });
+        };
+        window.singlePlayerReady?.then(() => setTimeout(sendWork, 0));
+        window.addEventListener('sp-colony', e => {
+            if (e.detail?.kind !== 'colony') return;
+            colony = e.detail;
+            if (tasksOpen && sheetMode === 'tasks' && tasksPage === 'work') renderTasks();
+        });
+        const tasksSwitch = () =>
+            el(
+                'div',
+                { class: 'hud-seg hud-sheet-seg', role: 'tablist' },
+                ...[
+                    ['work', 'Priorities'],
+                    ['scripts', 'One task']
+                ].map(([page, name]) =>
+                    el('button', { role: 'tab', 'aria-selected': String(tasksPage === page), class: tasksPage === page ? 'on' : '', onclick: () => tasksPage !== page && ((tasksPage = page), store('hud.tasksPage', page), renderTasks()) }, name)
+                )
+            );
+        const renderWork = () => {
+            const scroll = tasks.scrollTop;
+            const parts = [sheetHead('Work'), tasksSwitch()];
+            if (!colony) {
+                parts.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Waking everyone up…'));
+                tasks.replaceChildren(...parts);
+                return;
+            }
+            const people = colony.members;
+            const cols = Math.max(1, people.length);
+            const grid = el('div', { class: 'hud-work-grid', style: `grid-template-columns: minmax(0, 1.15fr) repeat(${cols}, minmax(0, 1fr))` });
+            grid.append(el('span'));
+            for (const p of people) grid.append(el('div', { class: 'hud-work-who' + (p.controlled ? ' me' : '') }, el('b', {}, p.display)));
+            for (const w of colony.work) {
+                grid.append(el('div', { class: 'hud-work-kind' }, skillIcon(WORK_STAT[w]) || el('span'), el('span', {}, WORK_SHORT[w] || w)));
+                for (const p of people) {
+                    const v = p.prio[w];
+                    const on = p.work === w;
+                    const cell = el('button', { class: `hud-work-cell p${v}` + (on ? ' now' : ''), 'aria-label': `${p.display} ${w} priority ${v || 'never'}` }, v ? String(v) : '–');
+                    cell.addEventListener('click', () => {
+                        const next = v === 0 ? 1 : v === 4 ? 0 : v + 1;
+                        (workState.prio[p.name] ||= {})[w] = next;
+                        p.prio[w] = next; // show it at once
+                        sendWork();
+                        renderWork();
+                    });
+                    grid.append(cell);
+                }
+            }
+            parts.push(grid);
+            // who is doing what
+            for (const p of people) {
+                let line;
+                let right = null;
+                if (p.manual) {
+                    line = p.doing ? `In your control: ${p.doing}` : 'In your control. Goes back to work after 2 minutes alone.';
+                    right = el('button', { class: 'hud-task-go hud-work-release', onclick: () => window.singlePlayerColony?.({ type: 'release', name: p.name }) }, 'Release');
+                } else if (p.doing) line = p.own ? p.doing : `${p.doing} (you asked)`;
+                else line = p.idle ? `Idle: ${p.idle}` : 'Looking for work…';
+                const row = el('div', { class: 'hud-work-now' + (p.doing ? '' : ' idle') }, el('b', {}, p.display), el('small', {}, line));
+                if (right) row.append(right);
+                parts.push(row);
+            }
+            // keep in storage
+            parts.push(el('h3', {}, 'Keep in storage'));
+            const stockOf = id => colony.stock.find(s => s.id === id)?.count ?? 0;
+            const nameOf = id => colony.stock.find(s => s.id === id)?.name ?? workState.targetNames?.[id] ?? 'Item';
+            const ids = Object.keys(workState.targets).map(Number);
+            if (!ids.length) parts.push(el('p', { class: 'hud-muted hud-task-empty' }, 'No targets: everyone keeps going. Add one so nobody gathers more than you need.'));
+            for (const id of ids) {
+                const want = workState.targets[id];
+                const have = stockOf(id);
+                const step = d => {
+                    const i = TARGET_STEPS.indexOf(want);
+                    const ni = (i === -1 ? 3 : i) + d;
+                    if (ni < 0) delete workState.targets[id];
+                    else workState.targets[id] = TARGET_STEPS[Math.min(TARGET_STEPS.length - 1, ni)];
+                    sendWork();
+                    renderWork();
+                };
+                parts.push(
+                    el(
+                        'div',
+                        { class: 'hud-work-target' },
+                        itemIcon(id, 1),
+                        el('span', { class: 'hud-work-tname' }, nameOf(id)),
+                        el('span', { class: have >= want ? 'hud-work-ok' : 'hud-work-low' }, `${have} / ${want}`),
+                        el('button', { class: 'hud-work-step', 'aria-label': 'Less', onclick: () => step(-1) }, '−'),
+                        el('button', { class: 'hud-work-step', 'aria-label': 'More', onclick: () => step(1) }, '+')
+                    )
+                );
+            }
+            if (addingTarget) {
+                const pick = colony.stock.filter(s => !(s.id in workState.targets));
+                const box = el('div', { class: 'hud-work-pick' });
+                if (!pick.length) box.append(el('p', { class: 'hud-muted hud-task-empty' }, 'Nothing in storage yet.'));
+                for (const s of pick) {
+                    const b = el('button', { class: 'hud-work-pickitem', 'aria-label': s.name }, itemIcon(s.id, 1), el('small', {}, s.name));
+                    b.addEventListener('click', () => {
+                        workState.targets[s.id] = TARGET_STEPS.find(n => n > s.count) ?? 5000;
+                        (workState.targetNames ||= {})[s.id] = s.name;
+                        addingTarget = false;
+                        sendWork();
+                        renderWork();
+                    });
+                    box.append(b);
+                }
+                parts.push(box);
+            }
+            const add = el('button', { class: 'hud-task hud-work-add' }, el('span', { class: 'hud-task-icon' }, icon('inventory')), el('span', { class: 'hud-task-text' }, el('b', {}, addingTarget ? 'Done' : 'Add a target'), el('small', {}, 'Pick an item from storage')));
+            add.addEventListener('click', () => {
+                addingTarget = !addingTarget;
+                renderWork();
+            });
+            parts.push(add);
+            parts.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a number to change it: 1 first, 4 last, – never. Everyone picks the most important work that has something to do. Tap to walk or act and that survivor is yours until you release them.'));
+            tasks.replaceChildren(...parts);
+            tasks.scrollTop = scroll;
+        };
+        const renderTasks = () => (tasksPage === 'work' ? renderWork() : renderScripts());
+        const renderScripts = () => {
             const scroll = tasks.scrollTop;
             const bot = window.hudBot;
             const row = (ic, title, sub, right, onclick, skill) =>
@@ -2008,9 +2147,10 @@
                 }
             }
             tasks.replaceChildren(
-                sheetHead('Tasks'),
+                sheetHead('Work'),
+                tasksSwitch(),
                 ...scriptRows,
-                el('p', { class: 'hud-muted hud-task-empty' }, 'Tap a script and it starts. Tap ⚙ to choose when it stops, food for fights, and what to do next. It stores what it gets in the nearest storage chest when the bag is full, uses your own tools from the bag or storage, and stops and says why if it gets stuck.')
+                el('p', { class: 'hud-muted hud-task-empty' }, 'Give the survivor you control one task. When it ends, they go back to their own work. Tap ⚙ to choose when it stops, food for fights, and what to do next. It stores what it gets in the nearest storage chest when the bag is full, uses your own tools from the bag or storage, and stops and says why if it gets stuck.')
             );
             tasks.scrollTop = scroll;
         };
@@ -2019,7 +2159,7 @@
             tasksOpen = open;
             if (open) sheetMode = mode;
             tasks.hidden = !open;
-            tasks.setAttribute('aria-label', sheetMode === 'tasks' ? 'Tasks' : sheetMode === 'skills' ? 'Skills' : sheetMode === 'options' ? 'Options' : 'Music');
+            tasks.setAttribute('aria-label', sheetMode === 'tasks' ? 'Work' : sheetMode === 'skills' ? 'Skills' : sheetMode === 'options' ? 'Options' : 'Music');
             hud.classList.toggle('tasks-open', open);
             dockButtons.tasks?.classList.toggle('on', open && sheetMode === 'tasks');
             if (open) {
@@ -2028,9 +2168,10 @@
                 musicFilter = '';
                 renderSheet();
                 if (sheetMode === 'tasks') window.hudBot?.refresh(); // levels and tools may have changed
+                if (sheetMode === 'tasks') window.singlePlayerColony?.({ type: 'list' });
             }
         };
-        window.addEventListener('sp-bot', () => tasksOpen && sheetMode === 'tasks' && renderTasks());
+        window.addEventListener('sp-bot', () => tasksOpen && sheetMode === 'tasks' && tasksPage === 'scripts' && renderTasks());
 
         // ---------- bank: a phone bank drawn by the HUD over the classic window ----------
         // Reads the bank and bag through the client (Client.hudInv) and acts like taps on the classic window would
