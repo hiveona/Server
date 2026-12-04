@@ -61,10 +61,16 @@ export function plural(n: string): string {
 
 // which locs count as each station
 export function isStation(station: Station, type: LocType): boolean {
-    if (station === 'range') return type.category !== -1 && type.category === CategoryType.getId('cooking_oven');
+    // cooking: a range, or a camp fire (the wild island has fires at its camps and no ranges)
+    if (station === 'range') return type.category !== -1 && (type.category === CategoryType.getId('cooking_oven') || type.category === CategoryType.getId('cooking_fire'));
     if (station === 'furnace') return type.category !== -1 && type.category === CategoryType.getId('smithing_furnace');
     if (station === 'spring') return type.name === 'Frost spring';
     return type.name === 'Anvil';
+}
+
+// how a station is named in the bot's messages
+export function stationName(station: Station): string {
+    return station === 'spring' ? 'Frost spring' : station === 'range' ? 'cooking fire' : station;
 }
 
 export function allRecipes(foods: number[]): Recipe[] {
@@ -79,13 +85,15 @@ export function allRecipes(foods: number[]): Recipe[] {
         const cBurnt = column(cooking, 'burnt');
         const cLevel = column(cooking, 'levelrequired');
         const cNoRange = column(cooking, 'cantcookmessage_range');
+        const cNoFire = column(cooking, 'cantcookmessage_fire');
         const cooks = new Set([...foods, obj('raw_beef'), obj('raw_chicken')].filter(o => o !== -1));
         const names = new Set<string>();
         for (const row of DbRowType.getInTable(cooking)) {
             const raw = field(row, cRaw)[0] as number;
             const cooked = field(row, cCooked)[0] as number;
             if (raw === undefined || cooked === undefined || !cooks.has(raw)) continue;
-            if (String(field(row, cNoRange)[0] ?? '').length > 0) continue;
+            // only food that cooks on both a range and a fire, so the nearest of either will do
+            if (String(field(row, cNoRange)[0] ?? '').length > 0 || String(field(row, cNoFire)[0] ?? '').length > 0) continue;
             const name = `Cook ${plural((ObjType.get(cooked).name ?? 'food').replace(/^cooked /i, ''))}`;
             if (names.has(name)) continue;
             names.add(name);
