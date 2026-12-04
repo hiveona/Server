@@ -23,11 +23,14 @@ import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import World from '#/engine/World.js';
 import AutoPlay, { ScriptInfo } from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
+import Build, { Plan, woodFor } from '#/engine/Build.js';
+import { PlayerStat } from '#/engine/entity/PlayerStat.js';
+import SeqType from '#/cache/config/SeqType.js';
 import { freshNeeds, hourOfDay, shiftClock, isNight, moodBits, moodWord, nearestFire, Needs, needsTick } from '#/engine/Needs.js';
 import { toDisplayName, toSafeName } from '#/util/JString.js';
 
 // the kinds of work, in column order (the skills AutoPlay has scripts for; fights come later, with raids)
-export const WORK = ['Woodcutting', 'Mining', 'Fishing', 'Cooking', 'Smithing', 'Crafting', 'Magic'] as const;
+export const WORK = ['Building', 'Woodcutting', 'Mining', 'Fishing', 'Cooking', 'Smithing', 'Crafting', 'Magic'] as const;
 const DEFAULT_PRIORITY = 3;
 const CHECK_TICKS = 25; // how often a working survivor looks for more important work (15 s)
 const PICK_TICKS = 5; // how soon an idle survivor picks something (3 s)
@@ -45,6 +48,9 @@ type Member = {
     lastInput: number; // tick of your last tap while in control
     needs: Needs;
     toBed: boolean; // walking to the campfire to sleep
+    build: number | null; // the blueprint they're putting up (Build.ts)
+    buildWalks: number;
+    bed: { x: number; z: number } | null; // the bed they sleep in
     idle: string; // why there's nothing to do
     cooldown: Map<string, number>;
     failed: Map<string, string>; // kind of work -> why its last task couldn't start
@@ -67,6 +73,7 @@ export type ColonyMember = {
     moodWord: string;
     moodBits: { text: string; value: number }[];
     state: string; // awake, to_bed, sleeping, break
+    inBed: boolean;
     ate: string | null;
 };
 
@@ -95,6 +102,7 @@ class ColonyManager {
         if (!m.manual) this.list();
         if (m.needs.state !== 'awake') m.needs.state = 'awake'; // you woke them, or got them up from their sulk
         m.toBed = false;
+        this.dropBuild(m);
         m.manual = true;
         m.job = null;
         m.lastInput = World.currentTick;
@@ -103,7 +111,7 @@ class ColonyManager {
     private member(name: string): Member {
         let m = this.members.get(name);
         if (!m) {
-            m = { job: null, jobName: '', jobWork: '', jobPriority: 0, jobStart: 0, nextCheck: 0, manual: false, idle: '', cooldown: new Map(), failed: new Map(), lastInput: 0, needs: freshNeeds(), toBed: false };
+            m = { job: null, jobName: '', jobWork: '', jobPriority: 0, jobStart: 0, nextCheck: 0, manual: false, idle: '', cooldown: new Map(), failed: new Map(), lastInput: 0, needs: freshNeeds(), toBed: false, build: null, buildWalks: 0, bed: null };
             this.members.set(name, m);
         }
         return m;
@@ -185,6 +193,11 @@ class ColonyManager {
             m.manual = false;
             m.nextCheck = 0;
             this.list();
+        } else if (cmd?.type === 'build') {
+            const me = this.survivors().find(p => isClientConnected(p)) ?? null;
+            const error = Build.run(cmd, me);
+            if (error) this.onReply?.({ kind: 'build', error });
+            this.list();
         } else if (cmd?.type === 'clock') {
             shiftClock(Number(cmd.hours)); // testing: move the island clock
             this.list();
@@ -211,6 +224,11 @@ class ColonyManager {
         }
         if (this.auto.get(name) === false || m.manual) {
             m.job = null;
+            this.dropBuild(m);
+            return;
+        }
+        if (m.build !== null) {
+            this.building(player, m);
             return;
         }
         const running = AutoPlay.isRunning(player);
@@ -245,13 +263,26 @@ class ColonyManager {
             } else {
                 const best = this.pick(player, everyone, stock, m.jobWork);
                 if (!best || best.priority >= m.jobPriority) return;
-                AutoPlay.stop(player, `${best.info.name} matters more.`);
+                AutoPlay.stop(player, `${best.plan ? 'building' : best.info?.name} matters more.`);
                 m.job = null;
             }
         }
         const best = this.pick(player, everyone, stock, null);
         if (!best) return;
         m.idle = '';
+        if (best.plan) {
+            if (running) AutoPlay.stop(player, 'there is building to do.');
+            m.job = null;
+            m.build = best.plan.id;
+            m.buildWalks = 0;
+            best.plan.by = name;
+            m.jobWork = best.work;
+            m.jobPriority = best.priority;
+            m.jobStart = World.currentTick;
+            this.building(player, m);
+            return;
+        }
+        if (!best.info) return;
         AutoPlay.startScript(player, best.info.id);
         if (!AutoPlay.isRunning(player)) {
             m.cooldown.set(best.info.id, World.currentTick + COOLDOWN_TICKS);
@@ -267,8 +298,63 @@ class ColonyManager {
         m.jobStart = World.currentTick;
     }
 
+    // give a blueprint back for someone else to build
+    private dropBuild(m: Member): void {
+        if (m.build === null) return;
+        const plan = Build.get(m.build);
+        if (plan && plan.by !== null) plan.by = null;
+        m.build = null;
+    }
+
+    // putting up a blueprint: walk there, pay the wood, work on it
+    private building(player: Player, m: Member): void {
+        const plan = Build.get(m.build ?? -1);
+        const give = (why: string | null) => {
+            if (plan) {
+                plan.by = null;
+                if (why) m.cooldown.set(`plan:${plan.id}`, World.currentTick + COOLDOWN_TICKS);
+            }
+            if (why) {
+                m.failed.set('Building', why);
+                m.idle = `Building: ${why}`;
+            }
+            m.build = null;
+            m.nextCheck = World.currentTick + PICK_TICKS;
+        };
+        if (!plan || this.priorityOf(player.username, 'Building') === 0) return give(null);
+        if (AutoPlay.isRunning(player)) return; // still walking there
+        const d = Math.max(Math.abs(plan.x - player.x), Math.abs(plan.z - player.z));
+        if (d > 2) {
+            if (m.buildWalks >= 2) return give("can't reach a building site");
+            m.buildWalks++;
+            AutoPlay.start(player, { walk: { x: plan.x, z: plan.z, name: `the ${plan.kind.name.toLowerCase()} site` } } as never);
+            if (!AutoPlay.isRunning(player)) return give("can't reach a building site");
+            return;
+        }
+        const r = Build.work(player, plan);
+        if (r === 'working') {
+            player.focus(plan.x * 2 + 1, plan.z * 2 + 1, false);
+            if (plan.work % 4 === 1) {
+                const seq = SeqType.getId('human_smithing');
+                if (seq !== -1) player.playAnimation(seq, 0);
+            }
+            return;
+        }
+        if (r === 'done') {
+            player.addXp(PlayerStat.CRAFTING, plan.kind.wood * 50);
+            player.messageGame(`You finish the ${plan.kind.name.toLowerCase()}.`);
+            m.failed.delete('Building');
+            m.build = null;
+            m.nextCheck = World.currentTick + PICK_TICKS;
+            this.list();
+            return;
+        }
+        give(r);
+    }
+
     // stop work to sleep or sulk; walk to the nearest campfire first to sleep by it
     private tend(player: Player, m: Member, need: 'sleep' | 'break'): void {
+        this.dropBuild(m);
         const running = AutoPlay.isRunning(player);
         if (running && (m.job || need === 'break' || !m.toBed)) {
             AutoPlay.stop(player, need === 'break' ? 'needs a break.' : 'too tired to work.');
@@ -276,22 +362,31 @@ class ColonyManager {
         }
         m.nextCheck = World.currentTick + PICK_TICKS;
         if (need === 'break' || m.needs.state === 'sleeping') return;
-        // to bed
+        // to bed: a free bed if there is one, else the campfire
         if (m.toBed && running) return; // still walking
-        const fire = nearestFire(player);
-        if (!m.toBed && fire && Math.max(Math.abs(fire.x - player.x), Math.abs(fire.z - player.z)) > 3) {
+        const dist = (p: { x: number; z: number } | null) => (p ? Math.max(Math.abs(p.x - player.x), Math.abs(p.z - player.z)) : Infinity);
+        if (!m.bed || dist(m.bed) > 48) m.bed = Build.nearest(player, 'bed', 48, (x, z) => [...this.members.values()].some(o => o !== m && o.bed?.x === x && o.bed?.z === z));
+        const fire = m.bed ? null : nearestFire(player);
+        const spot = m.bed ?? fire;
+        if (!m.toBed && spot && dist(spot) > (m.bed ? 2 : 3)) {
             m.toBed = true;
-            AutoPlay.start(player, { walk: { x: fire.x, z: fire.z, name: 'the campfire' } } as never);
+            AutoPlay.start(player, { walk: { x: spot.x, z: spot.z, name: m.bed ? 'a bed' : 'the campfire' } } as never);
             if (AutoPlay.isRunning(player)) return;
         }
-        // there, or no fire to go to, or the walk ended: sleep here
+        // there, or nowhere to go, or the walk ended: sleep here
         m.toBed = false;
         m.needs.state = 'sleeping';
-        player.messageGame(fire && Math.max(Math.abs(fire.x - player.x), Math.abs(fire.z - player.z)) <= 4 ? 'You lie down by the fire.' : 'You lie down on the cold ground.');
+        m.needs.inBed = !!m.bed && dist(m.bed) <= 2;
+        if (m.needs.inBed) {
+            player.messageGame('You get into bed.');
+            return;
+        }
+        m.bed = null;
+        player.messageGame(fire && dist(fire) <= 4 ? 'You lie down by the fire.' : 'You lie down on the cold ground.');
     }
 
     // the most important task with something to do, or null (and the reason in member.idle)
-    private pick(player: Player, everyone: Player[], stock: Map<number, number>, ignoreWork: string | null): { info: ScriptInfo; work: string; priority: number } | null {
+    private pick(player: Player, everyone: Player[], stock: Map<number, number>, ignoreWork: string | null): { info?: ScriptInfo; plan?: Plan; work: string; priority: number } | null {
         const m = this.member(player.username);
         const list = AutoPlay.scriptList(player).filter(s => !s.fight && (WORK as readonly string[]).includes(s.skill));
         // how many others are on each kind of work: spread out when priorities tie
@@ -299,7 +394,7 @@ class ColonyManager {
         for (const p of everyone) {
             if (p === player) continue;
             const o = this.members.get(p.username);
-            if (o?.job) busy.set(o.jobWork, (busy.get(o.jobWork) ?? 0) + 1);
+            if (o?.job || o?.build != null) busy.set(o.jobWork, (busy.get(o.jobWork) ?? 0) + 1);
         }
         const order = WORK.map((w, i) => ({ w, i, pr: this.priorityOf(player.username, w) }))
             .filter(x => x.pr > 0)
@@ -311,6 +406,19 @@ class ColonyManager {
         const why: string[] = [];
         for (const { w, pr } of order) {
             if (w === ignoreWork) continue;
+            if (w === 'Building') {
+                // the nearest blueprint nobody is on, that they have the wood for
+                const open = Build.plans.filter(p => p.by === null && p.level === player.level && (m.cooldown.get(`plan:${p.id}`) ?? 0) <= World.currentTick);
+                if (!open.length) continue;
+                const wood = woodFor(player);
+                const can = open.filter(p => p.paid || p.kind.wood <= wood);
+                if (!can.length) {
+                    why.push(`Building: needs ${Math.min(...open.map(p => p.kind.wood))} logs in storage`);
+                    continue;
+                }
+                can.sort((a, b) => Math.max(Math.abs(a.x - player.x), Math.abs(a.z - player.z)) - Math.max(Math.abs(b.x - player.x), Math.abs(b.z - player.z)));
+                return { plan: can[0], work: w, priority: pr };
+            }
             const tasks = list.filter(s => s.skill === w);
             const ready = tasks.filter(s => s.ready && (m.cooldown.get(s.id) ?? 0) <= World.currentTick);
             const wanted = ready.filter(s => !this.enoughOf(s.products ?? [], stock));
@@ -377,7 +485,8 @@ class ColonyManager {
         const members: ColonyMember[] = everyone.map(p => {
             const m = this.member(p.username);
             const run = AutoPlay.summary(p);
-            const own = !!m.job && AutoPlay.resumeId(p) === m.job;
+            const plan = m.build !== null ? Build.get(m.build) : undefined;
+            const own = (!!m.job && AutoPlay.resumeId(p) === m.job) || !!plan;
             const prio: Record<string, number> = {};
             for (const w of WORK) prio[w] = this.priorityOf(p.username, w);
             return {
@@ -386,10 +495,10 @@ class ColonyManager {
                 auto: this.auto.get(p.username) !== false,
                 manual: m.manual,
                 controlled: isClientConnected(p),
-                doing: run?.script ?? null,
+                doing: plan ? `Building a ${plan.kind.name.toLowerCase()} (${Math.round((plan.work / plan.kind.ticks) * 100)}%)` : (run?.script ?? null),
                 own,
                 work: own ? m.jobWork : null,
-                idle: run || m.manual ? null : m.idle || shortReason(AutoPlay.lastReason(p) ?? '') || null,
+                idle: run || plan || m.manual ? null : m.idle || shortReason(AutoPlay.lastReason(p) ?? '') || null,
                 prio,
                 food: Math.round(m.needs.food),
                 rest: Math.round(m.needs.rest),
@@ -397,6 +506,7 @@ class ColonyManager {
                 moodWord: moodWord(m.needs.mood),
                 moodBits: moodBits(p, m.needs),
                 state: m.needs.state,
+                inBed: m.needs.inBed,
                 ate: m.needs.ate
             };
         });
@@ -408,7 +518,7 @@ class ColonyManager {
             items.push({ id, name: type.name, count });
         }
         items.sort((a, b) => a.name.localeCompare(b.name));
-        this.onReply({ kind: 'colony', members, work: WORK, stock: items, targets: Object.fromEntries(this.targets), hour: hourOfDay(), night: isNight() });
+        this.onReply({ kind: 'colony', members, work: WORK, stock: items, targets: Object.fromEntries(this.targets), hour: hourOfDay(), night: isNight(), build: Build.state() });
     }
 }
 

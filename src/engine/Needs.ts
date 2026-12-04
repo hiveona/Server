@@ -17,6 +17,7 @@ import VarPlayerType from '#/cache/config/VarPlayerType.js';
 import Player from '#/engine/entity/Player.js';
 import { PlayerStat } from '#/engine/entity/PlayerStat.js';
 import World from '#/engine/World.js';
+import Build from '#/engine/Build.js';
 
 export const DAY_SECONDS = 20 * 60;
 const FOOD_PER_TICK = 100 / 1200; // empty in 12 minutes
@@ -38,6 +39,9 @@ export type Needs = {
     starveTick: number;
     ate: string | null; // what they ate last, for the card
     nightSleep: boolean; // went to bed at night: sleeps until morning
+    inBed: boolean; // sleeping in a bed (Build.ts): as quick as by the fire, and a better night
+    sleptBed: number;
+    ateTable: number; // tick they last ate with a table nearby
 };
 export type MoodBit = { text: string; value: number };
 
@@ -83,7 +87,7 @@ export function nearestFire(player: Player, radius = 48): { x: number; z: number
 }
 
 export function freshNeeds(): Needs {
-    return { food: 80, rest: 90, mood: 60, state: 'awake', until: 0, sleptCold: -1e9, sleptWarm: -1e9, starveTick: 0, ate: null, nightSleep: false };
+    return { food: 80, rest: 90, mood: 60, state: 'awake', until: 0, sleptCold: -1e9, sleptWarm: -1e9, starveTick: 0, ate: null, nightSleep: false, inBed: false, sleptBed: -1e9, ateTable: -1e9 };
 }
 
 /** Why they feel the way they do: the parts their mood drifts toward. */
@@ -96,7 +100,9 @@ export function moodBits(player: Player, n: Needs): MoodBit[] {
     else if (n.rest < 30) bits.push({ text: 'Tired', value: -8 });
     if (warm(player)) bits.push({ text: 'Warm by the fire', value: 10 });
     const now = World.currentTick;
-    if (now - n.sleptCold < 2000) bits.push({ text: 'Slept on the cold ground', value: -10 });
+    if (now - n.ateTable < 2000) bits.push({ text: 'Ate at a table', value: 4 });
+    if (now - n.sleptBed < 2000) bits.push({ text: 'Slept in a bed', value: 10 });
+    else if (now - n.sleptCold < 2000) bits.push({ text: 'Slept on the cold ground', value: -10 });
     else if (now - n.sleptWarm < 2000) bits.push({ text: 'Slept by the fire', value: 5 });
     const hp = player.levels[PlayerStat.HITPOINTS];
     const max = player.baseLevels[PlayerStat.HITPOINTS];
@@ -119,6 +125,7 @@ function eat(player: Player, n: Needs): boolean {
             if (!type.iop?.some(op => op?.toLowerCase() === 'eat')) continue;
             inv.remove(item.id, 1);
             n.food = Math.min(100, n.food + MEAL);
+            if (Build.nearest(player, 'table', 4)) n.ateTable = World.currentTick;
             n.ate = type.name ?? 'something';
             return true;
         }
@@ -143,13 +150,15 @@ export function needsTick(player: Player, n: Needs, auto: boolean): 'sleep' | 'b
     }
     // rest
     if (n.state === 'sleeping') {
-        const isWarm = warm(player);
+        const isWarm = warm(player) || n.inBed;
         n.rest = Math.min(100, n.rest + SLEEP_PER_TICK * (isWarm ? 1 : COLD_SLEEP));
         if (n.nightSleep ? !night && n.rest > 60 : n.rest >= 100) {
             n.state = 'awake';
-            if (isWarm) n.sleptWarm = now;
+            if (n.inBed) n.sleptBed = now;
+            else if (isWarm) n.sleptWarm = now;
             else n.sleptCold = now;
-            player.messageGame(isWarm ? 'You wake up by the fire, rested.' : 'You wake up stiff and cold.');
+            player.messageGame(n.inBed ? 'You wake up in bed, well rested.' : isWarm ? 'You wake up by the fire, rested.' : 'You wake up stiff and cold.');
+            n.inBed = false;
         }
     } else {
         n.rest = Math.max(0, n.rest - REST_PER_TICK);

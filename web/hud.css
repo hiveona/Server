@@ -3677,3 +3677,123 @@ p.hud-skill-info {
 #hud.panel-open .hud-colonybtn {
     display: none;
 }
+
+/* build mode (hud.js renderBuild, src/engine/Build.ts) */
+#hud .hud-buildbtn {
+    position: absolute;
+    right: var(--r);
+    top: calc(var(--map) + 114px);
+    min-width: 72px;
+    height: 32px;
+    padding: 0 10px;
+    border: none;
+    font-size: 13px;
+    color: var(--accent);
+}
+#hud .hud-buildbtn.on {
+    color: #fff;
+    background: #3d6b2f;
+}
+html:not(.colony-view) #hud .hud-buildbtn,
+#hud.tasks-open .hud-buildbtn,
+#hud.panel-open .hud-buildbtn {
+    display: none;
+}
+#hud .hud-build {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+    padding: 8px;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 5;
+}
+#hud .hud-build[hidden] {
+    display: none;
+}
+.hud-build-kinds {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+}
+.hud-build-kind {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 5px 2px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.25);
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+}
+.hud-build-kind small {
+    color: var(--muted);
+    font-size: 11px;
+}
+.hud-build-kind.on {
+    border-color: var(--accent);
+    background: rgba(255, 210, 90, 0.16);
+}
+.hud-build-info {
+    margin: 0;
+    font-size: 12px;
+    min-height: 2.4em;
+    color: var(--muted);
+}
+.hud-build-info.bad {
+    color: #ff9a7a;
+}
+.hud-build-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.hud-build-waiting {
+    flex: 1;
+    font-size: 11px;
+    color: var(--muted);
+}
+.hud-build-act,
+.hud-build-clear {
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    background: rgba(0, 0, 0, 0.3);
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+}
+.hud-build-clear {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+}
+.hud-build-place {
+    background: #3d6b2f;
+    color: #fff;
+}
+.hud-build-act[disabled] {
+    opacity: 0.4;
+}
+/* the view centre: where the outline goes */
+html.building #hud::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    margin: -5px 0 0 -5px;
+    border-radius: 50%;
+    border: 2px solid rgba(160, 220, 255, 0.8);
+    pointer-events: none;
+}
+html.building #hud .hud-chatbar {
+    visibility: hidden;
+}

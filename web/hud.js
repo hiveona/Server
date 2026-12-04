@@ -512,6 +512,7 @@
             colonyButton.setAttribute('aria-label', on ? 'Follow your character' : 'Colony view');
             document.documentElement.classList.toggle('colony-view', on);
             client?.hudColonyView?.(on);
+            if (!on) window.hudStopBuilding?.();
         };
         window.hudColonyView = () => colonyView;
         hud.append(colonyButton);
@@ -1987,8 +1988,8 @@
             clock.textContent = `${night ? '☾' : '☀'} ${String(h).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
         };
         const WORK_KEY = 'singleplayer.colony';
-        const WORK_STAT = { Woodcutting: 8, Mining: 14, Fishing: 10, Cooking: 7, Smithing: 13, Crafting: 12, Magic: 6 };
-        const WORK_SHORT = { Woodcutting: 'Wood', Mining: 'Mining', Fishing: 'Fishing', Cooking: 'Cooking', Smithing: 'Smithing', Crafting: 'Crafting', Magic: 'Magic' };
+        const WORK_STAT = { Building: 12, Woodcutting: 8, Mining: 14, Fishing: 10, Cooking: 7, Smithing: 13, Crafting: 12, Magic: 6 };
+        const WORK_SHORT = { Building: 'Building', Woodcutting: 'Wood', Mining: 'Mining', Fishing: 'Fishing', Cooking: 'Cooking', Smithing: 'Smithing', Crafting: 'Crafting', Magic: 'Magic' };
         const TARGET_STEPS = [10, 25, 50, 100, 200, 500, 1000, 2000, 5000];
         let tasksPage = load('hud.tasksPage', 'work'); // 'work' or 'scripts'
         let colony = null; // last reply from the world
@@ -2013,8 +2014,102 @@
             workState.needs = Object.fromEntries(colony.members.map(m => [m.name, { food: m.food, rest: m.rest, mood: m.mood }]));
             store(WORK_KEY, JSON.stringify(workState));
             setNight(colony.hour, colony.night);
+            // what's built and planned (src/engine/Build.ts) is kept here, and sent back when the game opens
+            if (colony.build?.loaded) store(BUILD_KEY, JSON.stringify({ plans: colony.build.plans, built: colony.build.built }));
+            if (building) renderBuild();
             if (tasksOpen && sheetMode === 'tasks' && tasksPage === 'work') renderTasks();
         });
+        // ---------- build mode (colony view): pick a thing, drag the map so the outline sits where you want it, Place ----------
+        const BUILD_KEY = 'singleplayer.build';
+        window.singlePlayerReady?.then(() =>
+            setTimeout(() => {
+                let saved = {};
+                try {
+                    saved = JSON.parse(load(BUILD_KEY, '{}')) || {};
+                } catch {
+                    saved = {}; // a broken save: start with an empty camp
+                }
+                window.singlePlayerColony?.({ type: 'build', action: 'load', plans: saved.plans || [], built: saved.built || [] });
+            }, 0)
+        );
+        let building = false;
+        let buildKind = load('hud.buildKind', 'wall');
+        let buildAngle = 0;
+        let buildNote = '';
+        const buildButton = el('button', { class: 'hud-buildbtn hud-glass', 'aria-label': 'Build', onclick: () => setBuilding(!building) }, 'Build');
+        const buildBar = el('div', { class: 'hud-build hud-glass', hidden: '' });
+        hud.append(buildButton, buildBar);
+        const kinds = () => colony?.build?.kinds ?? [];
+        const ghost = () => {
+            if (!building) return null;
+            if (buildKind === 'remove') return { w: 1, l: 1, wall: false, angle: 0 };
+            const k = kinds().find(k => k.id === buildKind);
+            if (!k) return null;
+            return { w: buildAngle & 1 ? k.l : k.w, l: buildAngle & 1 ? k.w : k.l, wall: k.wall, angle: buildAngle };
+        };
+        const setBuilding = on => {
+            building = on;
+            buildNote = '';
+            if (on && !colonyView) setColonyView(true);
+            buildButton.classList.toggle('on', on);
+            buildButton.textContent = on ? 'Done' : 'Build';
+            document.documentElement.classList.toggle('building', on);
+            buildBar.hidden = !on;
+            if (on) renderBuild();
+            client?.hudBuildGhost?.(ghost());
+        };
+        window.hudStopBuilding = () => building && setBuilding(false);
+        const sendBuild = cmd => window.singlePlayerColony?.({ type: 'build', ...cmd });
+        window.addEventListener('sp-colony', e => {
+            if (e.detail?.kind !== 'build' || !building) return;
+            buildNote = e.detail.error || '';
+            renderBuild();
+        });
+        const renderBuild = () => {
+            const b = colony?.build;
+            const chips = el('div', { class: 'hud-build-kinds' });
+            for (const k of [...kinds(), { id: 'remove', name: 'Take down', wood: 0 }]) {
+                chips.append(
+                    el(
+                        'button',
+                        {
+                            class: 'hud-build-kind' + (k.id === buildKind ? ' on' : ''),
+                            onclick: () => {
+                                buildKind = k.id;
+                                store('hud.buildKind', k.id);
+                                buildNote = '';
+                                renderBuild();
+                            }
+                        },
+                        el('b', {}, k.name),
+                        el('small', {}, k.id === 'remove' ? 'wood back' : `${k.wood} logs`)
+                    )
+                );
+            }
+            const kind = kinds().find(k => k.id === buildKind);
+            const plans = b?.plans ?? [];
+            const info = buildNote || (buildKind === 'remove' ? 'Takes down a blueprint or something you built. The wood goes back to storage.' : (kind?.note ?? ''));
+            const turn = el('button', { class: 'hud-build-act', disabled: buildKind === 'remove' || undefined, onclick: () => ((buildAngle = (buildAngle + 1) & 3), client?.hudBuildGhost?.(ghost())) }, 'Turn');
+            const place = el(
+                'button',
+                {
+                    class: 'hud-build-act hud-build-place',
+                    onclick: () => {
+                        const t = client?.hudColonyTile?.();
+                        if (!t) return;
+                        buildNote = '';
+                        if (buildKind === 'remove') sendBuild({ action: 'remove', x: t.x, z: t.z });
+                        else sendBuild({ action: 'place', kind: buildKind, x: t.x, z: t.z, angle: buildAngle });
+                    }
+                },
+                buildKind === 'remove' ? 'Take down' : 'Place'
+            );
+            const waiting = plans.length
+                ? el('span', {}, `${plans.length} blueprint${plans.length === 1 ? '' : 's'} waiting `, el('button', { class: 'hud-build-clear', onclick: () => sendBuild({ action: 'clear' }) }, 'Clear'))
+                : el('span', {}, 'Survivors with Building work put up what you place.');
+            buildBar.replaceChildren(chips, el('p', { class: 'hud-build-info' + (buildNote ? ' bad' : '') }, info), el('div', { class: 'hud-build-row' }, el('small', { class: 'hud-build-waiting' }, waiting), turn, place));
+            client?.hudBuildGhost?.(ghost());
+        };
         const tasksSwitch = () =>
             el(
                 'div',
@@ -2065,8 +2160,8 @@
                     right = el('button', { class: 'hud-task-go hud-work-release', onclick: () => window.singlePlayerColony?.({ type: 'release', name: p.name }) }, 'Release');
                 } else if (p.doing) line = p.own ? p.doing : `${p.doing} (you asked)`;
                 else line = p.idle ? `Idle: ${p.idle}` : 'Looking for work…';
-                if (p.state === 'sleeping') line = 'Sleeping';
-                else if (p.state === 'to_bed') line = 'Going to sleep by the fire';
+                if (p.state === 'sleeping') line = p.inBed ? 'Asleep in bed' : 'Sleeping';
+                else if (p.state === 'to_bed') line = 'Going to bed';
                 else if (p.state === 'break') line = 'Having a break: sulking';
                 const needs = el(
                     'span',
