@@ -6,3 +6,10 @@ model=model_loc_961
 ambient=50
 active=yes
 op1=Read
+
+// the altar in Brackenford's chapel: just to look at (Prayer was cut in the skill overhaul)
+[bf_chapel_altar]
+name=Altar
+desc=The village chapel's altar, kept polished by the faithful.
+model=model_loc_409
+width=2

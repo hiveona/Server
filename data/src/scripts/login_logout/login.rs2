@@ -41,7 +41,6 @@ queue(macro_event_login, 0);
 // update weight-reduction equipment (in the case where you switch from f2p <-> p2p)
 ~update_weight_equipment;
 ~ferment_wines_login;
-~thieving_stall_timers_login;
 ~stat_boost_login; // f2p boost reset
 
 if(inzone(movecoord(^grandtree_jail_coord, 0, 0, -2), movecoord(^grandtree_jail_coord, 3, 0, 2), coord) = true) {
@@ -74,7 +73,6 @@ if_settab(inventory, ^tab_inventory);
 inv_transmit(worn, wornitems:wear);
 if_settab(wornitems, ^tab_wornitems);
 
-if_settab(prayer, ^tab_prayer);
 if_settab(magic, ^tab_magic);
 if_settab(friends, ^tab_friends);
 if_settab(ignore, ^tab_ignore);

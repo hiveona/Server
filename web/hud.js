@@ -26,7 +26,6 @@
         quests: 'M6 3h9l4 4v14H6zM9 9h6M9 13h6M9 17h4',
         inventory: 'M7 8V6a5 5 0 0 1 10 0v2M5 8h14l-1 13H6zM9 13h6',
         equipment: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
-        prayer: 'M12 3l1.8 5.4L19 10l-5.2 1.6L12 17l-1.8-5.4L5 10l5.2-1.6z',
         magic: 'M3 21l11-11M15 4V2M15 12v-2M19 7h2M9 7h2M18 4l1.5-1.5M18 10l1.5 1.5',
         friends: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
         ignore: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8',
@@ -50,7 +49,6 @@
         { id: 2, name: 'Quests', icon: 'quests', x: 622, y: 212 },
         { id: 3, name: 'Inventory', icon: 'inventory', x: 657, y: 211 },
         { id: 4, name: 'Equipment', icon: 'equipment', x: 691, y: 212 },
-        { id: 5, name: 'Prayer', icon: 'prayer', x: 719, y: 212 },
         { id: 6, name: 'Magic', icon: 'magic', x: 749, y: 213 },
         { id: 8, name: 'Friends', icon: 'friends', x: 597, y: 510 },
         { id: 9, name: 'Ignore', icon: 'ignore', x: 624, y: 510 },
@@ -256,10 +254,8 @@
         range: { label: 'Cooking range', px: ['...w...w....', '....w...w...', '...w...w....', '............', '.kkkkkkkkkk.', 'kkwggggggGkk', '.kgggggggGk.', '.kgggggggGk.', '..kGGGGGGk..', '...kkkkkk...', '..o.oyyo.o..', '..ooyooyoo..'] },
         fishing: { label: 'Fishing spot', px: ['............', '............', '...kkkkk....', '..kbbbbbk..k', '.kbwkbbbbkbk', '.kbbbbbbbbbk', '.kbbbbbbbkbk', '..kBBBBBk..k', '...kkkkk....', '............', '............', '............'] },
         mine: { label: 'Rocks to mine', px: ['...kkkkkk...', '.kkgwwgggkk.', 'kggkknnkkggk', 'kGk.knnk.kGk', 'kk..knnk..kk', '....knnk....', '....knnk....', '....knNk....', '....knNk....', '....knNk....', '....kNNk....', '.....kk.....'] },
-        market: { label: 'Market', px: ['............', '.kkkkkkkkkk.', 'krrwwrrwwrrk', 'krrwwrrwwrrk', '.kkkkkkkkkk.', '..kn....nk..', '..kn....nk..', '.kkkkkkkkkk.', '.kyyoyybyyk.', '.kkkkkkkkkk.', '..kn....nk..', '..kk....kk..'] },
         craft: { label: 'Crafting', px: ['............', '.........kk.', '....kkk.kgk.', '..kkyyykgk..', '.kyyYyykgk..', '.kyYyyYgkk..', '.kYyyYgkyk..', '.kyyYgkyyk..', '..kykgkyk...', '...kgkkk....', '..kgk.......', '..kk........'] },
         herbs: { label: 'Herbalist', px: ['............', '....kkkk....', '....kwwk....', '.....kk.....', '....kwwk....', '....kwwk....', '...kwwwwk...', '..kbbbbbbk..', '.kbbwbbbbBk.', '.kbbbbbbBBk.', '..kBBBBBBk..', '...kkkkkk...'] },
-        agility: { label: 'Agility course', px: ['............', '.kk......kk.', '.knkkkkkknk.', '.knwkwkwknk.', '.knkwkwkwnk.', '.knwkwkwknk.', '.knkwkwkwnk.', '.knwkwkwknk.', '.knkkkkkknk.', '.knk....knk.', '.knk....knk.', '.kkk....kkk.'] },
         farm: { label: 'Farm', px: ['............', '.kkk....kkk.', 'keeek..keeek', 'keeeEkkEeeek', '.kkeEkkEekk.', '...kkEEkk...', '....kEEk....', '....kEEk....', '..kkkEEkkk..', '.knnnnnnnnk.', 'knNnnNnnNnnk', '.kkkkkkkkkk.'] }
     };
     const MAP_KINDS = Object.keys(MAP_ICONS);
@@ -1130,7 +1126,7 @@
         };
 
         // side panel: a copy of the classic panel, or the tile inventory
-        // other tabs (prayer, magic, stats...): the classic panel with its stone background removed
+        // other tabs (magic, equipment, combat...): the classic panel with its stone background removed
         const panelMirror = el('canvas', { class: 'hud-mirror hud-panel-canvas' });
         panelMirror.width = SIDE.w;
         panelMirror.height = SIDE.h;
@@ -1156,7 +1152,7 @@
         const panel = el('section', { class: 'hud-panel hud-glass', 'aria-label': 'Side panel', hidden: '' }, panelMirror, invView);
         hud.append(panel);
 
-        // switch between the tabs of a group (Equipment / Combat, Stats / Prayer / Magic), at the top of the panel
+        // switch between the tabs of a group (Equipment / Combat), at the top of the panel
         const seg = el('div', { class: 'hud-seg', role: 'tablist', hidden: '' });
         panel.prepend(seg);
         let segGroup = null;
