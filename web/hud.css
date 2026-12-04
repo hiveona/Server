@@ -2486,6 +2486,11 @@ html.bank-open .bot {
     justify-content: space-between;
 }
 
+/* auto-play scripts you can't run yet (level or tool missing) */
+#hud .hud-task.off {
+    opacity: 0.55;
+}
+
 /* ---------- minimap: big enough to read, a thin stone ring, symbols on small dark badges ---------- */
 #hud {
     --map: clamp(104px, 30vh, 120px);
