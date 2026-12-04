@@ -1,0 +1,4 @@
+// set once a character has arrived on Wenmoor and been given the starter kit. It reuses the old tutorial
+// varp's id (281), so characters from before the tutorial was removed (value 1000) count as started.
+[wm_started]
+scope=perm

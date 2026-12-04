@@ -1,5 +1,6 @@
 import 'dotenv/config';
 
+import IdkType from '#/cache/config/IdkType.js';
 import InvType from '#/cache/config/InvType.js';
 import { NetworkPlayer } from '#/engine/entity/NetworkPlayer.js';
 import Player, { getExpByLevel, getLevelByExp } from '#/engine/entity/Player.js';
@@ -28,6 +29,27 @@ export class PlayerLoading {
         return crc === Packet.getcrc(sav.data, 0, sav.data.length - 4);
     }
 
+    static randomAppearance(player: Player) {
+        const pick = <T>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
+        const gender = Math.random() < 0.5 ? 0 : 1;
+        const body: number[] = [];
+        for (let part = 0; part < 7; part++) {
+            const type = part + (gender === 1 ? 7 : 0);
+            const kits: number[] = [];
+            for (let id = 0; id < IdkType.count; id++) {
+                const idk = IdkType.get(id);
+                if (idk && !idk.disable && idk.type === type) {
+                    kits.push(id);
+                }
+            }
+            // women have no beard: the design screen sends -1 for that slot
+            body.push(kits.length ? pick(kits) : gender === 1 && part === 1 ? -1 : player.body[part]);
+        }
+        player.gender = gender;
+        player.body = body;
+        player.colors = Player.DESIGN_BODY_COLORS.map(colours => Math.floor(Math.random() * colours.length));
+    }
+
     static load(name: string, sav: Packet, client: ClientSocket | null) {
         const hash64 = toBase37(name); // username or email.
         const name37 = toBase37(name); // always username.
@@ -49,6 +71,9 @@ export class PlayerLoading {
             player.stats[PlayerStat.HITPOINTS] = getExpByLevel(10);
             player.baseLevels[PlayerStat.HITPOINTS] = 10;
             player.levels[PlayerStat.HITPOINTS] = 10;
+
+            // single-player: no character design screen, a new character gets a random look
+            PlayerLoading.randomAppearance(player);
             return player;
         }
 
