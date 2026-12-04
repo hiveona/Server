@@ -137,8 +137,13 @@ if_close;
 queue(tutorial_designed_character, 0);
 
 [queue,tutorial_designed_character]
-%tutorial = ^newbie_basics_instructor_designed_character;
 allowdesign(false);
+// single-player: Wenmoor opens this screen for a new character too, but there is no tutorial to start there.
+// Setting the tutorial back to its first step held back combat xp, cooking, smithing and wielding the bronze tools.
+if (~in_tutorial_island(coord) = false) {
+    return;
+}
+%tutorial = ^newbie_basics_instructor_designed_character;
 
 [tutorial,_]
 if (%tutorial = 2) {
@@ -265,7 +270,9 @@ switch_int(%tutorial) {
 }
 
 [label,tutorial_island_equip](int $slot)
-if (%tutorial < ^newbie_combat_instructor_worn_inventory) {
+// single-player: only hold this back on the tutorial island itself. Wenmoor players never take the tutorial,
+// so without the island check the bronze axe, pickaxe and dagger could never be wielded.
+if (%tutorial < ^newbie_combat_instructor_worn_inventory & ~in_tutorial_island(coord) = true) {
     ~mesbox("You'll be told how to equip items later.");
     return;
 }
