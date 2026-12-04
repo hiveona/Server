@@ -2,16 +2,11 @@
 name=Doogle leaves
 desc=A tasty herb good for seasoning.
 cost=2
-model=model_2364_obj
-recol1s=15855
-recol1d=13068
-recol2s=26425
-recol2d=18417
+model=model_herb_doogle
+2dzoom=495
+2dxan=460
+2dyan=1792
 members=yes
-2dxof=4
-2dzoom=700
-2dyan=1588
-2dxan=376
 weight=7g
 
 [seasoned_sardine]
