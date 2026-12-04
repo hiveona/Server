@@ -129,7 +129,7 @@ const LocOps: CommandHandlers = {
     // Wenmoor campfires: how many ticks a lit fire has left (-1 for a loc that never goes away, like a camp hearth)
     [ScriptOpcode.LOC_LIFETIME]: checkedHandler(ActiveLoc, state => {
         const loc = state.activeLoc;
-        state.pushInt(loc.lifecycle === EntityLifeCycle.DESPAWN && loc.lifecycleTick > 0 ? loc.lifecycleTick : -1);
+        state.pushInt(loc.lifecycle === EntityLifeCycle.DESPAWN && loc.lifecycleTick > 0 && loc.lifecycleTick < 100_000_000 ? loc.lifecycleTick : -1); // built things (Build.ts) last for good
     }),
 
     [ScriptOpcode.LOC_NAME]: checkedHandler(ActiveLoc, state => {

@@ -6,3 +6,11 @@ desc=A sturdy chest. Whatever you put in one, you can take out of any other.
 model=wooden_chest
 active=yes
 op1=Open
+
+// a blueprint placed from the build bar (src/engine/Build.ts): survivors with Building work put it up
+[wm_build_site]
+name=Building site
+desc=Staked out for building. Someone with Building work will put it up.
+model=model_loc_309
+blockwalk=no
+blockrange=no

@@ -199,6 +199,7 @@ export class Client extends GameShell {
     private colonyCamX: number = NaN; // custom: colony view camera point (scene units)
     private colonyCamZ: number = NaN;
     private colonyFollow: PlayerEntity | null = null; // colony view: the character the camera stays with
+    private buildGhost: { w: number; l: number; wall: boolean; angle: number } | null = null; // custom: build mode outline
     private colonyLastX: number = 0; // where your character was last tick, to notice a new scene
     private colonyLastZ: number = 0;
     private players: (PlayerEntity | null)[] = new TypedArray1d(Constants.MAX_PLAYER_COUNT, null);
@@ -4467,6 +4468,7 @@ export class Client extends GameShell {
         this.drawTileHint();
         this.drawGroundItemLabels();
         this.drawDestinationMarker();
+        this.drawBuildGhost();
         this.drawTapRing();
         this.updateTextures(jitter);
         this.draw3DEntityElements();
@@ -5209,6 +5211,48 @@ export class Client extends GameShell {
             Pix2D.drawLine(ax, ay, bx, by, 0x000000);
             Pix2D.drawLine(ax, ay - 1, bx, by - 1, color);
             Pix2D.drawLine(ax + 1, ay - 1, bx + 1, by - 1, color);
+        }
+    }
+
+    // custom: build mode - outline where the thing you're placing will go: the tile under the middle of the view
+    private drawBuildGhost(): void {
+        const g = this.buildGhost;
+        if (!g || !this.localPlayer) {
+            return;
+        }
+        const t = this.hudColonyTile();
+        const x0: number = (t.x - this.sceneBaseTileX) << 7;
+        const z0: number = (t.z - this.sceneBaseTileZ) << 7;
+        const pulse: number = (Math.sin(this.loopCycle / 6) + 1) / 2;
+        const color: number = (0x60 << 16) | ((0xd0 + ((pulse * 0x2f) | 0)) << 8) | 0xff;
+        const line = (ax: number, az: number, bx: number, bz: number, c: number, thick: number): void => {
+            this.projectFromGround(ax, 0, az);
+            if (this.projectX < 0) return;
+            const px: number = this.projectX;
+            const py: number = this.projectY;
+            this.projectFromGround(bx, 0, bz);
+            if (this.projectX < 0) return;
+            for (let i: number = 0; i < thick; i++) {
+                Pix2D.drawLine(px, py - i, this.projectX, this.projectY - i, c);
+                Pix2D.drawLine(px + 1, py - i, this.projectX + 1, this.projectY - i, c);
+            }
+        };
+        const rect = (ax: number, az: number, bx: number, bz: number, c: number, thick: number): void => {
+            line(ax, az, bx, az, c, thick);
+            line(bx, az, bx, bz, c, thick);
+            line(bx, bz, ax, bz, c, thick);
+            line(ax, bz, ax, az, c, thick);
+        };
+        if (g.wall) {
+            rect(x0 + 8, z0 + 8, x0 + 120, z0 + 120, 0x305070, 1);
+            // the side the wall goes on: 0 west, 1 north, 2 east, 3 south
+            const a: number = g.angle & 3;
+            if (a === 0) line(x0 + 4, z0 + 4, x0 + 4, z0 + 124, color, 3);
+            else if (a === 1) line(x0 + 4, z0 + 124, x0 + 124, z0 + 124, color, 3);
+            else if (a === 2) line(x0 + 124, z0 + 4, x0 + 124, z0 + 124, color, 3);
+            else line(x0 + 4, z0 + 4, x0 + 124, z0 + 4, color, 3);
+        } else {
+            rect(x0 + 4, z0 + 4, x0 + (g.w << 7) - 4, z0 + (g.l << 7) - 4, color, 2);
         }
     }
 
@@ -8412,6 +8456,18 @@ export class Client extends GameShell {
     hudColonyView(on: boolean): void {
         this.colonyView = on;
         if (on) this.colonyCamX = NaN; // start over your character
+    }
+
+    // custom: build mode outline (null hides it)
+    hudBuildGhost(g: { w: number; l: number; wall: boolean; angle: number } | null): void {
+        this.buildGhost = g;
+    }
+
+    // custom: the world tile under the middle of the view (colony view), else under your character
+    hudColonyTile(): { x: number; z: number; level: number } {
+        const sx: number = this.colonyView && !Number.isNaN(this.colonyCamX) ? this.colonyCamX : (this.localPlayer?.x ?? 0);
+        const sz: number = this.colonyView && !Number.isNaN(this.colonyCamZ) ? this.colonyCamZ : (this.localPlayer?.z ?? 0);
+        return { x: (sx >> 7) + this.sceneBaseTileX, z: (sz >> 7) + this.sceneBaseTileZ, level: this.currentLevel };
     }
 
     // custom: colony view - move the camera over a character in the loaded scene; false if they aren't in it

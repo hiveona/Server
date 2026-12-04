@@ -43,7 +43,7 @@ export function fireNear(x: number, z: number, level: number, radius: number = R
             const zone = World.gameMap.getZone(zx << 3, zz << 3, level);
             for (const loc of zone.getAllLocsSafe()) {
                 if (Math.abs(loc.x - x) > radius || Math.abs(loc.z - z) > radius || !isFire(loc)) continue;
-                const left = loc.lifecycle === EntityLifeCycle.DESPAWN && loc.lifecycleTick > 0 ? loc.lifecycleTick : -1;
+                const left = loc.lifecycle === EntityLifeCycle.DESPAWN && loc.lifecycleTick > 0 && loc.lifecycleTick < 100_000_000 ? loc.lifecycleTick : -1; // built fires (Build.ts) last for good
                 if (left === -1) return -1;
                 best = Math.max(best, left);
             }

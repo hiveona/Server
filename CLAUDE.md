@@ -52,6 +52,7 @@ From the page: `window.gameClient` (the client), `window.singlePlayerBot(cmd)`, 
 | Engine (TypeScript) | `src/engine/` (`World.ts` main loop, `entity/Player.ts`, `script/` RuneScript runtime and opcodes) |
 | Colony work (survivors pick jobs from priorities + storage targets; Work sheet) | `src/engine/Colony.ts`, `renderWork` in `web/hud.js` |
 | Needs (food, rest, mood) and the day/night clock | `src/engine/Needs.ts` (run by Colony), night wash + clock in `web/hud.js` |
+| Building (blueprints placed from the colony view, survivors put them up; beds, walls, fires, chests) | `src/engine/Build.ts` (run by Colony), `renderBuild` in `web/hud.js`, outline `drawBuildGhost` in `Client.ts`. The page saves what's built in localStorage |
 | Bots / auto-play, one-off tasks | `src/engine/AutoPlay.ts` (+ `AutoPlayRecipes.ts`, `AutoPlayKnowledge.ts`, `AutoPlayRoute.ts`); page side `web/bot.js` |
 | Party (3 characters, shared bank) | `src/engine/Party.ts`, `web/party.js` |
 | Phone HUD (bag, menu, sheets, shops, bank, dialogues, map) | `web/hud.js`, `web/hud.css` |
