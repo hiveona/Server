@@ -807,6 +807,86 @@
             return url ? el('img', { class: 'hud-skill-icon', src: url, alt: '', draggable: 'false' }) : null;
         };
         window.hudSkillIcon = skillIcon; // bot.js uses them too
+        // icons for the skills still to come, drawn for Wenmoor in the same 25x27 size as the game's skill icons
+        const NEW_ICON_COLOURS = { k: '#140e06', g: '#3d9a2a', G: '#7cd04a', d: '#24611a', b: '#6b4421', B: '#966230', n: '#462c14', s: '#9696a0', S: '#cdd0d7', D: '#5a5c64', w: '#b0783e', W: '#d6a05c', o: '#784e24', r: '#3c2814' };
+        const NEW_ICONS = {
+            farming: [
+                '.........................',
+                '...............kkkk......',
+                '.............kkGGGGk.....',
+                '............kGGGGGgk.....',
+                '...kkkk....kGGGGggdk.....',
+                '..kGGGGk...kGGgggddk.....',
+                '.kGGGgggk..kGgggdddk.....',
+                '.kGgggggdk.kgggddk.k.....',
+                '.kkgggggddkkgddkk........',
+                '...kkggdddkkgdk..........',
+                '.....kkkddkgdk...........',
+                '.......kkkkgdk...........',
+                '..........kgdk...........',
+                '..........kgdk...........',
+                '..........kgdk...........',
+                '.......kkkkgdkkkk........',
+                '.....kkBBBkgdkBBBkk......',
+                '....kBBBBBkgdkBBBBBk.....',
+                '...kBBbBBBBkkBBBbBBBk....',
+                '..kBBBBBBbBBBBBBBBbBBk...',
+                '..kbBBbBBBBBbBBBBBBBbk...',
+                '.kbbbbbbbbbbbbbbbbbbbbk..',
+                '.knbbnbbbbnbbbbnbbbnbbk..',
+                '.knnnnnnnnnnnnnnnnnnnnk..',
+                '..kkkkkkkkkkkkkkkkkkkk...',
+                '.........................',
+                '.........................'
+            ],
+            carpentry: [
+                '.........................',
+                '.........................',
+                '..kkkk...................',
+                '.kSSSSk..................',
+                '.kSsssDk.................',
+                '..kSsssDDk...............',
+                '...kSsssDk...............',
+                '....kSsssDDk.............',
+                '.....kSsssDk.............',
+                '......kSsssDDk...........',
+                '.......kSsssDk...........',
+                '........kSsssDDk.........',
+                '.........kSssDkWWk.......',
+                '..........kSDkWwwok......',
+                '...........kkWwwwok......',
+                '..........kkWwwwok.......',
+                '.kkkkkkkkkWwwwokkkkkkkk..',
+                'kWWWWWWWWkWwwokWWWWWWWWk.',
+                'kWwwwwwwwkkookwwwwwwwwok.',
+                'kWwwrwwwwwwkkwwwwwrwwwok.',
+                'kWwwwwwwwwwwwwwwwwwwwwok.',
+                'kWwwwwwwwwwwwwwwwwwwwwok.',
+                'kooooooooooooooooooooook.',
+                '.kkkkkkkkkkkkkkkkkkkkkk..',
+                '.........................',
+                '.........................',
+                '.........................'
+            ]
+        };
+        const newIconUrls = {};
+        const newSkillIcon = name => {
+            if (!newIconUrls[name]) {
+                const cv = el('canvas');
+                cv.width = 25;
+                cv.height = 27;
+                const ctx = cv.getContext('2d');
+                NEW_ICONS[name].forEach((row, y) =>
+                    [...row].forEach((c, x) => {
+                        if (c === '.') return;
+                        ctx.fillStyle = NEW_ICON_COLOURS[c];
+                        ctx.fillRect(x, y, 1, 1);
+                    })
+                );
+                newIconUrls[name] = cv.toDataURL();
+            }
+            return el('img', { class: 'hud-skill-icon', src: newIconUrls[name], alt: '', draggable: 'false' });
+        };
         const captureSkillIcons = () => {
             const ctx = source().getContext('2d', { willReadFrequently: true });
             if (!ctx) return false;
@@ -1220,7 +1300,7 @@
                 rows.push(el('h3', {}, group));
                 for (const [i, note, soon] of list) {
                     if (i === null) {
-                        rows.push(el('div', { class: 'hud-task hud-skill-row off' }, el('span', { class: 'hud-task-icon' }, icon('tasks')), el('span', { class: 'hud-task-text' }, el('b', {}, note), el('small', {}, soon))));
+                        rows.push(el('div', { class: 'hud-task hud-skill-row off' }, el('span', { class: 'hud-task-icon' }, newSkillIcon(note.toLowerCase())), el('span', { class: 'hud-task-text' }, el('b', {}, note), el('small', {}, soon))));
                         continue;
                     }
                     const level = base[i] ?? 1;
