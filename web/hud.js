@@ -621,7 +621,8 @@
         const FOG_DONE_KEY = 'singleplayer.fog.done';
         const FOG_CELL = 2; // tiles per fog cell
         const FOG_COLOUR = [20, 16, 11];
-        const fog = { w: 0, cells: null, regions: [], party: [] };
+        const LOCK_COLOUR = [70, 72, 78, 120]; // a grey veil over places an island project still has to open
+        const fog = { w: 0, cells: null, locked: null, locks: [], regions: [], party: [] };
         const fogCanvas = document.createElement('canvas');
         const fogCtx = fogCanvas.getContext('2d');
         // has anyone seen this island tile? (everything counts as seen until the world has the fog)
@@ -630,7 +631,19 @@
             const lx = x - island.originX;
             const lz = z - island.originZ;
             if (lx < 0 || lz < 0 || lx >= island.size || lz >= island.size) return true;
-            return fog.cells[Math.floor(lz / FOG_CELL) * fog.w + Math.floor(lx / FOG_CELL)] === 1;
+            const i = Math.floor(lz / FOG_CELL) * fog.w + Math.floor(lx / FOG_CELL);
+            return fog.cells[i] === 1 && !fog.locked?.[i];
+        };
+        // is this island tile behind a project that isn't built yet? (the lock, or null)
+        const fogLock = (x, z) => {
+            if (!fog.locked || !island) return null;
+            const lx = x - island.originX;
+            const lz = z - island.originZ;
+            if (lx < 0 || lz < 0 || lx >= island.size || lz >= island.size) return null;
+            if (!fog.locked[Math.floor(lz / FOG_CELL) * fog.w + Math.floor(lx / FOG_CELL)]) return null;
+            let best = null;
+            for (const l of fog.locks) if (!best || Math.hypot(l.x - x, l.z - z) < Math.hypot(best.x - x, best.z - z)) best = l;
+            return best;
         };
         const fogStart = () => {
             if (typeof window.singlePlayerFog !== 'function' || !island) return;
@@ -656,7 +669,7 @@
             if (window.singlePlayerWorldUp) send();
             else (window.singlePlayerReady || Promise.resolve()).then(send);
         };
-        // the fog picture: one pixel per cell, row 0 = north, dark where nobody has been
+        // the fog picture: one pixel per cell, row 0 = north, dark where nobody has been, grey where it's locked
         const paintFog = () => {
             const w = fog.w;
             fogCanvas.width = fogCanvas.height = w;
@@ -664,13 +677,25 @@
             for (let cz = 0; cz < w; cz++) {
                 for (let cx = 0; cx < w; cx++) {
                     const o = ((w - 1 - cz) * w + cx) * 4;
-                    img.data[o] = FOG_COLOUR[0];
-                    img.data[o + 1] = FOG_COLOUR[1];
-                    img.data[o + 2] = FOG_COLOUR[2];
-                    img.data[o + 3] = fog.cells[cz * w + cx] ? 0 : 255;
+                    const i = cz * w + cx;
+                    const c = fog.locked?.[i] ? LOCK_COLOUR : FOG_COLOUR;
+                    img.data[o] = c[0];
+                    img.data[o + 1] = c[1];
+                    img.data[o + 2] = c[2];
+                    img.data[o + 3] = fog.locked?.[i] ? LOCK_COLOUR[3] : fog.cells[i] ? 0 : 255;
                 }
             }
             fogCtx.putImageData(img, 0, 0);
+        };
+        const unpackCells = data => {
+            const cells = new Uint8Array(fog.w * fog.w);
+            try {
+                const bytes = Uint8Array.from(atob(data || ''), c => c.charCodeAt(0));
+                for (let i = 0; i < cells.length; i++) cells[i] = (bytes[i >> 3] >> (i & 7)) & 1;
+            } catch {
+                /* keep it dark */
+            }
+            return cells;
         };
         const packFog = () => {
             const bytes = new Uint8Array(Math.ceil(fog.cells.length / 8));
@@ -710,13 +735,10 @@
             if (!m || !island) return;
             if (m.kind === 'fog-all') {
                 fog.w = Math.ceil(island.size / FOG_CELL);
-                fog.cells = new Uint8Array(fog.w * fog.w);
-                try {
-                    const bytes = Uint8Array.from(atob(m.data || ''), c => c.charCodeAt(0));
-                    for (let i = 0; i < fog.cells.length; i++) fog.cells[i] = (bytes[i >> 3] >> (i & 7)) & 1;
-                } catch {
-                    /* keep it dark */
-                }
+                fog.cells = unpackCells(m.data);
+                fog.locked = m.locked ? unpackCells(m.locked) : null;
+                fog.locks = Array.isArray(m.locks) ? m.locks : [];
+                buildLockLabels();
                 paintFog();
                 store(FOG_KEY, packFog());
             } else if (m.kind === 'fog') {
@@ -845,6 +867,24 @@
             wmLegend.append(mmZoomButton); // the minimap's own zoom lives here now, off the minimap
             wmLegend.prepend(wmExplored);
         };
+        // places an island project opens: their name, what it takes, and a tap to the Island sheet
+        const wmLocks = [];
+        const buildLockLabels = () => {
+            for (const it of wmLocks) it.node.remove();
+            wmLocks.length = 0;
+            if (!island) return;
+            for (const l of fog.locks) {
+                const node = el('button', { class: 'hud-wm-lock', type: 'button' }, el('b', {}, '🔒 ' + l.name), el('small', {}, l.label));
+                node.addEventListener('click', e => {
+                    e.stopPropagation();
+                    setWorldMap(false);
+                    setTasks(true, 'island');
+                });
+                node.addEventListener('pointerdown', e => e.stopPropagation());
+                wmLayer.append(node);
+                wmLocks.push({ node, x: l.x - island.originX + 0.5, z: l.z - island.originZ + 0.5 });
+            }
+        };
         const updateExplored = () => {
             const regions = fog.regions || [];
             if (!fog.cells || !regions.length) {
@@ -881,7 +921,8 @@
         };
         const openTip = at => {
             tipAt = at;
-            wmTipName.textContent = at.name;
+            const lock = fogLock(Math.floor(at.x) + island.originX, Math.floor(at.z) + island.originZ);
+            wmTipName.textContent = lock && !at.name.includes('(locked)') ? `${at.name} · ${lock.label.toLowerCase()} first` : at.name;
             wmWalk.hidden = !canWalk() || !fogKnown(Math.floor(at.x) + island.originX, Math.floor(at.z) + island.originZ);
             wmTip.hidden = false;
             wmPin.hidden = !at.pin;
@@ -907,6 +948,8 @@
         // a name for a plain spot: the village it's in, or the kind of land
         const spotName = (x, z) => {
             const t = { x: Math.floor(x) + island.originX, z: Math.floor(z) + island.originZ };
+            const lock = fogLock(t.x, t.z);
+            if (lock) return `${lock.name} (locked)`;
             if (!fogKnown(t.x, t.z)) return 'unexplored land';
             for (const l of island.labels || []) if (Math.hypot(l.x - t.x, l.z - 20 - t.z) < 22) return l.name;
             const a = areaName(t);
@@ -953,8 +996,11 @@
             for (const it of wmIcons) {
                 const p = toView(it.x, it.z);
                 let show = p.x > -20 && p.y > -20 && p.x < wm.w + 20 && p.y < wm.h + 20;
-                // symbols and names only show once someone has been close enough to see them
-                if (show) show = fogKnown(Math.floor(it.x) + island.originX, Math.floor(it.label ? it.z - 20 : it.z) + island.originZ);
+                // symbols and names only show once someone has been close enough to see them; a locked place
+                // shows its symbols greyed (what's there to work towards), and its own label instead of a name
+                const lockAt = it.poi ? fogLock(Math.floor(it.x) + island.originX, Math.floor(it.z) + island.originZ) : null;
+                it.node.classList.toggle('locked', !!lockAt);
+                if (show && !lockAt) show = fogKnown(Math.floor(it.x) + island.originX, Math.floor(it.label ? it.z - 20 : it.z) + island.originZ);
                 if (show && it.poi) {
                     show = shown(it.poi.kind) && !placed.some(q => Math.abs(q.x - p.x) < gap && Math.abs(q.y - p.y) < gap);
                     if (show) placed.push(p);
@@ -974,6 +1020,11 @@
                 wmTip.style.left = wmPin.style.left = p.x + 'px';
                 wmTip.style.top = wmPin.style.top = p.y + 'px';
                 keepTipInView();
+            }
+            for (const it of wmLocks) {
+                const p = toView(it.x, it.z);
+                it.node.style.left = p.x + 'px';
+                it.node.style.top = p.y + 'px';
             }
             wmDest.hidden = !walkingTo;
             if (walkingTo) {

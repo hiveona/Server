@@ -2,6 +2,8 @@ import InvType from '#/cache/config/InvType.js';
 import ObjType from '#/cache/config/ObjType.js';
 import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import Player from '#/engine/entity/Player.js';
+import Island from '#/engine/Island.js';
+import { FOOTBRIDGE } from '#/engine/IslandData.js';
 import World from '#/engine/World.js';
 import { toDisplayName } from '#/util/JString.js';
 
@@ -15,12 +17,17 @@ import { toDisplayName } from '#/util/JString.js';
 // page keeps the revealed cells in localStorage, so it sends both when the game opens.
 // Until then nothing is fogged: known() is true everywhere.
 //
+// Places behind an island project (Saltwind islet, until the footbridge is built) are not fogged like the rest:
+// the page shows them greyed out with what it takes to open them, so you can see what you're working towards.
+// Nobody can see into them (or send a bot there) until they open; then they're ordinary fog to explore.
+//
 // Page commands (worker message { type: 'fog', cmd }):
 //   { type: 'load', originX, originZ, size, cell, areas, places, data, done, start }
 //       data: base64 bit-packed revealed cells (row 0 = south), done: names of regions already charted,
 //       start: { x, z, r } the camp to show on a brand new map
 // Replies (posted as { type: 'fog', reply }):
-//   { kind: 'fog-all', data, regions }      everything, after a load
+//   { kind: 'fog-all', data, regions, locked, locks }  everything, after a load or when a place opens
+//       locked: base64 bit-packed cells still behind a project, locks: [{ id, name, label, x, z }] those places
 //   { kind: 'fog', cells, party, regions? }  newly revealed cell indices since the last one, where everyone is
 //   { kind: 'fog-region', region, name, by, coins } a region was charted (region: its name in island.json)
 
@@ -32,7 +39,14 @@ const PEAK_RADIUS = 36; // ... standing on the mountains
 const CHARTED = 0.9; // share of a region's land that counts as all of it
 const REGION_COINS = 250;
 
-type Region = { name: string; total: number; seen: number; done: boolean };
+type Region = { name: string; total: number; seen: number; done: boolean; lock: number };
+
+// places that open with an island project (src/engine/Island.ts): the land round `at` that the sea cuts off, and the
+// project's own tiles (the footbridge's planks)
+// (its label on the map goes a little south of `at`, so it doesn't hide the place)
+const LOCKS: { id: string; name: string; label: string; at: number[]; tiles: number[][] }[] = [
+    { id: 'footbridge', name: 'Saltwind islet', label: 'Build the footbridge', at: FOOTBRIDGE.islet, tiles: FOOTBRIDGE.tiles }
+];
 
 class FogManager {
     private originX = 0;
@@ -43,6 +57,8 @@ class FogManager {
     private areaCell = 8;
     private areas = '';
     private regionOf: Int16Array | null = null; // region index per cell, -1 for sea
+    private lockOf: Int8Array | null = null; // LOCKS index per cell, -1 for none
+    private opened = ''; // which LOCKS are open, as last told to the page
     private regions: Region[] = [];
     private fresh: number[] = [];
     private regionsDirty = false;
@@ -62,7 +78,17 @@ class FogManager {
     // has anyone seen this tile? (true everywhere until the page has sent the island)
     known(x: number, z: number): boolean {
         const i = this.cellAt(x, z);
-        return i === -1 || this.revealed![i] === 1;
+        return i === -1 || (this.revealed![i] === 1 && !this.locked(i));
+    }
+
+    // is this cell behind a project that isn't built yet?
+    private locked(i: number): boolean {
+        const l = this.lockOf?.[i] ?? -1;
+        return l !== -1 && !Island.built(LOCKS[l].id);
+    }
+
+    private openKey(): string {
+        return LOCKS.map(l => (Island.built(l.id) ? 1 : 0)).join('');
     }
 
     private cellAt(x: number, z: number): number {
@@ -90,6 +116,8 @@ class FogManager {
             }
         }
         if (World.currentTick % 2 !== 0) return;
+        // a project was built: its place is ordinary fog now
+        if (this.revealed && this.openKey() !== this.opened) this.postAll();
         if (this.revealed) for (const p of World.players) if (p.isActive) this.revealAround(p);
         this.post();
     }
@@ -116,6 +144,7 @@ class FogManager {
         }
         if (keep) for (let i = 0; i < cells; i++) revealed[i] |= keep[i];
         this.revealed = revealed;
+        this.buildLocks();
         // a brand new map: the camp you start at is known, so there is a storage chest to go back to
         const start = cmd.start;
         if (!cmd.data && start && Number.isFinite(start.x) && Number.isFinite(start.z)) this.revealCircle(Number(start.x), Number(start.z), Math.min(64, Number(start.r) || 30), null);
@@ -123,20 +152,82 @@ class FogManager {
         this.fresh = [];
         for (const p of World.players) if (p.isActive) this.revealAround(p);
         this.fresh = [];
-        this.onReply?.({ kind: 'fog-all', data: this.pack(), regions: this.regionList() });
+        this.postAll();
+    }
+
+    private postAll(): void {
+        this.opened = this.openKey();
+        const locked = new Uint8Array(this.revealed!.length);
+        for (let i = 0; i < locked.length; i++) if (this.locked(i)) locked[i] = 1;
+        const locks = LOCKS.filter(l => !Island.built(l.id)).map(l => ({ id: l.id, name: l.name, label: l.label, x: l.at[0], z: l.at[1] - 24 }));
+        this.onReply?.({ kind: 'fog-all', data: this.pack(this.revealed!), regions: this.regionList(), locked: this.pack(locked), locks });
         this.regionsDirty = false;
+    }
+
+    // which cells each locked place covers: its land (in the island's 8-tile area cells, joined to `at` and
+    // one area cell of shore round it) and the project's own tiles
+    private buildLocks(): void {
+        const lockOf = new Int8Array(this.w * this.w).fill(-1);
+        const cols = Math.floor(this.size / this.areaCell);
+        const mark = (x: number, z: number, l: number) => {
+            const i = this.cellAt(x, z);
+            if (i !== -1 && lockOf[i] === -1) lockOf[i] = l;
+        };
+        LOCKS.forEach((lock, l) => {
+            const ax = Math.floor((lock.at[0] - this.originX) / this.areaCell);
+            const az = Math.floor((lock.at[1] - this.originZ) / this.areaCell);
+            if (ax < 0 || az < 0 || ax >= cols || az >= cols) return;
+            const land = new Set<number>([az * cols + ax]);
+            const todo = [az * cols + ax];
+            while (todo.length) {
+                const a = todo.pop()!;
+                const x = a % cols;
+                const z = Math.floor(a / cols);
+                for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
+                    const n = nz * cols + nx;
+                    if (nx < 0 || nz < 0 || nx >= cols || nz >= cols || land.has(n) || this.areas[n] === 's' || !this.areas[n]) continue;
+                    land.add(n);
+                    todo.push(n);
+                }
+            }
+            // its land and a rounded band of shore round it
+            const SHORE = 7;
+            for (const a of land) {
+                const x0 = this.originX + (a % cols) * this.areaCell;
+                const z0 = this.originZ + Math.floor(a / cols) * this.areaCell;
+                for (let z = z0 - SHORE; z < z0 + this.areaCell + SHORE; z += FOG_CELL) {
+                    for (let x = x0 - SHORE; x < x0 + this.areaCell + SHORE; x += FOG_CELL) {
+                        const dx = Math.max(0, x0 - x - 1, x + 1 - (x0 + this.areaCell));
+                        const dz = Math.max(0, z0 - z - 1, z + 1 - (z0 + this.areaCell));
+                        if (dx * dx + dz * dz <= SHORE * SHORE) mark(x, z, l);
+                    }
+                }
+            }
+            for (const [x, z] of lock.tiles) mark(x, z, l);
+        });
+        this.lockOf = lockOf;
     }
 
     // every land cell belongs to the nearest named place
     private buildRegions(places: any[], done: Set<string>): void {
         const list = places.filter(p => p && typeof p.name === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z));
-        this.regions = list.map(p => ({ name: String(p.name), total: 0, seen: 0, done: done.has(String(p.name)) }));
+        this.regions = list.map(p => ({ name: String(p.name), total: 0, seen: 0, done: done.has(String(p.name)), lock: -1 }));
+        // a locked place is a region of its own, listed once it opens
+        const lockRegion = LOCKS.map(l => this.regions.push({ name: l.name, total: 0, seen: 0, done: done.has(l.name), lock: LOCKS.indexOf(l) }) - 1);
         const regionOf = new Int16Array(this.w * this.w).fill(-1);
         for (let cz = 0; cz < this.w; cz++) {
             for (let cx = 0; cx < this.w; cx++) {
                 const x = this.originX + cx * FOG_CELL + 1;
                 const z = this.originZ + cz * FOG_CELL + 1;
                 if (!list.length || this.areaAt(x, z) === 's') continue;
+                const i = cz * this.w + cx;
+                const l = this.lockOf?.[i] ?? -1;
+                if (l !== -1) {
+                    regionOf[i] = lockRegion[l];
+                    this.regions[lockRegion[l]].total++;
+                    if (this.revealed![i]) this.regions[lockRegion[l]].seen++;
+                    continue;
+                }
                 let best = 0;
                 let bestD = Infinity;
                 for (let r = 0; r < list.length; r++) {
@@ -146,7 +237,6 @@ class FogManager {
                         best = r;
                     }
                 }
-                const i = cz * this.w + cx;
                 regionOf[i] = best;
                 this.regions[best].total++;
                 if (this.revealed![i]) this.regions[best].seen++;
@@ -176,7 +266,7 @@ class FogManager {
             for (let cx = Math.max(0, cx0 - r); cx <= Math.min(this.w - 1, cx0 + r); cx++) {
                 if ((cx + 0.5 - pcx) ** 2 + (cz + 0.5 - pcz) ** 2 > rr) continue;
                 const i = cz * this.w + cx;
-                if (revealed[i]) continue;
+                if (revealed[i] || this.locked(i)) continue;
                 revealed[i] = 1;
                 this.fresh.push(i);
                 const reg = this.regionOf?.[i] ?? -1;
@@ -205,7 +295,7 @@ class FogManager {
     }
 
     private regionList() {
-        return this.regions.filter(r => r.total >= 40).map(r => ({ name: r.name, pct: Math.min(100, Math.floor((100 * r.seen) / Math.max(1, r.total))), done: r.done }));
+        return this.regions.filter(r => r.total >= 40 && (r.lock === -1 || Island.built(LOCKS[r.lock].id))).map(r => ({ name: r.name, pct: Math.min(100, Math.floor((100 * r.seen) / Math.max(1, r.total))), done: r.done }));
     }
 
     // new cells and where everyone is, when either changed
@@ -228,8 +318,7 @@ class FogManager {
         this.onReply?.(msg);
     }
 
-    private pack(): string {
-        const revealed = this.revealed!;
+    private pack(revealed: Uint8Array): string {
         const bytes = new Uint8Array(Math.ceil(revealed.length / 8));
         for (let i = 0; i < revealed.length; i++) if (revealed[i]) bytes[i >> 3] |= 1 << (i & 7);
         let s = '';
