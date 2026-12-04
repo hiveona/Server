@@ -4,7 +4,6 @@ import WordEnc from '#/cache/wordenc/WordEnc.js';
 import World from '#/engine/World.js';
 import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
-import Colony from '#/engine/Colony.js';
 import Fog from '#/engine/Fog.js';
 import WorkerServer from '#/server/worker/WorkerServer.js';
 
@@ -33,8 +32,6 @@ AutoPlay.onStatus = status => self.postMessage({ type: 'bot', status });
 AutoPlay.onReply = reply => self.postMessage({ type: 'bot', reply });
 // party: several of your characters in this world, one played by the client
 Party.onReply = reply => self.postMessage({ type: 'party', reply });
-// colony work: priorities, storage targets, who is doing what
-Colony.onReply = reply => self.postMessage({ type: 'colony', reply });
 // fog of war: what has been seen of the island, and where your characters are
 Fog.onReply = reply => self.postMessage({ type: 'fog', reply });
 
@@ -50,10 +47,6 @@ self.onmessage = (e: MessageEvent) => {
     }
     if (e.data?.type === 'party') {
         Party.command(e.data.cmd);
-        return;
-    }
-    if (e.data?.type === 'colony') {
-        Colony.command(e.data.cmd);
         return;
     }
     if (e.data?.type === 'fog') {

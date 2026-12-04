@@ -104,7 +104,6 @@ import DbTableIndex from '#/cache/config/DbTableIndex.js';
 // last on purpose: AutoPlay uses the entity classes, so they must be loaded first
 import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
-import Colony from '#/engine/Colony.js';
 import Fog from '#/engine/Fog.js';
 import RareSpots from '#/engine/RareSpots.js';
 import NullClientSocket from '#/server/NullClientSocket.js';
@@ -400,7 +399,6 @@ class World {
 
             // switching characters (single-player party), then bot scripts, which act like client input
             Party.tick();
-            Colony.tick(); // survivors pick their own work from their priorities
             AutoPlay.tick();
             // fog of war: clear the map around everyone, tell the page
             Fog.tick();
@@ -669,7 +667,6 @@ class World {
                     if (player.userPath.length > 0 || player.opcalled) {
                         // a tap to walk or act stops any running bot script
                         AutoPlay.takeOver(player);
-                        Colony.takeOver(player);
 
                         if (player.delayed) {
                             player.unsetMapFlag();
