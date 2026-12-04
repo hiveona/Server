@@ -2,7 +2,7 @@
 name=Logs
 desc=A number of wooden logs.
 cost=4
-model=model_2800_obj
+model=model_logs_normal
 weight=3lb
 2dxof=3
 2dyof=66
