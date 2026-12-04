@@ -13,7 +13,8 @@ world runs in a Web Worker; there is no server. Deployed as a static site to Git
 - Bots (auto-play) never buy things, use only bag + bank, stop and say why when stuck, and never progress offline.
 - Only map squares 20-25 x 30-35 exist. `data/src/scripts/areas/`, `quests/` and `minigames/` hold only the leftover
   2004 scripts that live content still calls, plus configs other content refers to by name. Don't build on them.
-  Random events and clue scroll drops are switched off (they sent players to the old map).
+  Random events are removed (only configs other content names remain in `macro events/configs`) and clue scroll
+  drops are switched off (they sent players to the old map).
 - Music: one track per island map square (`music/configs/musicregion.dbrow`, triggers in `music/scripts/move.rs2`).
   A track's name is its file name in `data/src/songs/` (spaces become `_`).
 - Several threads work at once. Keep PRs small and don't reformat files you aren't changing.
