@@ -272,6 +272,7 @@ export const enum ScriptOpcode {
     LOC_PARAM, // official
     LOC_SHAPE,
     LOC_TYPE, // official
+    LOC_LIFETIME, // Wenmoor: ticks until a dynamic loc (a lit fire) goes away, -1 if it stays
 
     // Obj ops (3500-4000)
     OBJ_ADD = 3500, // official
@@ -717,6 +718,7 @@ export const ScriptOpcodeMap: Map<string, number> = new Map([
     ['LOC_PARAM', ScriptOpcode.LOC_PARAM],
     ['LOC_SHAPE', ScriptOpcode.LOC_SHAPE],
     ['LOC_TYPE', ScriptOpcode.LOC_TYPE],
+    ['LOC_LIFETIME', ScriptOpcode.LOC_LIFETIME],
     ['OBJ_ADD', ScriptOpcode.OBJ_ADD],
     ['OBJ_ADDALL', ScriptOpcode.OBJ_ADDALL],
     ['OBJ_FIND', ScriptOpcode.OBJ_FIND],

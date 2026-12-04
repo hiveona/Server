@@ -46,6 +46,7 @@ import ScriptProvider from '#/engine/script/ScriptProvider.js';
 import ScriptRunner from '#/engine/script/ScriptRunner.js';
 import ScriptState from '#/engine/script/ScriptState.js';
 import ServerTriggerType from '#/engine/script/ServerTriggerType.js';
+import { campfireXp } from '#/engine/Campfire.js';
 import World from '#/engine/World.js';
 import Packet from '#/io/Packet.js';
 import { ServerProtPriority } from '#/network/game/server/codec/ServerProtPriority.js';
@@ -1761,6 +1762,7 @@ export default class Player extends PathingEntity {
             return;
         }
         stat = PlayerStatRoute.get(stat) ?? stat;
+        xp = campfireXp(this, stat, xp); // +10% near a fire (Wenmoor)
 
         const multi = allowMulti ? Environment.NODE_XPRATE : 1;
         this.stats[stat] += xp * multi;

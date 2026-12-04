@@ -1,4 +1,5 @@
 // stdlib
+import { campfireTick } from '#/engine/Campfire.js';
 import fs from 'fs';
 import { Worker as NodeWorker } from 'worker_threads';
 
@@ -782,6 +783,9 @@ class World {
 
                 // - run energy
                 player.updateEnergy();
+
+                // - campfire warmth (Wenmoor)
+                campfireTick(player);
 
                 if ((player.masks & PlayerInfoProt.EXACT_MOVE) == 0) {
                     player.validateDistanceWalked();

@@ -13,6 +13,7 @@
     const VIEW = { x: 8, y: 11, w: 512, h: 334 };
     const SIDE = { x: 562, y: 231, w: 190, h: 261 };
     const MAP = { x: 598, y: 26, w: 120, h: 120 }; // just the map circle, without the old frame
+    const FIRE_VARP = 310; // wm_fire (data/src/pack/varp.pack): 0 no fire near, 1 a camp fire, else 1 + minutes left
     const COMPASS = { x: 557, y: 5, w: 36, h: 36 };
     const CHAT = { x: 8, y: 352, w: 505, h: 120 };
     const LAYOUT_KEY = 'hud.layout'; // old settings, cleared on start
@@ -453,7 +454,9 @@
         };
         const hp = stat('hp', 'heart');
         const run = stat('run', 'run');
-        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Health: open skills', onclick: () => openGroup('skills') }, hp, run));
+        // campfire warmth: a line under the bars while you stand near a fire (varp wm_fire, src/engine/Campfire.ts)
+        const fireLine = el('span', { class: 'hud-fire', hidden: '' }, '');
+        hud.append(el('button', { class: 'hud-status hud-glass', 'aria-label': 'Health: open skills', onclick: () => openGroup('skills') }, hp, run, fireLine));
         // the run bar is its own switch: tap it to run or walk (the client presses the Run tab's button for us)
         run.setAttribute('role', 'switch');
         run.setAttribute('aria-label', 'Run');
@@ -2482,6 +2485,13 @@
                 setRing(hp, lvl[3], base[3]);
             }
             setRing(run, client.energy ?? 0, 100);
+            const fire = client.varps?.[FIRE_VARP] || 0;
+            if (fire !== fireLine.shown) {
+                fireLine.shown = fire;
+                fireLine.hidden = fire === 0;
+                fireLine.textContent = fire === 1 ? '🔥 Warm · +10% XP' : '🔥 ' + (fire - 1) + ' min · +10% XP';
+                fireLine.title = 'Near a fire: health comes back and skills give +10% XP';
+            }
             const running = client.varps?.[173] === 1;
             if (run.classList.contains('off') === running) {
                 run.classList.toggle('off', !running);
