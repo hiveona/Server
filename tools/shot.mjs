@@ -9,7 +9,7 @@
 //   npm run shot -- --check                -> no screenshot, just pass/fail
 //
 // Options: --out FILE, --size portrait|landscape|desktop, --cmd "::cheat" (repeatable; typed into the
-// game like a player would), --eval "js" (repeatable; runs in the page), --wait MS (after commands),
+// game like a player would), --eval "js" (repeatable; runs in the page), --wait MS (after commands, before evals and the screenshot),
 // --scale N (device pixel ratio, default 1), --check, --timeout MS (login, default 90000).
 // Needs Playwright: preinstalled in Claude cloud sessions; elsewhere `npm i --no-save playwright && npx playwright install chromium`.
 import fs from 'fs';
@@ -76,10 +76,10 @@ try {
         await page.waitForTimeout(600);
         console.log('typed', cmd);
     }
+    await page.waitForTimeout(opt.wait);
     for (const js of opt.eval) {
         console.log('eval', js, '->', JSON.stringify(await page.evaluate(js)) ?? 'undefined');
     }
-    await page.waitForTimeout(opt.wait);
 
     if (!opt.check) {
         await page.screenshot({ path: opt.out });
