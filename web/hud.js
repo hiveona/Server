@@ -1910,7 +1910,7 @@
         // edge (or on a message box, which lets taps through), and the browser's "ghost" mouse click that follows a
         // touch, which lands on the game when the HUD element under the finger closed itself on touch.
         const GUARD_PX = 14;
-        const GUARDED = '.hud-talk, #hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
+        const GUARDED = '.hud-talk, #hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, .party-bar, .party-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
         function nearHud(x, y, selector = GUARDED) {
             for (const n of document.querySelectorAll(selector)) {
                 if (!n.getClientRects().length || n.closest('[hidden]')) continue; // (fixed elements have no offsetParent)
@@ -2301,6 +2301,11 @@
         let lastLv = null;
         let ingameSince = 0;
         let wasIn = false;
+        // after switching characters (party.js) the stats and bag change at once: don't show them as gains
+        window.hudResync = () => {
+            ingameSince = performance.now();
+            lastExp = null;
+        };
         const setRing = (row, value, max) => {
             const pct = max > 0 ? Math.max(0, Math.min(100, (value / max) * 100)) : 0;
             row.fill.style.width = pct + '%';
