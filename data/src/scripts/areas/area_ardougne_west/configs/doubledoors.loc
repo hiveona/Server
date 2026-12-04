@@ -1,20 +1,3 @@
-[ardougnewalldoor_left]
-name=Door
-desc=It's a door.
-model=model_loc_2048
-sharelight=yes
-occlude=yes
-op1=Open
-
-[ardougnewalldoor_right]
-name=Door
-desc=It's a door.
-model=model_loc_2048
-sharelight=yes
-occlude=yes
-mirror=yes
-op1=Open
-
 [w_ardougnedoubledoorl]
 name=Door
 model=model_loc_71

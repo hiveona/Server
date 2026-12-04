@@ -1,9 +1,3 @@
-[goal_gnomeball_game]
-name=Gnome goal
-desc=Aim for the goal!
-model=model_loc_2393
-active=yes
-
 [gate_gnomeball_game]
 name=Gate
 desc=A gate to the Gnomeball pitch.

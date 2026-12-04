@@ -12,9 +12,8 @@ if (p_finduid(uid) = true) {
     inv_clear(inv);
     inv_clear(worn);
 
-    p_teleport(0_48_48_22_35);
+    p_teleport(0_23_33_0_0);
 
-    ~reset_all_quests;
     %cat_growth = 0;
     %follower_obj = null;
     %follower_uid = null;

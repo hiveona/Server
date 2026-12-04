@@ -71,10 +71,8 @@ export async function packServer() {
     try {
         child_process.execSync(`"${Environment.BUILD_JAVA_PATH}" -jar RuneScriptCompiler.jar`, { stdio: 'inherit' });
     } catch (_err) {
-        // console.error(err);
-        if (parentPort) {
-            throw new Error('Failed to compile scripts.');
-        }
+        // the compiler already printed the errors; never carry on with a missing or old script.dat
+        throw new Error('Failed to compile scripts.');
     }
 
     if (parentPort) {

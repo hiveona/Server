@@ -52,20 +52,6 @@ recol1s=4194
 recol1d=5218
 
 // way too big
-[treestump2_big]
-name=Tree stump
-desc=This tree has been cut down.
-model=model_loc_1342
-width=2
-length=2
-resizex=448
-resizey=448
-resizez=448
-mapscene=6
-recol1s=4194
-recol1d=5218
-
-// too big, wide. looks dead
 [deadtree1_large_stump]
 name=Tree stump
 desc=This tree has been cut down.
@@ -107,20 +93,6 @@ recol2s=7330
 recol2d=13602
 
 //looks like 2x2 dead tree, but weird angle
-[deadtree1_small_stump]
-name=Tree stump
-desc=This tree has been cut down.
-model=model_loc_1347
-width=2
-length=2
-resizex=80
-resizey=80
-resizez=80
-mapscene=6
-recol1s=7330
-recol1d=4194
-
-// 1x1?
 [deadtree2_stump]
 name=Tree stump
 desc=This tree has been cut down.
@@ -160,13 +132,6 @@ length=2
 name=Tree stump
 desc=This tree has been cut down.
 model=model_loc_1355
-width=3
-length=3
-
-[oaktree_stump]
-name=Tree stump
-desc=This tree has been cut down.
-model=model_loc_1356
 width=3
 length=3
 

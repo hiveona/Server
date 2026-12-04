@@ -8,7 +8,7 @@
     "#tools/*": "./tools/*"
   },
   "scripts": {
-    "build": "tsx tools/pack/Build.ts",
+    "build": "tsx tools/pack/Clean.ts && tsx tools/pack/Build.ts",
     "clean": "tsx tools/pack/Clean.ts",
     "db:migrate": "prisma migrate deploy --schema prisma/multiworld/schema.prisma",
     "db:reset": "prisma migrate reset --force --schema prisma/multiworld/schema.prisma",
@@ -27,8 +27,12 @@
     "sqlite:reset": "prisma migrate reset --force --schema prisma/singleworld/schema.prisma",
     "sqlite:schema": "prisma migrate dev --schema prisma/singleworld/schema.prisma",
     "start": "npm i && tsx src/app.ts",
-    "build:web": "tsx web/build.ts",
-    "worldgen": "tsx tools/worldgen/Generate.ts"
+    "build:web": "npm run build:client && tsx web/build.ts",
+    "worldgen": "tsx tools/worldgen/Generate.ts",
+    "build:client": "cd webclient && bun install && bun run build && cp out/client.js ../public/client/client.js",
+    "shot": "node tools/shot.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm run lint"
   },
   "lint-staged": {
     "*.{js,ts}": [
