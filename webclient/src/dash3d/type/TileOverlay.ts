@@ -57,11 +57,18 @@ export default class TileOverlay {
     readonly triangleVertexB: Int32Array;
     readonly triangleVertexC: Int32Array;
     readonly triangleTextureIds: Int32Array | null;
+    readonly vertexUnderlayColor: Int32Array; // custom: the ground colour under each vertex, for the GPU renderer's soft shorelines
     readonly flat: boolean;
     readonly shape: number;
     readonly shapeAngle: number;
     readonly backgroundRgb: number;
     readonly foregroundRgb: number;
+    // custom: GPU renderer. Which triangles show the ground under the overlay, and the smooth ground colour
+    // at the tile corners (see TileUnderlay.smooth)
+    readonly triangleUnderlay: Uint8Array;
+    readonly sceneX: number;
+    readonly sceneZ: number;
+    smooth: Float32Array | null = null;
 
     constructor(
         tileX: number,
@@ -100,6 +107,8 @@ export default class TileOverlay {
 
         const sceneX: number = tileX * TileOverlay.FULL_SQUARE;
         const sceneZ: number = tileZ * TileOverlay.FULL_SQUARE;
+        this.sceneX = sceneX;
+        this.sceneZ = sceneZ;
 
         for (let v: number = 0; v < vertexCount; v++) {
             let type: number = points[v];
@@ -226,10 +235,12 @@ export default class TileOverlay {
             primaryColors[v] = color1;
             secondaryColors[v] = color2;
         }
+        this.vertexUnderlayColor = primaryColors;
 
         const paths: Int8Array = TileOverlay.SHAPE_PATHS[shape];
         const triangleCount: number = (paths.length / 4) | 0;
         this.triangleVertexA = new Int32Array(triangleCount);
+        this.triangleUnderlay = new Uint8Array(triangleCount);
         this.triangleVertexB = new Int32Array(triangleCount);
         this.triangleVertexC = new Int32Array(triangleCount);
         this.triangleColorA = new Int32Array(triangleCount);
@@ -267,6 +278,7 @@ export default class TileOverlay {
             this.triangleVertexC[t] = c;
 
             if (color === 0) {
+                this.triangleUnderlay[t] = 1;
                 this.triangleColorA[t] = primaryColors[a];
                 this.triangleColorB[t] = primaryColors[b];
                 this.triangleColorC[t] = primaryColors[c];

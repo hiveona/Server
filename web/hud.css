@@ -3270,7 +3270,7 @@ p.hud-skill-info {
     margin: 0 0 10px;
 }
 
-/* fog of war: dark where none of your characters has been yet (src/engine/Fog.ts) */
+/* locked areas: a grey veil until an island project opens them (src/engine/Fog.ts) */
 .hud-wm-fog {
     position: absolute;
     left: 0;
@@ -3346,77 +3346,6 @@ p.hud-skill-info {
 #hud .hud-mm-icons .hud-mm-member.far {
     opacity: 0.8;
     transform: scale(0.85);
-}
-
-/* explored share and the region list */
-#hud .hud-wm-explored {
-    color: var(--accent);
-}
-
-#hud .hud-wm-explored[hidden],
-.hud-wm-regions[hidden] {
-    display: none;
-}
-
-.hud-wm-regions {
-    position: absolute;
-    left: 8px;
-    top: 8px;
-    width: min(300px, calc(100% - 16px));
-    max-height: calc(100% - 16px);
-    overflow-y: auto;
-    padding: 10px 12px;
-    box-sizing: border-box;
-    background: var(--stone, #2a241c);
-    box-shadow: var(--bevel);
-    z-index: 3;
-}
-
-.hud-wm-regions h3 {
-    margin: 0 0 4px;
-    font-size: 14px;
-    color: var(--accent);
-}
-
-.hud-wm-region {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 70px 54px;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 0;
-    font-size: 13px;
-}
-
-.hud-wm-region span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.hud-wm-region b {
-    text-align: right;
-    font-weight: 600;
-}
-
-.hud-wm-region.done b {
-    color: #9be36b;
-}
-
-.hud-wm-regionbar {
-    display: block;
-    height: 6px;
-    background: var(--slot, #15110c);
-    box-shadow: var(--sunk);
-}
-
-.hud-wm-regionbar i {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-}
-
-.hud-wm-region.done .hud-wm-regionbar i {
-    background: #9be36b;
 }
 
 .hud-level .hud-level-icon {
@@ -3686,4 +3615,472 @@ p.hud-skill-info {
     background: var(--stone);
     color: var(--muted);
     box-shadow: var(--sunk);
+}
+
+/* ---------- station make menu: tap a furnace, anvil, wheel, kiln or fire ---------- */
+.hud-station {
+    position: absolute;
+    left: var(--l);
+    right: var(--r);
+    bottom: calc(var(--b) + var(--dock-h));
+    max-height: 62%;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px 12px;
+    box-sizing: border-box;
+    font-variant-ligatures: none; /* the pixel font draws "fi" as a broken ligature */
+}
+
+#hud:not(.portrait) .hud-station {
+    left: 50%;
+    right: auto;
+    bottom: var(--b);
+    width: min(600px, calc(100% - var(--rail) - 2 * var(--l)));
+    max-height: 80%;
+    transform: translateX(-50%);
+}
+
+.hud-station .hud-panel-head {
+    gap: 8px;
+}
+
+.hud-station .hud-panel-head h2 {
+    flex: 1;
+}
+
+.hud-station-seg button {
+    min-width: 40px;
+}
+
+.hud-station-list {
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.hud-station-list h3 {
+    margin: 10px 0 4px;
+    font-size: 14px;
+    color: var(--accent);
+}
+
+.hud-station-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 8px;
+    margin-top: 6px;
+}
+
+#hud .hud-station-tile {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 3px;
+    padding: 8px 4px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font-size: 13px;
+    text-align: center;
+}
+
+#hud .hud-station-tile > .hud-item-icon {
+    width: 44px;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+.hud-station-tile b {
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.hud-station-tile small {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.hud-station-tile small.why {
+    color: #e0736a;
+}
+
+#hud .hud-station-tile.off > .hud-item-icon,
+#hud .hud-station-tile.off b {
+    opacity: 0.45;
+    filter: grayscale(1);
+}
+
+.hud-station-needs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 6px;
+}
+
+.hud-station-need {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    color: #e0736a;
+}
+
+.hud-station-need.ok {
+    color: var(--muted);
+}
+
+#hud .hud-station-need .hud-item-icon {
+    width: 20px;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+#hud.station-open .hud-chatbar {
+    display: none;
+}
+
+#hud .hud-station-later {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/* ---------- Portrait layout: no Menu. A bar of five buttons along the bottom, the party's cards just above it
+   (party.css), the next island project along the top, and a small map button with the area name instead of the
+   round minimap. Landscape keeps Bag + Menu and the minimap. ---------- */
+#hud .hud-bar-btn,
+.hud-mapbtn-wrap,
+.hud-goal {
+    display: none;
+}
+
+#hud.portrait {
+    --bar-h: 54px;
+    --dock-h: calc(var(--bar-h) + 10px);
+}
+
+#hud.portrait .hud-more-btn,
+#hud.portrait .hud-mapwrap,
+#hud.portrait .hud-more {
+    display: none !important;
+}
+
+#hud.portrait .hud-dock,
+#hud.portrait.panel-open .hud-dock,
+#hud.portrait.more-open .hud-dock,
+#hud.portrait.tasks-open .hud-dock {
+    left: var(--l);
+    right: var(--r);
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    align-items: stretch;
+}
+
+#hud.portrait .hud-dock .hud-tab,
+#hud.portrait .hud-dock .hud-tab[data-group='bag'],
+#hud.portrait .hud-dock .hud-bar-btn {
+    width: auto;
+    height: var(--bar-h);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 0;
+}
+
+#hud.portrait .hud-dock .hud-more-btn {
+    display: none;
+}
+
+#hud.portrait .hud-dock .hud-tab > span {
+    display: block;
+    font-size: 11px;
+    line-height: 1;
+}
+
+#hud.portrait .hud-dock .hud-tab svg.hud-px,
+#hud.portrait .hud-dock .hud-tab[data-group='bag'] svg.hud-px {
+    width: 24px;
+    height: 24px;
+}
+
+#hud.portrait .hud-dock .hud-tab.on > span {
+    color: var(--accent);
+}
+
+/* map button: compass N on its rim, the area you're in underneath */
+#hud.portrait .hud-mapbtn-wrap {
+    position: absolute;
+    right: var(--r);
+    top: max(12px, env(safe-area-inset-top));
+    width: 66px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+}
+
+#hud .hud-mapbtn {
+    position: relative;
+    width: 52px;
+    height: 52px;
+    display: grid;
+    place-items: center;
+    border: none;
+    padding: 0;
+    background: var(--stone);
+    box-shadow: var(--panel-edge), var(--bevel);
+    color: var(--ink);
+    cursor: pointer;
+}
+
+#hud .hud-mapbtn svg.hud-px {
+    width: 24px;
+    height: 24px;
+}
+
+#hud .hud-mapbtn-n {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 12px;
+    margin: -8px 0 0 -6px;
+    text-align: center;
+    color: #ff5a4a;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 16px;
+    text-shadow:
+        1px 1px 0 #000,
+        -1px -1px 0 #000,
+        1px -1px 0 #000,
+        -1px 1px 0 #000;
+    transform: rotate(var(--north)) translateY(-30px) rotate(calc(-1 * var(--north)));
+    pointer-events: none;
+}
+
+#hud .hud-mapbtn-name {
+    max-width: 76px;
+    font-size: 11px;
+    line-height: 1.1;
+    text-align: center;
+    color: var(--ink);
+    text-shadow:
+        1px 1px 0 #000,
+        -1px 0 0 #000,
+        0 -1px 0 #000;
+    pointer-events: none;
+}
+
+/* the next island project: name, how far along, what it still needs; Put in when you have some */
+#hud.portrait .hud-goal:not([hidden]) {
+    display: block;
+    position: absolute;
+    left: calc(var(--l) + 124px);
+    right: calc(var(--r) + 74px);
+    top: max(12px, env(safe-area-inset-top));
+    background: var(--stone);
+    box-shadow: var(--panel-edge), var(--bevel);
+}
+
+#hud .hud-goal-open {
+    width: 100%;
+    display: grid;
+    gap: 3px;
+    padding: 6px 8px 7px;
+    border: none;
+    background: none;
+    color: var(--ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+
+#hud .hud-goal-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+}
+
+#hud .hud-goal-top small {
+    font-size: 10px;
+    color: var(--muted);
+}
+
+#hud .hud-goal-top b {
+    font-size: 11px;
+    color: var(--accent);
+}
+
+#hud .hud-goal-name {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#hud .hud-goal-bar {
+    position: relative;
+    height: 8px;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+}
+
+#hud .hud-goal-bar i {
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    bottom: 2px;
+    max-width: calc(100% - 4px);
+    background: var(--on-hi);
+}
+
+#hud .hud-goal-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    min-height: 18px;
+    padding-right: 52px;
+    font-size: 11px;
+}
+
+#hud .hud-goal-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+}
+
+#hud .hud-goal-chip .hud-item-icon {
+    width: 20px;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+#hud .hud-goal-chip.ok {
+    color: #9fe07a;
+}
+
+#hud .hud-goal-chip.done {
+    color: var(--muted);
+}
+
+#hud .hud-goal-give {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    padding: 3px 7px;
+    border: none;
+    background: var(--on-hi);
+    box-shadow: var(--panel-edge);
+    color: #1a1208;
+    font: inherit;
+    font-size: 11px;
+    cursor: pointer;
+}
+
+#hud.world-open .hud-goal,
+#hud.world-open .hud-mapbtn-wrap,
+#hud.window-open .hud-goal,
+#hud.window-open .hud-mapbtn-wrap {
+    display: none !important;
+}
+
+/* messages and new items float up above the party's cards */
+#hud.portrait .hud-chatbar {
+    bottom: calc(var(--b) + var(--dock-h) + var(--party-h, 0px));
+    max-width: calc(100% - var(--l) - var(--r));
+}
+
+#hud.portrait .hud-loot {
+    bottom: calc(var(--b) + var(--dock-h) + var(--party-h, 0px) + 44px);
+}
+
+/* the running script's strip: the party card shows it now (Stop is in "what next?") */
+html.hud-on .bot.in-hud.portrait-cards .bot-paint {
+    display: none !important;
+}
+
+/* "what next?": the best task per skill, what's missing, what unlocks next */
+#hud .hud-pick-now {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0 0 6px;
+    padding: 8px 10px;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    font-size: 13px;
+}
+
+#hud .hud-pick-now b {
+    color: var(--accent);
+}
+
+#hud .hud-pick-stop,
+#hud .hud-pick-more {
+    border: none;
+    padding: 6px 12px;
+    background: var(--stone-raised);
+    box-shadow: var(--panel-edge), var(--bevel);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#hud .hud-pick-why {
+    margin: 0 0 6px;
+    color: #ff9a80;
+    font-size: 12px;
+}
+
+#hud .hud-pick-row.best {
+    box-shadow:
+        var(--panel-edge),
+        var(--bevel),
+        0 0 0 3px var(--accent);
+}
+
+#hud .hud-pick-tag {
+    margin-left: 6px;
+    padding: 0 4px;
+    background: var(--accent);
+    color: #1a1208;
+    font-size: 10px;
+    font-weight: 400;
+    text-shadow: none;
+    white-space: nowrap;
+}
+
+#hud .hud-pick-next {
+    margin: 8px 2px 0;
+    font-size: 12px;
+    color: var(--muted);
+}
+
+#hud .hud-pick-next b {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+#hud .hud-pick-foot {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+#hud .hud-pick-foot .hud-pick-more {
+    flex: 1;
 }

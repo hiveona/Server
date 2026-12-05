@@ -1,3 +1,5 @@
+import FloType from '#/config/FloType.js';
+
 import Pix3D from '#/graphics/Pix3D.js';
 
 import type Model from '#/graphics/Model.js';
@@ -35,7 +37,11 @@ type Entry = {
 
 type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number };
 
+const WATER = 1; // the water texture (texture.pack); tiles drawn with it get the animated water below
+const SPOTS = 16; // fishing spots the water shader can show at once
 const NEAR = 50;
+const DETAIL_TILES = 4; // the ground detail texture repeats every 4 tiles
+const GROUND = -2; // texture layer marking smooth ground, which gets the detail texture
 const FAR = 14000; // covers the software far plane at the longest view distance and zoom (Pix3D.farZ)
 
 const VERT = `#version 300 es
@@ -46,9 +52,12 @@ uniform vec2 u_yaw;   // model yaw: sin, cos
 uniform vec3 u_off;   // model position relative to the camera
 uniform vec4 u_cam;   // camera: sin yaw, cos yaw, sin pitch, cos pitch
 uniform vec2 u_proj;  // focal length over half the view size
+uniform vec3 u_eye;   // camera position in the scene (terrain only, for the water)
 out vec4 v_col;
 out vec3 v_uvt;
 out float v_dist;
+out vec2 v_tile; // position in tiles from the scene's corner
+out float v_y;   // height (y down)
 void main() {
     vec3 p = vec3(a_pos.z * u_yaw.x + a_pos.x * u_yaw.y, a_pos.y, a_pos.z * u_yaw.y - a_pos.x * u_yaw.x) + u_off;
     float xv = p.z * u_cam.x + p.x * u_cam.y;
@@ -61,15 +70,27 @@ void main() {
     v_col = a_col;
     v_uvt = a_uvt;
     v_dist = length(p.xz); // the software draw distance is counted from the camera's tile, along the ground
+    v_tile = (p.xz + u_eye.xz) / 128.0;
+    v_y = p.y + u_eye.y;
 }`;
 
 const FRAG = `#version 300 es
-precision mediump float;
+precision highp float;
 precision mediump sampler2DArray;
+precision highp sampler2D;
 in vec4 v_col;
 in vec3 v_uvt;
 in float v_dist;
+in vec2 v_tile;
+in float v_y;
 uniform sampler2DArray u_tex;
+uniform sampler2D u_water; // per tile: signed distance to the shoreline in tiles (+ out at sea), water height
+uniform float u_terrain;   // 1 while drawing the ground
+uniform float u_time;      // seconds
+uniform float u_sea;       // sea level (rivers and lakes sit higher)
+uniform vec2 u_spots[${SPOTS}]; // fishing spots, in tiles
+uniform int u_spotCount;
+uniform sampler2D u_detail;
 uniform vec3 u_fog;
 uniform vec2 u_fogRange;
 uniform float u_night;
@@ -84,12 +105,90 @@ vec3 grade(vec3 c, float k) {
     return c * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), k);
 }
 
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// distance to the shore (tiles, smooth between tile centres) and the water height there
+vec2 waterAt(vec2 t) {
+    ivec2 m = textureSize(u_water, 0) - 1;
+    vec2 q = t - 0.5;
+    ivec2 i = ivec2(floor(q));
+    vec2 f = fract(q);
+    vec2 a = texelFetch(u_water, clamp(i, ivec2(0), m), 0).rg;
+    vec2 b = texelFetch(u_water, clamp(i + ivec2(1, 0), ivec2(0), m), 0).rg;
+    vec2 c = texelFetch(u_water, clamp(i + ivec2(0, 1), ivec2(0), m), 0).rg;
+    vec2 d = texelFetch(u_water, clamp(i + ivec2(1, 1), ivec2(0), m), 0).rg;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Water: lighter in the shallows, slow ripples, a few glints of sun, foam along the shore and
+// small waves rolling in. 'd' is the distance out from the shore, 'edge' the same with the
+// waterline's wobble.
+vec3 water(float d, float edge, float fresh) {
+    vec2 p = v_tile;
+    float t = u_time;
+    vec3 shallow = mix(vec3(0.34, 0.62, 0.6), vec3(0.3, 0.52, 0.5), fresh);
+    vec3 deep = mix(vec3(0.13, 0.31, 0.47), vec3(0.15, 0.32, 0.38), fresh);
+    vec3 col = mix(shallow, deep, smoothstep(0.2, 5.0, d));
+    float n1 = noise(p * 1.3 + vec2(t * 0.16, t * 0.06));
+    float n2 = noise(p * 2.6 + vec2(-t * 0.10, t * 0.14));
+    float n = (n1 + n2) * 0.5;
+    col *= 0.9 + 0.2 * n;
+    float glint = smoothstep(0.78, 0.86, noise(p * 7.0 + vec2(t * 0.35, -t * 0.25)) * n2 * 1.25);
+    col += vec3(0.3, 0.3, 0.26) * glint * (1.0 - u_night);
+    float wave = smoothstep(0.75, 0.97, sin(d * 3.2 + t * 1.4 + n1 * 2.5)) * (1.0 - smoothstep(0.3, 2.0, d)) * smoothstep(0.35, 0.65, n2);
+    float foam = max(1.0 - smoothstep(0.0, 0.22, edge), wave * 0.7);
+    // fishing spots: a dark patch of fish, rings spreading out and bubbles breaking the surface
+    for (int i = 0; i < ${SPOTS}; i++) {
+        if (i >= u_spotCount) break;
+        float r = length(p - u_spots[i]);
+        if (r > 1.6) continue;
+        col *= 1.0 - 0.3 * smoothstep(0.7, 0.1, r);
+        float ring = pow(0.5 + 0.5 * cos((r * 2.2 - t * 0.9) * 6.2832), 10.0) * smoothstep(1.5, 0.35, r) * smoothstep(0.08, 0.3, r);
+        float bubbles = smoothstep(0.62, 0.72, noise(p * 10.0 + vec2(t * 1.1, -t * 0.8))) * smoothstep(0.55, 0.15, r);
+        foam = max(foam, max(ring * 0.9, bubbles));
+    }
+    return mix(col, vec3(0.9, 0.95, 0.93), foam * 0.85);
+}
+
 void main() {
     vec3 c = v_col.rgb;
-    if (v_uvt.z >= 0.0) {
+    bool wet = false; // drawn as water or shore ground here, not with its texture
+    if (u_terrain > 0.5) {
+        bool isWater = abs(v_uvt.z - ${WATER}.0) < 0.5;
+        vec2 w = waterAt(v_tile);
+        // the waterline sits a little up the bank, wobbles, and laps in and out
+        float lap = (noise(v_tile * 1.7 + u_time * 0.05) - 0.5) * 0.3 + sin(u_time * 1.2 + noise(v_tile * 0.6) * 6.28) * 0.07;
+        float rise = max(w.y - v_y, 0.0);
+        float edge = w.x + 0.3 + lap - rise / 150.0;
+        // water that knows the ground under it (u = 2) is drawn as ground landward of the waterline
+        bool ground = !isWater || v_uvt.x > 1.5;
+        if (edge > 0.0 || !ground) {
+            // foam along the waterline (or right at the water's edge, for water that can't move it)
+            float foamAt = ground ? edge : min(edge, w.x + 0.1 + lap * 0.5);
+            c = water(max(w.x, 0.0), foamAt, smoothstep(20.0, 36.0, u_sea - w.y));
+        } else {
+            c *= mix(1.0, 0.8, smoothstep(-0.5, 0.0, edge)); // wet ground just above the waterline
+        }
+        wet = isWater || edge > 0.0;
+    }
+    if (!wet && v_uvt.z >= 0.0) {
         vec4 t = texture(u_tex, v_uvt);
         if (t.a < 0.5) discard; // see-through texels (fences, leaves)
         c *= t.rgb;
+    } else if (!wet && v_uvt.z < -1.5) {
+        // ground: an original grass/soil detail texture over the smooth colour, fading out with distance
+        vec2 d = texture(u_detail, v_uvt.xy).rg;
+        float k = 1.0 - smoothstep(1400.0, 3600.0, v_dist);
+        c *= mix(vec3(1.0), vec3(0.8 + 0.4 * d.r) * vec3(1.0 + 0.12 * (d.g - 0.5), 1.0, 1.0 - 0.2 * (d.g - 0.5)), k);
     }
     c = grade(c, u_grade);
     float lum = dot(c, vec3(0.299, 0.587, 0.114));
@@ -263,6 +362,63 @@ export default class GpuWorld {
         this.terrainCount++;
     }
 
+    // custom: smooth ground. Hue, saturation, lightness (0..1) to the client's colours, as Pix3D.setBrightness
+    // builds its palette, but without rounding to the palette's steps.
+    private static hsl(h: number, s: number, l: number): number {
+        let r: number = l;
+        let g: number = l;
+        let b: number = l;
+        if (s !== 0) {
+            const q: number = l < 0.5 ? l * (s + 1) : l + s - l * s;
+            const p: number = l * 2 - q;
+            const ch = (t: number): number => {
+                if (t < 0) t += 1;
+                if (t > 1) t -= 1;
+                if (t * 6 < 1) return p + (q - p) * 6 * t;
+                if (t * 2 < 1) return q;
+                if (t * 3 < 2) return p + (q - p) * (2 / 3 - t) * 6;
+                return p;
+            };
+            r = ch(h + 1 / 3);
+            g = ch(h);
+            b = ch(h - 1 / 3);
+        }
+        const gamma: number = Pix3D.gamma;
+        const k = (c: number): number => Math.min(255, (Math.pow(c, gamma) * 256) | 0);
+        return 0xff000000 | (k(b) << 16) | (k(g) << 8) | k(r);
+    }
+
+    // the four corner colours (SW, SE, NE, NW) of a smooth tile, cached until the brightness changes
+    private static smoothCache: WeakMap<Float32Array, { gamma: number; rgb: Uint32Array }> = new WeakMap();
+
+    private static smoothCorners(smooth: Float32Array): Uint32Array {
+        let c = this.smoothCache.get(smooth);
+        if (!c || c.gamma !== Pix3D.gamma) {
+            const rgb: Uint32Array = new Uint32Array(4);
+            for (let i: number = 0; i < 4; i++) {
+                rgb[i] = this.hsl(smooth[i * 3], smooth[i * 3 + 1], smooth[i * 3 + 2]);
+            }
+            c = { gamma: Pix3D.gamma, rgb };
+            this.smoothCache.set(smooth, c);
+        }
+        return c.rgb;
+    }
+
+    // blends the four corner colours at a point in the tile (fx, fz from 0 to 1, west to east, south to north)
+    private static bilerp(rgb: Uint32Array, fx: number, fz: number): number {
+        let out: number = 0xff000000;
+        for (let shift: number = 0; shift < 24; shift += 8) {
+            const sw: number = (rgb[0] >>> shift) & 0xff;
+            const se: number = (rgb[1] >>> shift) & 0xff;
+            const ne: number = (rgb[2] >>> shift) & 0xff;
+            const nw: number = (rgb[3] >>> shift) & 0xff;
+            const s: number = sw + (se - sw) * fx;
+            const n: number = nw + (ne - nw) * fx;
+            out |= Math.round(s + (n - s) * fz) << shift;
+        }
+        return out >>> 0;
+    }
+
     static addUnderlay(underlay: TileUnderlay, heights: Int32Array[], tileX: number, tileZ: number): void {
         const x0: number = tileX << 7;
         const z0: number = tileZ << 7;
@@ -275,6 +431,48 @@ export default class GpuWorld {
         const tex: number = underlay.textureId;
         const col = (c: number): number => (tex === -1 ? this.rgb(c) : this.textured(tex, c));
         const layer: number = this.hasTexture(tex) ? tex : -1;
+
+        // Water carries the ground colour under it instead (u = 2 says so), so the shader can draw
+        // ground wherever its smooth waterline says the shore is.
+        const ground: Int32Array | null = underlay.ground;
+        if (tex === WATER && ground) {
+            const [sw, se, ne, nw] = [this.rgb(ground[0]), this.rgb(ground[1]), this.rgb(ground[2]), this.rgb(ground[3])];
+            this.vertex(x1, yNE, z1, ne, 2, 0, layer);
+            this.vertex(x0, yNW, z1, nw, 2, 0, layer);
+            this.vertex(x1, ySE, z0, se, 2, 0, layer);
+            this.vertex(x0, ySW, z0, sw, 2, 0, layer);
+            this.vertex(x1, ySE, z0, se, 2, 0, layer);
+            this.vertex(x0, yNW, z1, nw, 2, 0, layer);
+            return;
+        }
+
+        if (tex === -1 && underlay.smooth && underlay.northeastColor !== 12345678) {
+            const c: Uint32Array = this.smoothCorners(underlay.smooth);
+            // detail texture coordinates: one repeat every DETAIL_TILES tiles
+            const u0: number = (tileX % DETAIL_TILES) / DETAIL_TILES;
+            const v0: number = (tileZ % DETAIL_TILES) / DETAIL_TILES;
+            const u1: number = u0 + 1 / DETAIL_TILES;
+            const v1: number = v0 + 1 / DETAIL_TILES;
+            // split the square along whichever diagonal has the closer colours, so it doesn't show as a diamond
+            const d1: number = this.diff(c[0], c[2]);
+            const d2: number = this.diff(c[1], c[3]);
+            if (d1 <= d2) {
+                this.vertex(x0, ySW, z0, c[0], u0, v0, GROUND);
+                this.vertex(x1, ySE, z0, c[1], u1, v0, GROUND);
+                this.vertex(x1, yNE, z1, c[2], u1, v1, GROUND);
+                this.vertex(x0, ySW, z0, c[0], u0, v0, GROUND);
+                this.vertex(x1, yNE, z1, c[2], u1, v1, GROUND);
+                this.vertex(x0, yNW, z1, c[3], u0, v1, GROUND);
+            } else {
+                this.vertex(x1, yNE, z1, c[2], u1, v1, GROUND);
+                this.vertex(x0, yNW, z1, c[3], u0, v1, GROUND);
+                this.vertex(x1, ySE, z0, c[1], u1, v0, GROUND);
+                this.vertex(x0, ySW, z0, c[0], u0, v0, GROUND);
+                this.vertex(x1, ySE, z0, c[1], u1, v0, GROUND);
+                this.vertex(x0, yNW, z1, c[3], u0, v1, GROUND);
+            }
+            return;
+        }
 
         // one texture repeat per tile
         if (tex !== -1 || underlay.northeastColor !== 12345678) {
@@ -304,7 +502,19 @@ export default class GpuWorld {
         for (let t: number = 0; t < count; t++) {
             const tex: number = ids ? ids[t] : -1;
             let ca: number, cb: number, cc: number;
-            if (tex === -1) {
+            if (tex === -1 && overlay.smooth && overlay.triangleUnderlay[t] && overlay.triangleColorA[t] !== 12345678) {
+                // the ground showing around the overlay: blend it like the plain tiles next to it
+                const c: Uint32Array = this.smoothCorners(overlay.smooth);
+                const at = (v: number): number => this.bilerp(c, (overlay.vertexX[v] - overlay.sceneX) / 128, (overlay.vertexZ[v] - overlay.sceneZ) / 128);
+                const du: number = ((overlay.sceneX >> 7) % DETAIL_TILES) / DETAIL_TILES;
+                const dv: number = ((overlay.sceneZ >> 7) % DETAIL_TILES) / DETAIL_TILES;
+                for (const v of [overlay.triangleVertexA[t], overlay.triangleVertexB[t], overlay.triangleVertexC[t]]) {
+                    const fx: number = (overlay.vertexX[v] - overlay.sceneX) / 128;
+                    const fz: number = (overlay.vertexZ[v] - overlay.sceneZ) / 128;
+                    this.vertex(overlay.vertexX[v], overlay.vertexY[v], overlay.vertexZ[v], at(v), du + fx / DETAIL_TILES, dv + fz / DETAIL_TILES, GROUND);
+                }
+                continue;
+            } else if (tex === -1) {
                 if (overlay.triangleColorA[t] === 12345678) {
                     continue;
                 }
@@ -317,13 +527,25 @@ export default class GpuWorld {
                 cc = this.textured(tex, overlay.triangleColorC[t]);
             }
             const layer: number = this.hasTexture(tex) ? tex : -1;
+            // Water on a shore tile carries the ground colour under it instead (u = 2 says so), so the
+            // shader can draw ground where its smooth waterline says the shore is, not the tile's jagged shape.
+            const ground: Int32Array = overlay.vertexUnderlayColor;
+            const shore: boolean = tex === WATER && ground[overlay.triangleVertexA[t]] !== 12345678 && ground[overlay.triangleVertexB[t]] !== 12345678 && ground[overlay.triangleVertexC[t]] !== 12345678;
             for (const v of [overlay.triangleVertexA[t], overlay.triangleVertexB[t], overlay.triangleVertexC[t]]) {
                 const vx: number = overlay.vertexX[v];
                 const vz: number = overlay.vertexZ[v];
+                if (shore) {
+                    this.vertex(vx, overlay.vertexY[v], vz, this.rgb(ground[v]), 2, 0, layer);
+                    continue;
+                }
                 const color: number = v === overlay.triangleVertexA[t] ? ca : v === overlay.triangleVertexB[t] ? cb : cc;
                 this.vertex(vx, overlay.vertexY[v], vz, color, (vx - baseX) / 128, (topZ - vz) / 128, layer);
             }
         }
+    }
+
+    private static diff(a: number, b: number): number {
+        return Math.abs((a & 0xff) - (b & 0xff)) + Math.abs(((a >> 8) & 0xff) - ((b >> 8) & 0xff)) + Math.abs(((a >> 16) & 0xff) - ((b >> 16) & 0xff));
     }
 
     private static checksum(model: Model): number {
@@ -616,6 +838,211 @@ export default class GpuWorld {
         this.texArray = t;
     }
 
+    // ---- water
+
+    // per tile, two floats: signed distance from the shoreline in tiles (+ in the water) and the water's height
+    private static water: Float32Array = new Float32Array([-99, 0]);
+    private static waterW: number = 1;
+    private static waterH: number = 1;
+    private static waterTex: WebGLTexture | null = null;
+    private static waterDirty: boolean = true;
+    private static seaLevel: number = 0;
+    private static spots: Float32Array = new Float32Array(SPOTS * 2);
+    private static spotCount: number = 0;
+
+    // fishing spots (Client.pushNpcs, each frame), in scene units
+    static clearSpots(): void {
+        this.spotCount = 0;
+    }
+
+    static addSpot(x: number, z: number): void {
+        if (this.spotCount < SPOTS) {
+            this.spots[this.spotCount * 2] = x / 128;
+            this.spots[this.spotCount * 2 + 1] = z / 128;
+            this.spotCount++;
+        }
+    }
+
+    // Called when the scene is built (World.build) with level 0's overlays and heights.
+    static setWater(overlayIds: Uint8Array[], shapes: Uint8Array[], heights: Int32Array[], w: number, h: number): void {
+        // 2 = open water, 1 = a tile only partly water (a shaped shore tile), 0 = land
+        const kind: Uint8Array = new Uint8Array(w * h);
+        let any: boolean = false;
+        for (let x: number = 0; x < w; x++) {
+            for (let z: number = 0; z < h; z++) {
+                const id: number = overlayIds[x][z] & 0xff;
+                if (id > 0 && FloType.instances[id - 1]?.overlayTexture === WATER) {
+                    kind[z * w + x] = shapes[x][z] === 0 ? 2 : 1;
+                    any = true;
+                }
+            }
+        }
+        const data: Float32Array = new Float32Array(w * h * 2);
+        if (!any) {
+            data.fill(-99);
+        } else {
+            // two chamfer passes: distance to the nearest tile of the other side, and the height of the nearest water
+            const BIG: number = 1e6;
+            const dWater: Float32Array = new Float32Array(w * h); // land: how far to water
+            const dLand: Float32Array = new Float32Array(w * h); // water: how far to land
+            const level: Float32Array = new Float32Array(w * h);
+            for (let x: number = 0; x < w; x++) {
+                for (let z: number = 0; z < h; z++) {
+                    const i: number = z * w + x;
+                    dWater[i] = kind[i] > 0 ? 0 : BIG;
+                    dLand[i] = kind[i] === 2 ? BIG : 0;
+                    // the water's surface: the lowest corner (y grows downwards)
+                    level[i] = Math.max(heights[x][z], heights[x + 1]?.[z] ?? heights[x][z], heights[x][z + 1] ?? heights[x][z], heights[x + 1]?.[z + 1] ?? heights[x][z]);
+                }
+            }
+            const steps: [number, number, number][] = [
+                [-1, 0, 1],
+                [0, -1, 1],
+                [-1, -1, Math.SQRT2],
+                [1, -1, Math.SQRT2]
+            ];
+            for (const pass of [1, -1]) {
+                const x0: number = pass > 0 ? 0 : w - 1;
+                const z0: number = pass > 0 ? 0 : h - 1;
+                for (let z: number = z0; z >= 0 && z < h; z += pass) {
+                    for (let x: number = x0; x >= 0 && x < w; x += pass) {
+                        const i: number = z * w + x;
+                        for (const [dx, dz, cost] of steps) {
+                            const nx: number = x + dx * pass;
+                            const nz: number = z + dz * pass;
+                            if (nx < 0 || nz < 0 || nx >= w || nz >= h) {
+                                continue;
+                            }
+                            const j: number = nz * w + nx;
+                            if (dWater[j] + cost < dWater[i]) {
+                                dWater[i] = dWater[j] + cost;
+                                level[i] = level[j];
+                            }
+                            dLand[i] = Math.min(dLand[i], dLand[j] + cost);
+                        }
+                    }
+                }
+            }
+            for (let i: number = 0; i < w * h; i++) {
+                const d: number = kind[i] === 2 ? dLand[i] - 0.5 : kind[i] === 1 ? 0 : -(dWater[i] - 0.5);
+                data[i * 2] = Math.max(-20, Math.min(20, d));
+                data[i * 2 + 1] = level[i];
+            }
+        }
+        // the sea is the lowest water there is (heights grow downwards)
+        let sea: number = -1e9;
+        for (let i: number = 0; i < w * h; i++) {
+            if (kind[i] === 2) {
+                sea = Math.max(sea, data[i * 2 + 1]);
+            }
+        }
+        this.seaLevel = sea;
+        this.water = data;
+        this.waterW = w;
+        this.waterH = h;
+        this.waterDirty = true;
+    }
+
+    private static uploadWater(gl: WebGL2RenderingContext): void {
+        if (!this.waterTex) {
+            this.waterTex = gl.createTexture()!;
+        }
+        gl.bindTexture(gl.TEXTURE_2D, this.waterTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, this.waterW, this.waterH, 0, gl.RG, gl.FLOAT, this.water);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        this.waterDirty = false;
+    }
+
+    private static detailTex: WebGLTexture | null = null;
+
+    // custom: the ground detail texture, made here so it's our own art. One repeat covers DETAIL_TILES
+    // tiles. Kept coarse (16 texels a tile) and faint to suit the low-poly models.
+    // Red is brightness (0.5 = unchanged): soft patches, a few short blades and specks.
+    // Green tints a little warmer or cooler. It tiles seamlessly.
+    private static makeDetail(gl: WebGL2RenderingContext): WebGLTexture {
+        const N: number = 64;
+        let seed: number = 2009;
+        const rand = (): number => {
+            seed = (Math.imul(seed, 1103515245) + 12345) | 0;
+            return ((seed >>> 8) & 0xffff) / 0x10000;
+        };
+        // seamless value noise with the given number of cells across the texture
+        const noise = (cells: number): Float32Array => {
+            const g: Float32Array = new Float32Array(cells * cells);
+            for (let i: number = 0; i < g.length; i++) {
+                g[i] = rand();
+            }
+            const out: Float32Array = new Float32Array(N * N);
+            for (let y: number = 0; y < N; y++) {
+                for (let x: number = 0; x < N; x++) {
+                    const fx: number = (x * cells) / N;
+                    const fy: number = (y * cells) / N;
+                    const x0: number = fx | 0;
+                    const y0: number = fy | 0;
+                    let tx: number = fx - x0;
+                    let ty: number = fy - y0;
+                    tx = tx * tx * (3 - 2 * tx);
+                    ty = ty * ty * (3 - 2 * ty);
+                    const x1: number = (x0 + 1) % cells;
+                    const y1: number = (y0 + 1) % cells;
+                    const a: number = g[y0 * cells + x0] + (g[y0 * cells + x1] - g[y0 * cells + x0]) * tx;
+                    const b: number = g[y1 * cells + x0] + (g[y1 * cells + x1] - g[y1 * cells + x0]) * tx;
+                    out[y * N + x] = a + (b - a) * ty;
+                }
+            }
+            return out;
+        };
+        const lum: Float32Array = new Float32Array(N * N);
+        const clumps: Float32Array = noise(4);
+        const mid: Float32Array = noise(16);
+        const tint: Float32Array = noise(4);
+        for (let i: number = 0; i < N * N; i++) {
+            lum[i] = 0.5 + (clumps[i] - 0.5) * 0.45 + (mid[i] - 0.5) * 0.3;
+        }
+        // blades: short strokes leaning one way or another, a bright tip and a dark base
+        for (let n: number = 0; n < 220; n++) {
+            const x: number = rand() * N;
+            const y: number = rand() * N;
+            const len: number = 1 + rand() * 1.5;
+            const lean: number = (rand() - 0.5) * 1.2;
+            const light: boolean = rand() < 0.55;
+            const amount: number = 0.08 + rand() * 0.08;
+            for (let t: number = 0; t <= len; t += 0.5) {
+                const px: number = Math.round(x + lean * t) & (N - 1);
+                const py: number = Math.round(y - t) & (N - 1);
+                const f: number = t / len;
+                lum[py * N + px] += light ? amount * f : -amount * (1 - f);
+            }
+        }
+        // specks: little pebbles and dark soil
+        for (let n: number = 0; n < 40; n++) {
+            const px: number = (rand() * N) | 0;
+            const py: number = (rand() * N) | 0;
+            lum[py * N + px] += rand() < 0.5 ? -0.14 : 0.1;
+        }
+        const data: Uint8Array = new Uint8Array(N * N * 4);
+        for (let i: number = 0; i < N * N; i++) {
+            data[i * 4] = Math.max(0, Math.min(255, Math.round(lum[i] * 255)));
+            data[i * 4 + 1] = Math.round(tint[i] * 255);
+            data[i * 4 + 2] = 0;
+            data[i * 4 + 3] = 255;
+        }
+        const t: WebGLTexture = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        return t;
+    }
+
     // ---- drawing (called by the page)
 
     private static compile(gl: WebGL2RenderingContext): void {
@@ -636,7 +1063,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -653,6 +1080,9 @@ export default class GpuWorld {
         }
         if (!this.texArray && Pix3D.texPal[0]) {
             this.uploadTextures(gl);
+        }
+        if (this.waterDirty) {
+            this.uploadWater(gl);
         }
 
         const fog: [number, number, number] = [0.62 - 0.45 * night + 0.12 * dusk, 0.72 - 0.5 * night, 0.86 - 0.45 * night - 0.1 * dusk];
@@ -684,7 +1114,22 @@ export default class GpuWorld {
         gl.uniform1i(u.u_tex, 1);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
+        if (!this.detailTex) {
+            this.detailTex = this.makeDetail(gl);
+        }
+        gl.uniform1i(u.u_detail, 2);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.detailTex);
+        gl.uniform1i(u.u_water, 3);
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, this.waterTex);
         gl.activeTexture(gl.TEXTURE0);
+        gl.uniform3f(u.u_eye, this.eyeX, this.eyeY, this.eyeZ);
+        gl.uniform1f(u.u_time, (performance.now() / 1000) % 3600);
+        gl.uniform1f(u.u_terrain, 0);
+        gl.uniform1f(u.u_sea, this.seaLevel);
+        gl.uniform2fv(u.u_spots, this.spots);
+        gl.uniform1i(u.u_spotCount, this.spotCount);
 
         // terrain
         if (this.terrainCount > 0) {
@@ -698,7 +1143,9 @@ export default class GpuWorld {
             gl.uniform2f(u.u_yaw, 0, 1);
             gl.uniform3f(u.u_off, 0, 0, 0);
             gl.disable(gl.CULL_FACE);
+            gl.uniform1f(u.u_terrain, 1);
             gl.drawArrays(gl.TRIANGLES, 0, this.terrainCount);
+            gl.uniform1f(u.u_terrain, 0);
             gl.enable(gl.CULL_FACE);
         }
 
@@ -739,6 +1186,10 @@ export default class GpuWorld {
         gl.useProgram(null);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, null);
         gl.activeTexture(gl.TEXTURE0);
         return true;
     }

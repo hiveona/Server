@@ -196,9 +196,25 @@ class AutoPlayManager {
     }
 
     // what a character is doing, for the party bar
-    summary(player: Player): { script: string; phase: Phase } | null {
+    summary(player: Player): { script: string; phase: Phase; stat: number } | null {
         const s = this.sessions.get(player);
-        return s ? { script: s.settings.script ?? s.settings.target.label, phase: s.phase } : null;
+        return s ? { script: s.settings.script ?? s.settings.target.label, phase: s.phase, stat: this.trainingStat(player, s) } : null;
+    }
+
+    // the skill a script trains, for the HUD: the one that gained the most xp so far, else the script's own
+    private trainingStat(player: Player, s: Session): number {
+        let best = -1;
+        let most = 0;
+        for (let i = 0; i < player.stats.length; i++) {
+            const gained = player.stats[i] - s.startXp[i];
+            if (gained > most && !HIDDEN_STATS.has(i)) {
+                most = gained;
+                best = i;
+            }
+        }
+        if (best !== -1) return best;
+        const id = (s.settings as AutoSettings & { id?: string }).id;
+        return this.scripts?.find(d => d.id === id)?.stat ?? -1;
     }
 
     // the script a character runs, as the page can start it again after the game is reopened
@@ -319,7 +335,7 @@ class AutoPlayManager {
     // find: { loc: [loc names] } | { npc: npc category } | { npcName } | { station } | { locName }
     findSpot(player: Player, find: { loc?: string[]; npc?: string; npcName?: string; station?: Station; locName?: string }): { x: number; z: number; name: string } | { none: string } {
         let best: { x: number; z: number; name: string; d: number } | null = null;
-        let unknown = false; // there is one, but only somewhere nobody has explored yet
+        let unknown = false; // there is one, but only in an area that isn't open yet
         const consider = (x: number, z: number, name: string) => {
             if (!Fog.known(x, z)) {
                 unknown = true;
@@ -345,7 +361,7 @@ class AutoPlayManager {
         }
         const spot = best as { x: number; z: number; name: string } | null; // set inside consider()
         if (spot) return { x: spot.x, z: spot.z, name: spot.name };
-        return { none: unknown ? 'Only in places nobody has explored yet.' : 'Not found on the island.' };
+        return { none: unknown ? "Only in areas you haven't opened yet." : 'Not found on the island.' };
     }
 
     // ---- start / stop
@@ -1018,7 +1034,7 @@ class AutoPlayManager {
         const name = String(to.name || 'the marked spot').slice(0, 40);
         if (this.sessions.has(player)) this.stop(player, 'Stopped.');
         if (!Fog.known(x, z)) {
-            const reason = 'Nobody has been there yet. Explore closer to it first.';
+            const reason = "That area isn't open yet. Build its project on the Island sheet first.";
             this.lastStopped.set(player, reason);
             player.messageGame(reason);
             this.emit(player, { running: false, reason, walk: true });
@@ -1329,7 +1345,7 @@ class AutoPlayManager {
             if (!ops || !ops[t.op - 1]) return;
             if (t.types ? !t.types.includes(e.type) : typeName !== t.name) return;
             if (s.bad.has(e)) return;
-            if (!Fog.known(e.x, e.z)) return; // only places someone has seen (fog of war)
+            if (!Fog.known(e.x, e.z)) return; // not in areas that aren't open yet
             const until = s.skip.get(e);
             if (until !== undefined) {
                 if (World.currentTick < until) return;
@@ -1780,7 +1796,7 @@ class AutoPlayManager {
             const z = e.z;
             if (s.bad.has(e) || unsafe(x, z)) return;
             if (!Fog.known(x, z)) {
-                unexplored = true; // still under the fog of war: nobody knows it's there
+                unexplored = true; // in an area that isn't open yet
                 return;
             }
             const d = Math.max(Math.abs(x - player.x), Math.abs(z - player.z));
@@ -1798,7 +1814,7 @@ class AutoPlayManager {
         }
         const pick = baited.find(a => nearest.has(a));
         if (!pick && unexplored) {
-            this.stop(player, `you haven't found any ${baited[0].name.toLowerCase()} yet. Explore more of the island and try again.`);
+            this.stop(player, `the only ${baited[0].name.toLowerCase()} are in areas you haven't opened yet. Open more of the island and try again.`);
             return false;
         }
         if (!pick) {

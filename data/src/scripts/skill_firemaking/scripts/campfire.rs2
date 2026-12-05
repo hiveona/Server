@@ -1,9 +1,9 @@
 // Wenmoor campfires. Woodcutting lights them (Firemaking was cut), and logs keep them burning:
-// tap a fire to throw on every log you carry, or use one kind of log on it to add just that kind.
+// Tend (long-press a fire, or the top of its tap menu) throws on every log you carry, or use one kind of log on it to add just that kind.
 // Better logs burn longer. Standing near any fire warms you (health back) and gives +10% xp in
 // gathering and making skills; that part is engine side (src/engine/Campfire.ts).
 
-[oploc1,loc_2732] @tend_fire(null);
+[oploc2,loc_2732] @tend_fire(null);
 
 // how long one log keeps a fire going, in ticks: logs 1.5 min, oak 2.25, willow 3, maple 3.75, yew 4.5, magic 5.25
 [proc,campfire_fuel](obj $log)(int)

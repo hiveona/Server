@@ -1090,7 +1090,14 @@ export default class Player extends PathingEntity {
         }
     }
 
+    // Wenmoor: op1 on a crafting station opens its make menu (src/engine/Stations.ts sets this)
+    static onStationTap: ((player: Player, loc: Loc) => boolean) | null = null;
+
     defaultOp() {
+        if (this.target instanceof Loc && this.targetOp === ServerTriggerType.APLOC1 && Player.onStationTap?.(this, this.target)) {
+            this.clearWaypoints();
+            return;
+        }
         const opTrigger = this.getOpTrigger();
         const apTrigger = this.getApTrigger();
 
