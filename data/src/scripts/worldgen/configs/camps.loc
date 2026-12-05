@@ -53,11 +53,11 @@ length=1
 
 // bits of camp life round the hearth (tools/models/camp-models.mjs)
 [wm_camp_leanto]
-name=Lean-to
-desc=A shelter of branches and bracken. Somebody sleeps here.
+name=Tent
+desc=Hides stitched over a frame of poles. Somebody sleeps here.
 model=model_camp_leanto
-width=2
-length=1
+width=1
+length=2
 
 [wm_camp_rack]
 name=Drying rack
@@ -70,3 +70,21 @@ length=1
 name=Chopping block
 desc=A stump for splitting firewood. The axe is stuck fast.
 model=model_camp_block
+
+// Driftwood Cove's scenery (tools/models/camp-models.mjs, placed by tools/worldgen/Generate.ts)
+[wm_waterfall]
+name=Waterfall
+desc=Water tumbling down the crag into a cold pool.
+model=model_waterfall
+
+[wm_sea_stack]
+name=Sea stack
+desc=A pillar of rock standing in the sea, white with gull droppings.
+model=model_sea_stack
+width=2
+length=2
+
+[wm_sea_rock]
+name=Rock
+desc=A rock just breaking the waves.
+model=model_sea_rock

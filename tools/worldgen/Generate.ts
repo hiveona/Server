@@ -2072,6 +2072,7 @@ const COVE_HILL = { at: [-25, 3] as P, r: 12, h: 52 };
 const COVE_CRAG = { at: [23, 6] as P, r: 8, h: 72 };
 const COVE_POND: P = [-15, -11];
 const COVE_SPRING: P = [-21, 0];
+const COVE_FALL: P = [23, -2]; // the plunge pool below the crag's waterfall
 const relief: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
 {
     const knolls = fbm(SEED + 601, 3, 11);
@@ -2795,15 +2796,18 @@ for (let i = locs.length - 1; i >= 0; i--) {
     const vk = (dx: number, dz: number) => [HEARTH[0] + dx, HEARTH[1] + dz] as P;
     const camp = (dx: number, dz: number, id: number, angle = 0) => {
         const [x, z] = vk(dx, dz);
-        const size = id === LEANTO || id === RACK ? 2 : 1;
-        for (let i = 0; i < size; i++) clearTile(x + i, z);
+        const [w, l] = id === RACK ? [2, 1] : id === LEANTO ? [1, 2] : [1, 1];
+        for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) clearTile(x + i, z + j);
         locs.push({ x, z, id, shape: 10, angle });
-        for (let i = 0; i < size; i++) blocked.add(key(x + i, z));
+        for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) blocked.add(key(x + i, z + j));
     };
     const LEANTO = 3456; // wm_camp_leanto (worldgen/configs/camps.loc)
     const RACK = 3457; // wm_camp_rack
     const BLOCK = 3458; // wm_camp_block
-    camp(2, 6, LEANTO, 0);
+    const WATERFALL = 3459; // wm_waterfall
+    const SEA_STACK = 3460; // wm_sea_stack
+    const SEA_ROCK = 3461; // wm_sea_rock
+    camp(3, 6, LEANTO, 0);
     camp(6, -4, RACK, 0);
     camp(3, 4, BLOCK, 0);
     for (const [dx, dz] of [[-9, 4], [8, 5], [-6, -6], [10, -2], [-11, 0]]) {
@@ -2815,11 +2819,16 @@ for (let i = locs.length - 1; i >= 0; i--) {
     }
 
     // water that wasn't there when the island was laid out: tiles turn to fresh water a little below their banks
-    const wet = (tiles: P[], drop: number) => {
+    // (still water lies flat at its lowest bank; a brook steps down with the ground)
+    const wet = (tiles: P[], drop: number, flat = false) => {
         for (const [x, z] of tiles) {
             let low = Infinity;
             for (const [ox, oz] of [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [-1, -1], [1, -1], [-1, 1]]) if (!tiles.some(([a, b]) => a === x + ox && b === z + oz)) low = Math.min(low, height(x + ox, z + oz));
             freshLevel[x][z] = Math.max(1, (low === Infinity ? height(x, z) : low) - drop);
+        }
+        if (flat) {
+            const level = Math.min(...tiles.map(([x, z]) => freshLevel[x][z]));
+            for (const [x, z] of tiles) freshLevel[x][z] = level;
         }
         for (const [x, z] of tiles) {
             elev[x][z] = -0.05;
@@ -2851,33 +2860,90 @@ for (let i = locs.length - 1; i >= 0; i--) {
     const lip = fbm(SEED + 604, 2, 3);
     const pond: P[] = [];
     for (let dx = -5; dx <= 5; dx++) for (let dz = -4; dz <= 4; dz++) if (Math.hypot(dx / 3.6, dz / 2.6) * (0.8 + lip(pcx + dx, pcz + dz) * 0.4) < 1 && inCove(pcx + dx, pcz + dz)) pond.push([pcx + dx, pcz + dz]);
-    wet(pond, 3);
+    wet(pond, 3, true);
     for (const [x, z] of pond) if (isWater(x + 1, z) && isWater(x - 1, z) && isWater(x, z + 1) && isWater(x, z - 1) && crand() < 0.4) locs.push({ x, z, id: cpick(DECOR.lilies), shape: 10, angle: cint(4) });
-    // a stream from a spring among rocks on the hill's flank, winding down into the pond (each step shares an
-    // edge with the last, so the water runs unbroken)
-    const [sx, sz] = vk(COVE_SPRING[0], COVE_SPRING[1]);
-    const stream: P[] = [];
-    {
-        let [x, z] = [sx, sz];
-        const steps = Math.hypot(pcx - sx, pcz - sz) * 3;
+    // a winding brook between two tiles: each step shares an edge with the last, so the water runs unbroken. It
+    // stops where it meets water already there
+    const brook = (from: P, to: P, wiggle: number) => {
+        const tiles: P[] = [];
+        let [x, z] = from;
+        if (!isWater(x, z)) tiles.push([x, z]);
+        const steps = Math.hypot(to[0] - from[0], to[1] - from[1]) * 3;
         for (let i = 0; i <= steps; i++) {
             const t = i / steps;
-            const bend = Math.sin(t * Math.PI * 2.2) * 2.2 * (1 - t * 0.6);
-            const tx = Math.round(sx + (pcx - sx) * t + bend);
-            const tz = Math.round(sz + (pcz - sz) * t);
+            const bend = Math.sin(t * Math.PI * 2.2) * wiggle * (1 - t * 0.6);
+            const tx = Math.round(from[0] + (to[0] - from[0]) * t + bend);
+            const tz = Math.round(from[1] + (to[1] - from[1]) * t);
             while (x !== tx || z !== tz) {
                 if (x !== tx) x += Math.sign(tx - x);
                 else z += Math.sign(tz - z);
-                if (!stream.some(([a, b]) => a === x && b === z) && !fresh[x][z]) stream.push([x, z]);
+                if (isWater(x, z)) return tiles;
+                if (!tiles.some(([a, b]) => a === x && b === z)) tiles.push([x, z]);
             }
         }
-        if (!stream.some(([a, b]) => a === sx && b === sz)) stream.unshift([sx, sz]);
-    }
+        return tiles;
+    };
+    const banks = (tiles: P[], chance: number) => {
+        for (const [x, z] of tiles)
+            for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const q = crand();
+                if (q < chance) add(x + ox, z + oz, crand() < 0.5 ? DECOR.bullrushes : cpick(DECOR.ferns));
+                else if (q < chance * 2) add(x + ox, z + oz, cpick(DECOR.flowers));
+            }
+    };
+    // a stream from a spring among rocks on the hill's flank, winding down into the pond
+    const [sx, sz] = vk(COVE_SPRING[0], COVE_SPRING[1]);
+    const stream = brook([sx, sz], [pcx, pcz], 2.2);
     wet(stream, 2);
     reeds(pcx, pcz, 7, 0.45);
-    for (const [x, z] of stream) for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (crand() < 0.18) add(x + ox, z + oz, crand() < 0.5 ? DECOR.bullrushes : cpick(DECOR.ferns));
+    banks(stream, 0.14);
     for (let i = 0; i < 6; i++) add(sx + cint(5) - 2, sz + cint(4), cpick(DECOR.boulders)); // the spring's rocks
-    const pondTiles = pond.length + stream.length;
+    // a waterfall down the crag's south face into a plunge pool, and a short brook from the pool out to the sea
+    const [fx, fz] = vk(COVE_FALL[0], COVE_FALL[1]);
+    const pool: P[] = [];
+    for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 1; dz++) if (Math.hypot(dx / 2.2, (dz + 0.5) / 1.8) < 1) pool.push([fx + dx, fz + dz]);
+    wet(pool, 2, true);
+    const outflow = brook([fx, fz - 2], [fx - 3, fz - 12], 1.5);
+    wet(outflow, 2);
+    for (const [x, z] of [...pool, ...outflow]) for (let i = locs.length - 1; i >= 0; i--) if (locs[i].x === x && locs[i].z === z) locs.splice(i, 1);
+    locs.push({ x: fx, z: fz + 1, id: WATERFALL, shape: 10, angle: 0 });
+    for (const [dx, dz] of [[-2, 1], [2, 1], [-3, 0], [3, -1], [1, 2], [-1, 2]]) add(fx + dx, fz + dz, cpick(DECOR.boulders));
+    banks(outflow, 0.16);
+    reeds(fx, fz, 4, 0.25);
+    console.log(`cove: waterfall from h${height(fx, fz + 4)} ${height(fx, fz + 3)} ${height(fx, fz + 2)} down to the pool at h${freshLevel[fx][fz + 1]}`);
+    // sea stacks: tall rocks standing in the water off the cove's shore, with smaller rocks round their feet
+    let stacks = 0;
+    const landWithin = (x: number, z: number, r: number) => {
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (inBounds(x + dx, z + dz) && elev[x + dx][z + dz] >= 0) return true;
+        return false;
+    };
+    for (let tries = 0; tries < 300 && stacks < 5; tries++) {
+        const x = HEARTH[0] + cint(70) - 35;
+        const z = HEARTH[1] - 12 - cint(25);
+        if (!inBounds(x, z) || elev[x][z] >= 0 || fresh[x][z] || landWithin(x, z, 2) || !landWithin(x, z, 7)) continue;
+        if (locs.some(l => Math.abs(l.x - x) < 6 && Math.abs(l.z - z) < 6 && (l.id === SEA_STACK || l.shape !== 10))) continue;
+        if (npcs.some(n => Math.abs(n.x - x) < 4 && Math.abs(n.z - z) < 4)) continue; // fishing spots
+        locs.push({ x, z, id: SEA_STACK, shape: 10, angle: cint(4) });
+        for (let i = 0; i < 3; i++) {
+            const rx = x + cint(5) - 2;
+            const rz = z + cint(5) - 2;
+            if (isWater(rx, rz) && !locs.some(l => l.x === rx && l.z === rz)) locs.push({ x: rx, z: rz, id: SEA_ROCK, shape: 10, angle: cint(4) });
+        }
+        stacks++;
+    }
+    // groves: a few stands of trees on the hill's shoulders and along the top of the rise, so the skyline isn't bare
+    let grove = 0;
+    for (const [gx, gz, n] of [[-30, 10, 6], [-18, 12, 4], [-4, 18, 5], [10, 16, 5], [-30, -6, 4]] as const) {
+        const [cx, cz] = vk(gx, gz);
+        for (let i = 0; i < n * 3 && n > 0; i++) {
+            const a = crand() * Math.PI * 2;
+            const r = crand() * 3.5;
+            const x = Math.round(cx + Math.cos(a) * r);
+            const z = Math.round(cz + Math.sin(a) * r);
+            if (slope[x]?.[z] < 8 && slope[x + 1]?.[z + 1] < 8 && add(x, z, crand() < 0.6 ? LOC.tree : LOC.tree2)) grove++;
+        }
+    }
+    const pondTiles = pond.length + stream.length + pool.length + outflow.length;
 
     // plants grow in clumps: ferns and bushes round the foot of the trees, a fallen trunk or two among them
     const trees = locs.filter(l => TREES.includes(l.id) && inCove(l.x, l.z) && (l.level ?? 0) === 0).map(l => [l.x, l.z, SIZE[l.id] ?? 1] as const);
@@ -2898,16 +2964,16 @@ for (let i = locs.length - 1; i >= 0; i--) {
     }
     // flower patches: drifts of one or two kinds together, thick in the middle and thinning out
     const patchSeeds: P[] = [];
-    for (let tries = 0; tries < 200 && patchSeeds.length < 7; tries++) {
+    for (let tries = 0; tries < 400 && patchSeeds.length < 14; tries++) {
         const x = HEARTH[0] + cint(60) - 30;
         const z = HEARTH[1] + cint(50) - 25;
         if (open(x, z) && clearingD(x, z) > 1.4) patchSeeds.push([x, z]);
     }
     for (const [px, pz] of patchSeeds) {
         const kinds = [cpick(DECOR.flowers), cpick(DECOR.flowers)];
-        const r = 2 + crand() * 2;
-        for (let dx = -4; dx <= 4; dx++)
-            for (let dz = -4; dz <= 4; dz++) {
+        const r = 2.5 + crand() * 2.5;
+        for (let dx = -5; dx <= 5; dx++)
+            for (let dz = -5; dz <= 5; dz++) {
                 const d = Math.hypot(dx, dz) / r;
                 if (d < 1 && crand() < 0.75 - d * 0.5) add(px + dx, pz + dz, cpick(kinds));
                 else if (d < 1.6 && crand() < 0.35) add(px + dx, pz + dz, cpick(DECOR.grass), cint(4), 22);
@@ -2949,7 +3015,7 @@ for (let i = locs.length - 1; i >= 0; i--) {
     const drift = fbm(SEED + 605, 2, 7);
     for (let x = HEARTH[0] - 40; x <= HEARTH[0] + 40; x++)
         for (let z = HEARTH[1] - 35; z <= HEARTH[1] + 35; z++) if (open(x, z) && !ground[x][z] && clearingD(x, z) > 1.1 && drift(x, z) > 0.6 && crand() < 0.35) add(x, z, cpick(DECOR.grass), cint(4), 22);
-    console.log(`cove: pond and stream ${pondTiles} tiles; ${clumps} tree clumps, ${patchSeeds.length} flower patches, ${rocks} boulders on steep ground`);
+    console.log(`cove: pond and stream ${pondTiles} tiles; ${clumps} tree clumps, ${patchSeeds.length} flower patches, ${rocks} boulders on steep ground, ${stacks} sea stacks, ${grove} grove trees`);
 }
 
 for (let sx = 0; sx < SQUARES; sx++) {

@@ -99,10 +99,13 @@ const WATER = hsl(60, 130, 170);
 const CLOTH = [hsl(176, 70, 58), hsl(192, 172, 130)];
 const SACK = hsl(170, 144, 100);
 const ROPE = hsl(178, 150, 98);
-const BRACKEN = [hsl(96, 122, 44), hsl(82, 104, 36), hsl(118, 130, 52)];
 const BEDROLL = { bark: hsl(140, 60, 48), bark2: hsl(120, 50, 40), sap: hsl(170, 140, 100), heart: hsl(150, 70, 56) };
 const FISH = [hsl(176, 184, 186), hsl(150, 160, 168), hsl(214, 150, 120)];
-const HIDE = [hsl(168, 128, 86), hsl(150, 110, 72)];
+const FALL = [hsl(200, 226, 240), hsl(150, 196, 226), hsl(232, 242, 248), hsl(120, 176, 214)];
+const FOAM = [hsl(240, 246, 250), hsl(214, 230, 240)];
+const GUANO = hsl(226, 226, 214);
+const HIDE = [hsl(132, 96, 64), hsl(116, 84, 56), hsl(52, 40, 30)];
+const SEAM = hsl(90, 66, 44);
 
 // four stakes at +-r with a rope round them, and a little heap of building stones and planks in the middle
 function plot(m, r) {
@@ -213,30 +216,33 @@ const models = {
         lathe(m, 82, -18, [[-58, 18], [-66, 18]], 8, ROPE, hsl(80, 60, 40));
     },
     // ---- things lying about the camp that tell you someone lives here (Driftwood Cove)
-    // a lean-to shelter (2 wide, 1 deep): a ridge pole on two forked uprights, a roof of branches and bracken sloping
-    // down to the ground at the back, and a bedroll inside. It opens to the south (-z)
+    // a hide tent (1 wide, 2 deep): an A-frame of crossed poles with stitched hides over a ridge pole, the back
+    // (north) end laced shut and the front (south) end tied open over a bedroll, facing the fire
     camp_leanto(m) {
-        for (const x of [-104, 104]) {
-            log(m, [[x, 0, -50], [x, -150, -50]], [7, 6], 6, WOOD, 0, { flatBark: true });
-            log(m, [[x, -138, -46], [x + (x < 0 ? -12 : 12), -164, -46]], [5, 4], 5, WOOD, 0, { flatBark: true }); // the fork
+        const ridge = -118, half = 74, z0 = -112, z1 = 112;
+        for (const z of [z0, z1]) {
+            log(m, [[-half - 8, 0, z], [10, ridge - 30, z]], [5, 4], 5, WOOD, 0, { flatBark: true });
+            log(m, [[half + 8, 0, z], [-10, ridge - 30, z]], [5, 4], 5, WOOD, 0, { flatBark: true });
         }
-        log(m, [[-130, -144, -46], [130, -144, -46]], [7, 7], 6, WOOD, 0.3, { flatBark: true });
-        // the roof: bracken thatch laid in bands from the ridge down to the ground, with three branch rafters on top
-        const bands = 5;
-        const at = t => [-150 + 148 * t, -54 + 130 * t];
-        for (let i = 0; i < bands; i++) {
-            const [y0, z0] = at(i / bands), [y1, z1] = at((i + 1) / bands);
-            const col = BRACKEN[i % 3];
-            const a = m.v([-128, y0, z0]), b = m.v([128, y0, z0]), c = m.v([132, y1 + 6, z1]), d = m.v([-132, y1 + 6, z1]);
-            m.two(a, b, c, col);
-            m.two(a, c, d, col);
-        }
-        for (const x of [-96, 0, 96]) log(m, [[x, -156, -60], [x + 6, 0, 80]], [5, 4], 5, WOOD, 0, { flatBark: true });
-        // the gable ends: a few branches leant in
-        for (const s of [-1, 1]) for (const [dz, h] of [[-20, 118], [16, 80], [46, 40]]) log(m, [[s * 128, 0, dz + 10], [s * 112, -h, dz]], [4, 3], 4, WOOD, 0, { flatBark: true });
-        // a bedroll and a bundle inside
-        log(m, [[-70, -14, 10], [50, -14, 10]], [16, 16], 8, BEDROLL, 0, { flatBark: true });
-        lathe(m, 84, 22, [[0, 18], [-18, 20], [-32, 14], [-38, 4]], 7, SACK, SACK);
+        log(m, [[0, ridge, z0 - 18], [0, ridge, z1 + 18]], [5, 5], 6, WOOD, 0.3, { flatBark: true });
+        const n = 4;
+        for (const side of [-1, 1])
+            for (let i = 0; i < n; i++) {
+                const za = z0 + ((z1 - z0) * i) / n, zb = z0 + ((z1 - z0) * (i + 1)) / n;
+                const col = HIDE[(i + (side > 0 ? 1 : 0)) % 2];
+                const a = m.v([0, ridge + 2, za]), b = m.v([0, ridge + 2, zb]), c = m.v([side * (half + 4), -2, zb + 2]), d = m.v([side * (half + 4), -2, za - 2]);
+                m.tri(a, b, c, col, 1, [side, -0.6, 0]);
+                m.tri(a, c, d, col, 1, [side, -0.6, 0]);
+                m.tri(a, c, b, HIDE[2], 1, [-side, 0.6, 0]);
+                m.tri(a, d, c, HIDE[2], 1, [-side, 0.6, 0]);
+                box(m, [-2, ridge + 4, zb - 2], [2, ridge + 8, zb + 2], SEAM);
+            }
+        { const a = m.v([0, ridge + 2, z1]), b = m.v([half, -2, z1]), c = m.v([-half, -2, z1]); m.two(a, b, c, HIDE[1]); }
+        // the open front: two flaps tied back, the dark inside, a bedroll and a bundle
+        for (const side of [-1, 1]) { const a = m.v([0, ridge + 4, z0]), b = m.v([side * half, -2, z0]), c = m.v([side * (half - 16), -30, z0 - 26]); m.two(a, b, c, HIDE[0]); }
+        { const a = m.v([0, ridge + 6, z1 - 4]), b = m.v([half - 8, -2, z1 - 4]), c = m.v([-half + 8, -2, z1 - 4]); m.two(a, b, c, HIDE[2]); }
+        log(m, [[4, -12, -84], [4, -12, 60]], [12, 12], 6, BEDROLL, 0, { flatBark: true });
+        lathe(m, 52, -140, [[0, 16], [-16, 18], [-28, 12], [-34, 4]], 6, SACK, SACK);
     },
     // a drying rack (2 wide): a pole on two crossed legs with fish split and hung to dry, and a stretched hide
     camp_rack(m) {
@@ -272,6 +278,42 @@ const models = {
             const dx = Math.cos(a) * 26, dz = Math.sin(a) * 26;
             log(m, [[x - dx, -6, z - dz], [x + dx, -6, z + dz]], [8, 8], 4, WOOD, 0.8, { flatBark: true });
         }
+    },
+    // ---- Driftwood Cove's scenery
+    // a waterfall down the crag's south face (the loc stands on the plunge pool's top row; the sheet follows the
+    // face's profile up to the north, as worldgen lays it out: COVE_FALL in tools/worldgen/Generate.ts), with
+    // foam where it lands
+    waterfall(m) {
+        const profile = [[-44, 0], [-16, -40], [16, -130], [52, -270], [96, -380], [150, -470], [196, -536], [260, -590], [304, -622]];
+        const bands = 5;
+        for (let i = 0; i < profile.length - 1; i++) {
+            const [z0, y0] = profile[i], [z1, y1] = profile[i + 1];
+            const w0 = 70 - i * 3, w1 = 70 - (i + 1) * 3;
+            for (let b = 0; b < bands; b++) {
+                const u0 = -1 + (2 * b) / bands, u1 = -1 + (2 * (b + 1)) / bands;
+                const wob = k => Math.sin(k * 3.1 + b * 1.7) * 6;
+                const a = m.v([u0 * w0 + wob(i), y0, z0]), c = m.v([u1 * w0 + wob(i), y0, z0]);
+                const d = m.v([u1 * w1 + wob(i + 1), y1, z1]), e = m.v([u0 * w1 + wob(i + 1), y1, z1]);
+                const col = FALL[(b + i) % FALL.length];
+                m.two(a, c, d, col);
+                m.two(a, d, e, col);
+            }
+        }
+        // the lip at the top: a little white where the water spills over
+        lathe(m, 0, 304, [[-618, 40], [-630, 30]], 7, FOAM[1], FOAM[0], 0.2);
+        // foam and spray on the pool
+        for (const [x, z, r, h] of [[0, -40, 60, 18], [-46, -70, 30, 10], [44, -64, 34, 12], [8, -100, 26, 8]])
+            lathe(m, x, z, [[4, r], [-h * 0.6, r * 0.75], [-h, r * 0.3]], 7, (i, k) => FOAM[(k + i) % 2], FOAM[0], 0.25, x);
+    },
+    // a sea stack (2x2): a tall, ragged pillar of rock standing in the waves, banded, grassy on top, streaked white
+    sea_stack(m) {
+        lathe(m, 0, 0, [[40, 118], [0, 112], [-60, 100], [-140, 86], [-230, 80], [-300, 70], [-340, 56], [-352, 30]], 7, (i, k) => (i === 6 ? MOSS : i === 5 && k % 3 === 0 ? GUANO : ROCK[(k + i) % 3]), MOSS, 0.16, 0.4);
+        lathe(m, 70, -60, [[40, 52], [-50, 46], [-110, 30], [-130, 10]], 6, (i, k) => ROCK[(k + i + 1) % 3], ROCK[2], 0.2, 1.1);
+        lathe(m, -90, 70, [[40, 40], [-20, 36], [-60, 20], [-70, 6]], 5, (i, k) => ROCK[(k + i) % 3], ROCK[1], 0.2, 2.3);
+    },
+    // a low rock just breaking the surface
+    sea_rock(m) {
+        lathe(m, 0, 0, [[30, 52], [-6, 46], [-26, 30], [-34, 10]], 6, (i, k) => ROCK[(k + i) % 3], ROCK[1], 0.25, 0.7);
     },
     // ---- landmarks around the island (they replaced old town pieces: marble pillars, the rune altars, the
     // rune essence rock, a town fountain and the spiky tree stump)
