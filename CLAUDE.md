@@ -50,7 +50,7 @@ From the page: `window.gameClient` (the client), `window.singlePlayerBot(cmd)`, 
 | Island generator (terrain, the 10 areas and their gates, camps, map symbols, skill spots) | `tools/worldgen/Generate.ts` -> `data/src/maps/m2*_3*.jm2`, `worldgen.constant`, `web/worldmap/island.{png,json}` |
 | Model generators (logs, fish, herbs icons, ranged/magic gear tiers: `gear-models.mjs`, worn models keep animation labels via `ob2.mjs`) | `tools/models/*.mjs` |
 | Engine (TypeScript) | `src/engine/` (`World.ts` main loop, `entity/Player.ts`, `script/` RuneScript runtime and opcodes) |
-| Areas and island projects (what opens each area, gates, the upgrade board) | `AREAS` in `tools/worldgen/Generate.ts` (layout) -> `src/engine/IslandData.ts`; `src/engine/Island.ts` (projects, blocking gates); `src/engine/Fog.ts` (greyed on the map) |
+| Areas, island projects and camp builds (what opens each area, gates, the upgrade board, the hearth camp's plots) | `AREAS` in `tools/worldgen/Generate.ts` (layout) -> `src/engine/IslandData.ts`; `src/engine/Island.ts` (projects, blocking gates); `src/engine/Fog.ts` (greyed on the map) |
 | Bots / auto-play, Tasks list | `src/engine/AutoPlay.ts` (+ `AutoPlayRecipes.ts`, `AutoPlayKnowledge.ts`, `AutoPlayRoute.ts`); page side `web/bot.js` |
 | Party (3 characters, shared bank) | `src/engine/Party.ts`, `web/party.js` |
 | Phone HUD (bag, menu, sheets, shops, bank, dialogues, map) | `web/hud.js`, `web/hud.css` |

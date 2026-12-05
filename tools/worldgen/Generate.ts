@@ -1256,9 +1256,10 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
 const CHEST = 3403; // wm_storage_chest: every chest opens the same storage (worldgen/configs/camps.loc)
 const FIRE = 2732;
 const CAMP_SEAT = 3442; // wm_camp_seat (worldgen/configs/camps.loc)
-const CAMP_PLOT = 3443; // wm_camp_plot
-const CAMP_PLOT2 = 3444;
-const CAMP_STALL = 3445;
+const PLOT = { smelter: 3443, anvil: 3444, craft: 3446, stall: 3447 }; // wm_plot_* (camps.loc): where a camp build will go
+const CAMP_STALL = 3445; // wm_camp_stall
+// the camp builds: each one's plot and what replaces it (src/engine/IslandData.ts CAMP_BUILDS)
+const campBuilds: { id: string; plot: { id: number; x: number; z: number }; locs: { id: number; x: number; z: number; angle: number }[] }[] = [];
 const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n: number) => {
     for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + 0.3;
@@ -1320,27 +1321,32 @@ const oldCampDraws = (v: P) => {
     vpoi(v, 'bank', 0, 3, 'Storage chest');
     vp(v, 2, 3, LM.logpile, 0);
     vp(v, -1, 3, BLD.barrel);
-    // MOCKUP (camp upgrades): CAMP_STAGE=0..4 builds the camp as it would look after that many upgrades, with
-    // building plots where the rest will go. Unset = everything, as today.
-    const stage = process.env.CAMP_STAGE === undefined ? 9 : Number(process.env.CAMP_STAGE);
-    const mock = stage < 9 || process.env.CAMP_STAGE !== undefined;
-    // the forge: furnace mouth and anvil both face the fire
-    if (stage >= 1) {
-        vp(v, -7, -1, LOC.furnace, 0, 2, 2);
-        vp(v, -6, 2, BLD.crate);
-    } else vp(v, -7, -1, CAMP_PLOT2, 0, 2, 2);
-    vp(v, -4, -2, stage >= 2 ? LOC.anvil : CAMP_PLOT, 0);
-    vpoi(v, 'furnace', -6, 0, 'Furnace');
-    vpoi(v, 'anvil', -4, -2, 'Anvil');
-    // the craft corner
-    if (stage >= 3) {
-        vp(v, 4, -2, LOC.spinningWheel, 3);
-        vp(v, 5, 0, LOC.pottersWheel);
-        vp(v, 5, 2, LOC.potteryOven);
-    } else vp(v, 5, 0, CAMP_PLOT);
-    vpoi(v, 'craft', 5, 0, 'Craft corner');
+    // the camp grows as you build it (Island > Camp, src/engine/Island.ts): each build starts as a building plot on
+    // the map, and the engine swaps the plot for these once it's built. The forge's furnace mouth and anvil face the fire.
+    const build = (id: string, plot: number, at: [number, number], parts: [number, number, number, number][]) => {
+        const size = plot === PLOT.smelter || plot === PLOT.stall ? 2 : 1;
+        vp(v, at[0], at[1], plot, 0, size, size);
+        for (const [, dx, dz] of parts) used[C + v[0] + dx][C + v[1] + dz] = true;
+        campBuilds.push({ id, plot: { id: plot, x: C + v[0] + at[0], z: C + v[1] + at[1] }, locs: parts.map(([lid, dx, dz, angle]) => ({ id: lid, x: C + v[0] + dx, z: C + v[1] + dz, angle })) });
+    };
+    build('smelter', PLOT.smelter, [-7, -1], [
+        [LOC.furnace, -7, -1, 0],
+        [BLD.crate, -6, 2, 0]
+    ]);
+    build('anvil', PLOT.anvil, [-4, -2], [[LOC.anvil, -4, -2, 0]]);
+    build('craft', PLOT.craft, [5, 0], [
+        [LOC.spinningWheel, 4, -2, 3],
+        [LOC.pottersWheel, 5, 0, 0],
+        [LOC.potteryOven, 5, 2, 0]
+    ]);
+    build('stall', PLOT.stall, [-4, 5], [[CAMP_STALL, -4, 5, 0]]);
+    for (const [kind, dx, dz, name] of [
+        ['furnace', -6, 0, 'Furnace'],
+        ['anvil', -4, -2, 'Anvil'],
+        ['craft', 5, 0, 'Craft corner']
+    ] as const)
+        vpoi(v, kind, dx, dz, name);
     // a pedlar who wanders the island and rests here: tools, needles and thread, and not much else
-    if (mock) vp(v, -4, 5, stage >= 4 ? CAMP_STALL : CAMP_PLOT2, 0, 2, stage >= 4 ? 1 : 2);
     vn(v, -2, 4, NPC.shopkeeper);
     vpoi(v, 'store', -2, 4, 'Pedlar');
     const crand = rng(SEED + 1);
@@ -2972,6 +2978,7 @@ fs.writeFileSync(
         }
     }
     const abs = ([x, z]: P) => [ORIGIN_MX * 64 + x, ORIGIN_MZ * 64 + z];
+    const xz = ([x, z]: number[]) => ({ x, z });
     const areas = AREAS.map((a, i) => {
         const g = gateData.find(d => d.area === i);
         return {
@@ -2996,6 +3003,10 @@ fs.writeFileSync(
             `// which area each 2x2 tiles of the island is in (base 36 index into AREAS, ${ISLET.toString(36)} = Saltwind islet, '.' = sea), rows from the south`,
             "// where you start, and where anyone found in an area that isn't open yet is sent back to",
             `export const CAMP = ${JSON.stringify(abs([C + BRACKENFORD[0] - 4, C + BRACKENFORD[1] - 3]))};`,
+            "// the hearth camp's builds (src/engine/Island.ts): the plot on the map, and what stands there once it's built",
+            `export const CAMP_BUILDS: { id: string; plot: { id: number; x: number; z: number }; locs: { id: number; x: number; z: number; angle: number }[] }[] = ${JSON.stringify(
+                campBuilds.map(b => ({ id: b.id, plot: { ...b.plot, ...xz(abs([b.plot.x, b.plot.z])) }, locs: b.locs.map(l => ({ ...l, ...xz(abs([l.x, l.z])) })) }))
+            )};`,
             `export const AREA_GRID = { originX: ${ORIGIN_MX * 64}, originZ: ${ORIGIN_MZ * 64}, size: ${N}, cell: ${AREA_CELL}, islet: ${ISLET}, cells: '${grid}' };`,
             ''
         ].join('\n')

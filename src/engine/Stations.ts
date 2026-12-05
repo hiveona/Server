@@ -222,6 +222,11 @@ class StationsManager {
 
     // Player.defaultOp: op1 on a loc with no script. True when it was a station (the menu opens).
     tap(player: Player, loc: Loc): boolean {
+        // a building plot at the hearth camp: show the camp builds (Island > Camp)
+        if (LocType.get(loc.type).debugname?.startsWith('wm_plot_')) {
+            if (isClientConnected(player)) this.onReply?.({ kind: 'build', id: LocType.get(loc.type).debugname!.slice(8) });
+            return true;
+        }
         const kind = kindOf(LocType.get(loc.type));
         if (!kind) return false;
         if (!isClientConnected(player)) return true; // a party member on its own: nothing to show

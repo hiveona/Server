@@ -6,6 +6,9 @@ if (p_finduid(uid) = true) {
     inv_add(bank, iron_bar, 80);
     inv_add(bank, bronze_bar, 60);
     inv_add(bank, flax, 40);
+    inv_add(bank, clay, 100);
+    inv_add(bank, wm_redwood_logs, 100);
+    inv_add(bank, willow_logs, 100);
     inv_add(bank, shrimp, 40);
     mes("Storage filled for island projects.");
 } else {
