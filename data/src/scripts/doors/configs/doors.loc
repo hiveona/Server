@@ -38,12 +38,14 @@ recol2d=11458
 category=door_opened
 param=next_loc_stage,openbankdoor_r
 
+// Wenmoor: automatic doors (src/engine/Doors.ts). No collision and no Open/Close option;
+// the engine swings the door open while someone walks through.
 [inaccastledoubledoorropen]
 name=Door
 desc=The door is closed.
 model=model_loc_3
 active=yes
-op1=Open
+blockwalk=no
 retex1s=wall
 retex1d=door
 recol2s=6342
@@ -56,7 +58,7 @@ name=Door
 desc=The door is open.
 model=model_loc_3
 active=yes
-op1=Close
+blockwalk=no
 retex1s=wall
 retex1d=door
 recol2s=6342
