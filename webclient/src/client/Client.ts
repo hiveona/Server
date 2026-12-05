@@ -47,6 +47,7 @@ import { canvas2d } from '#/graphics/Canvas.js';
 import { Colors } from '#/graphics/Colors.js';
 import Pix2D from '#/graphics/Pix2D.js';
 import Pix3D from '#/graphics/Pix3D.js';
+import GpuFx from '#/graphics/GpuFx.js';
 import GpuWorld from '#/graphics/GpuWorld.js';
 import Model from '#/graphics/Model.js';
 import Pix8 from '#/graphics/Pix8.js';
@@ -4455,6 +4456,13 @@ export class Client extends GameShell {
                 continue;
             }
 
+            // custom: action effects (chips, sparks, splashes) land on the swing of the gathering animations
+            if (GpuWorld.enabled) {
+                GpuFx.locName ??= (locId: number): string | null => LocType.get(locId).name;
+                const seq: SeqType | undefined = player.primarySeqId >= 0 && player.primarySeqDelay === 0 ? SeqType.instances[player.primarySeqId] : undefined;
+                GpuFx.actor(i, player.x, player.y, player.z, seq ? player.primarySeqId : -1, player.primarySeqFrame, seq?.seqFrameCount ?? 0);
+            }
+
             player.lowMemory = ((Client.lowMemory && this.playerCount > 50) || this.playerCount > 200) && i !== -1 && player.secondarySeqId === player.seqStandId;
             const stx: number = player.x >> 7;
             const stz: number = player.z >> 7;
@@ -5118,11 +5126,13 @@ export class Client extends GameShell {
             if (this.projectX < 0) {
                 continue;
             }
-            // ease out: fast at first, then slow down
-            const rise: number = (1 - (1 - t) * (1 - t)) * (f.xp ? 24 : 22);
+            // ease out: fast at first, then slow down; xp pops up past its spot and settles back (custom: juice)
+            const back: number = 1.70158;
+            const pop: number = 1 + (back + 1) * Math.pow(Math.min(1, t * 2.5) - 1, 3) + back * Math.pow(Math.min(1, t * 2.5) - 1, 2);
+            const rise: number = f.xp ? pop * 30 + t * 14 : (1 - (1 - t) * (1 - t)) * 22;
             const x: number = this.projectX + (f.xp ? 0 : (slot % 2 === 0 ? 1 : -1) * Math.min(slot, 3) * 8);
             const y: number = (this.projectY - rise - slot * 12) | 0;
-            const font: PixFont | null = f.xp ? this.fontPlain12 : this.fontBold12;
+            const font: PixFont | null = this.fontBold12;
             if (!font) {
                 continue;
             }

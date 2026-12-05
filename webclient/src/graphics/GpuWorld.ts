@@ -1,5 +1,6 @@
 import FloType from '#/config/FloType.js';
 
+import GpuFx, { LocKind } from '#/graphics/GpuFx.js';
 import Pix3D from '#/graphics/Pix3D.js';
 
 import type Model from '#/graphics/Model.js';
@@ -35,7 +36,7 @@ type Entry = {
     dead: boolean; // its GPU buffers were freed; the model must be uploaded again
 };
 
-type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number };
+type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number; sway: number; phase: number };
 
 const WATER = 1; // the water texture (texture.pack); tiles drawn with it get the animated water below
 const SPOTS = 16; // fishing spots the water shader can show at once
@@ -53,6 +54,8 @@ uniform vec3 u_off;   // model position relative to the camera
 uniform vec4 u_cam;   // camera: sin yaw, cos yaw, sin pitch, cos pitch
 uniform vec2 u_proj;  // focal length over half the view size
 uniform vec3 u_eye;   // camera position in the scene (terrain only, for the water)
+uniform vec2 u_sway;  // trees: how much they bend in the wind, and their own phase
+uniform float u_time;
 out vec4 v_col;
 out vec3 v_uvt;
 out float v_dist;
@@ -60,6 +63,13 @@ out vec2 v_tile; // position in tiles from the scene's corner
 out float v_y;   // height (y down)
 void main() {
     vec3 p = vec3(a_pos.z * u_yaw.x + a_pos.x * u_yaw.y, a_pos.y, a_pos.z * u_yaw.y - a_pos.x * u_yaw.x) + u_off;
+    if (u_sway.x > 0.0) {
+        // the higher up the tree, the more it leans with the wind: slow swell plus a little flutter, all one way
+        float h = max(0.0, -a_pos.y - 60.0);
+        float gust = 0.65 + 0.35 * sin(u_time * 0.31 + u_sway.y * 0.13);
+        float lean = (sin(u_time * 1.1 + u_sway.y) * 0.8 + sin(u_time * 2.7 + u_sway.y * 1.9) * 0.2) * gust;
+        p.xz += vec2(0.8, 0.45) * lean * u_sway.x * h * h * 0.00001;
+    }
     float xv = p.z * u_cam.x + p.x * u_cam.y;
     float zv = p.z * u_cam.y - p.x * u_cam.x;
     float yv = p.y * u_cam.w - zv * u_cam.z;
@@ -232,6 +242,7 @@ export default class GpuWorld {
     private static terrainU: Uint32Array = new Uint32Array(GpuWorld.terrain);
     private static terrainCount: number = 0;
     private static terrainEntry: Entry | null = null;
+    private static fxEntry: Entry | null = null;
 
     // models: one GPU buffer per model, reused while its vertices don't change
     private static cache: WeakMap<Model, Entry> = new WeakMap();
@@ -260,6 +271,7 @@ export default class GpuWorld {
         this.cosPitch = Pix3D.cos[eyePitch] / 65536;
         this.terrainCount = 0;
         this.drawCount = 0;
+        GpuFx.beginFrame();
     }
 
     static end(): void {
@@ -571,7 +583,7 @@ export default class GpuWorld {
         return s;
     }
 
-    static addModel(model: Model, yaw: number, relX: number, relY: number, relZ: number): void {
+    static addModel(model: Model, yaw: number, relX: number, relY: number, relZ: number, typecode: number = 0): void {
         const gl: WebGL2RenderingContext | null = this.gl;
         if (!gl || model.faceCount === 0) {
             return;
@@ -599,7 +611,7 @@ export default class GpuWorld {
 
         let d: Draw | undefined = this.draws[this.drawCount];
         if (!d) {
-            d = { e, sin: 0, cos: 1, x: 0, y: 0, z: 0 };
+            d = { e, sin: 0, cos: 1, x: 0, y: 0, z: 0, sway: 0, phase: 0 };
             this.draws[this.drawCount] = d;
         }
         this.drawCount++;
@@ -609,6 +621,18 @@ export default class GpuWorld {
         d.x = relX;
         d.y = relY;
         d.z = relZ;
+        d.sway = 0;
+        // custom: motion. Trees sway; fires, anvils, flowers and rocks are remembered for the effects (GpuFx)
+        if (typecode !== 0 && GpuFx.enabled) {
+            const kind: LocKind = GpuFx.kindOf(typecode);
+            if (kind === LocKind.TREE) {
+                d.sway = 1.4;
+                d.phase = (relX + this.eyeX) * 0.0021 + (relZ + this.eyeZ) * 0.0017;
+            }
+            if (kind !== LocKind.NONE) {
+                GpuFx.point(kind, relX + this.eyeX, relY + this.eyeY, relZ + this.eyeZ);
+            }
+        }
     }
 
     private static newEntry(gl: WebGL2RenderingContext): Entry {
@@ -865,6 +889,8 @@ export default class GpuWorld {
             this.spots[this.spotCount * 2 + 1] = z / 128;
             this.spotCount++;
         }
+        GpuFx.spots = this.spots;
+        GpuFx.spotCount = this.spotCount;
     }
 
     // Called when the scene is built (World.build) with level 0's overlays and heights.
@@ -941,6 +967,10 @@ export default class GpuWorld {
             }
         }
         this.seaLevel = sea;
+        GpuFx.water = data;
+        GpuFx.waterW = w;
+        GpuFx.waterH = h;
+        GpuFx.sea = sea;
         this.water = data;
         this.waterW = w;
         this.waterH = h;
@@ -1067,7 +1097,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_sway']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -1129,7 +1159,8 @@ export default class GpuWorld {
         gl.bindTexture(gl.TEXTURE_2D, this.waterTex);
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform3f(u.u_eye, this.eyeX, this.eyeY, this.eyeZ);
-        gl.uniform1f(u.u_time, (performance.now() / 1000) % 3600);
+        gl.uniform1f(u.u_time, GpuFx.now() % 3600);
+        gl.uniform2f(u.u_sway, 0, 0);
         gl.uniform1f(u.u_terrain, 0);
         gl.uniform1f(u.u_sea, this.seaLevel);
         gl.uniform2fv(u.u_spots, this.spots);
@@ -1162,6 +1193,7 @@ export default class GpuWorld {
             gl.bindVertexArray(d.e.vao);
             gl.uniform2f(u.u_yaw, d.sin, d.cos);
             gl.uniform3f(u.u_off, d.x, d.y, d.z);
+            gl.uniform2f(u.u_sway, d.sway, d.phase);
             gl.drawArrays(gl.TRIANGLES, 0, d.e.opaque);
         }
 
@@ -1177,7 +1209,25 @@ export default class GpuWorld {
             gl.bindVertexArray(d.e.vao);
             gl.uniform2f(u.u_yaw, d.sin, d.cos);
             gl.uniform3f(u.u_off, d.x, d.y, d.z);
+            gl.uniform2f(u.u_sway, d.sway, d.phase);
             gl.drawArrays(gl.TRIANGLES, d.e.opaque, d.e.alpha);
+        }
+
+        // custom: smoke, sparks, chips, splashes, birds and butterflies (GpuFx), after everything else, both sides
+        const fxCount: number = GpuFx.build(this.eyeX, this.eyeY, this.eyeZ, this.sinYaw, this.cosYaw, this.sinPitch, this.cosPitch);
+        if (fxCount > 0) {
+            if (!this.fxEntry) {
+                this.fxEntry = this.newEntry(gl);
+                this.live.delete(this.fxEntry); // never expires
+            }
+            gl.bindBuffer(gl.ARRAY_BUFFER, this.fxEntry.buf);
+            gl.bufferData(gl.ARRAY_BUFFER, GpuFx.data(), gl.STREAM_DRAW);
+            gl.bindVertexArray(this.fxEntry.vao);
+            gl.uniform2f(u.u_yaw, 0, 1);
+            gl.uniform3f(u.u_off, 0, 0, 0);
+            gl.uniform2f(u.u_sway, 0, 0);
+            gl.disable(gl.CULL_FACE);
+            gl.drawArrays(gl.TRIANGLES, 0, fxCount);
         }
 
         // leave the context the way the page expects it
