@@ -90,7 +90,6 @@ uniform float u_time;      // seconds
 uniform float u_sea;       // sea level (rivers and lakes sit higher)
 uniform vec2 u_spots[${SPOTS}]; // fishing spots, in tiles
 uniform int u_spotCount;
-uniform float u_style; // water look: 0 modern, 1 classic, 2 flat painted, 3 retro
 uniform sampler2D u_detail;
 uniform vec3 u_fog;
 uniform vec2 u_fogRange;
@@ -130,21 +129,13 @@ vec2 waterAt(vec2 t) {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// Water: lighter in the shallows, slow ripples, a few glints of sun, foam along the shore and
-// small waves rolling in. 'd' is the distance out from the shore, 'edge' the same with the
-// waterline's wobble.
-// the 2004 water texture, one repeat per tile, drifting slowly; 'pixels' > 0 samples it that coarsely
-vec3 classicTexture(vec2 p, float t, float pixels) {
-    vec2 uv = p + vec2(t * 0.06, t * 0.025);
-    if (pixels > 0.0) {
-        ivec2 q = ivec2(floor(fract(uv) * pixels) * (${TEX}.0 / pixels));
-        return texelFetch(u_tex, ivec3(q, ${WATER}), 0).rgb;
-    }
-    return texture(u_tex, vec3(uv, ${WATER}.0)).rgb;
+// the 2004 water texture, one repeat per tile, drifting slowly
+vec3 classicTexture(vec2 p, float t) {
+    return texture(u_tex, vec3(p + vec2(t * 0.06, t * 0.025), ${WATER}.0)).rgb;
 }
 
-// fishing spots for the classic looks: plain white rings spreading out
-float classicSpots(vec2 p, float t) {
+// fishing spots: plain white rings spreading out
+float fishingSpots(vec2 p, float t) {
     float f = 0.0;
     for (int i = 0; i < ${SPOTS}; i++) {
         if (i >= u_spotCount) break;
@@ -156,90 +147,20 @@ float classicSpots(vec2 p, float t) {
     return f;
 }
 
+// Water in the classic style: two layers of the old texture drifting across each other so it shimmers,
+// tinted a little bluer, lighter green-blue in the shallows, and a soft white line at the shore.
+// 'd' is the distance out from the shore, 'edge' the same with the waterline's wobble.
 vec3 water(float d, float edge, float fresh) {
     vec2 p = v_tile;
     float t = u_time;
-    if (u_style > 0.5 && u_style < 1.5) {
-        // 1: classic. The old texture drifting, a little darker further out, a thin white line at the shore
-        vec3 col = classicTexture(p, t, 0.0) * mix(1.0, 0.8, smoothstep(0.5, 4.0, d));
-        col *= mix(vec3(1.0), vec3(0.92, 1.0, 0.95), fresh);
-        float foam = max(1.0 - smoothstep(0.0, 0.1, edge), classicSpots(p, t));
-        return mix(col, vec3(0.88, 0.92, 0.95), foam * 0.8);
-    }
-    if (u_style > 3.5) {
-        // classic, polished. Two layers of the old texture drifting across each other so it shimmers,
-        // lighter in the shallows, a soft white line at the shore
-        vec3 a = classicTexture(p, t, 0.0);
-        vec3 b = classicTexture(p * 0.8 + vec2(0.37, 0.61), -t * 0.8, 0.0);
-        vec3 tex = (a + b) * 0.5;
-        float lum = dot(tex, vec3(0.299, 0.587, 0.114));
-        float shallow = 1.0 - smoothstep(0.3, 3.0, d);
-        vec3 col;
-        float foam;
-        if (u_style < 4.5) {
-            // 4: true to the old colours, just livelier
-            col = tex * mix(0.82, 1.08, shallow);
-            foam = 1.0 - smoothstep(0.0, 0.14, edge);
-        } else if (u_style < 5.5) {
-            // 5: bluer sea, a green-blue lagoon in the shallows
-            vec3 deep = vec3(0.22, 0.38, 0.62);
-            vec3 lagoon = vec3(0.36, 0.62, 0.7);
-            col = mix(deep, lagoon, shallow) * (0.7 + 0.6 * lum);
-            foam = 1.0 - smoothstep(0.0, 0.14, edge);
-        } else {
-            // 6: old colours, a light band hugging the shore, a few twinkles
-            col = tex * mix(0.85, 1.0, shallow);
-            col = mix(col, col * 1.18 + 0.04, step(edge, 0.55) * step(d, 1.2));
-            float tw = step(0.985, hash(floor(p * 8.0) + floor(t * 2.0)));
-            col += vec3(0.25) * tw * step(1.0, d) * (1.0 - u_night);
-            foam = step(edge, 0.1);
-        }
-        col *= mix(vec3(1.0), vec3(0.92, 1.0, 0.95), fresh);
-        foam = max(foam, classicSpots(p, t));
-        return mix(col, vec3(0.9, 0.94, 0.96), foam * 0.85);
-    }
-    if (u_style > 1.5 && u_style < 2.5) {
-        // 2: flat painted. Two flat blues with a hard step at the shallows, a white edge, slow wave dashes
-        vec3 col = d < 1.2 ? vec3(0.36, 0.56, 0.72) : vec3(0.2, 0.38, 0.6);
-        col = mix(col, col * vec3(0.9, 1.05, 0.9), fresh);
-        vec2 cell = floor(p * vec2(1.0, 2.0) + vec2(t * 0.15, 0.0));
-        vec2 f = fract(p * vec2(1.0, 2.0) + vec2(t * 0.15, 0.0));
-        float dash = step(0.78, hash(cell)) * step(abs(f.y - 0.5), 0.07) * step(0.2, f.x) * step(f.x, 0.75) * step(1.5, d);
-        col = mix(col, vec3(0.6, 0.75, 0.88), dash);
-        float foam = max(step(edge, 0.12), classicSpots(p, t));
-        return mix(col, vec3(0.92, 0.95, 0.97), foam);
-    }
-    if (u_style > 2.5) {
-        // 3: retro. The old texture at a quarter of its resolution, shimmering in steps, a plain edge
-        float step8 = floor(t * 4.0);
-        vec3 col = classicTexture(p + vec2(step8 * 0.03125, 0.0), 0.0, 32.0);
-        col *= mix(1.0, 0.85, step(2.5, d));
-        col = floor(col * 12.0 + 0.5) / 12.0;
-        float foam = max(step(edge, 0.08), classicSpots(floor(p * 16.0) / 16.0, t));
-        return mix(col, vec3(0.85, 0.9, 0.95), foam * 0.9);
-    }
-    vec3 shallow = mix(vec3(0.34, 0.62, 0.6), vec3(0.3, 0.52, 0.5), fresh);
-    vec3 deep = mix(vec3(0.13, 0.31, 0.47), vec3(0.15, 0.32, 0.38), fresh);
-    vec3 col = mix(shallow, deep, smoothstep(0.2, 5.0, d));
-    float n1 = noise(p * 1.3 + vec2(t * 0.16, t * 0.06));
-    float n2 = noise(p * 2.6 + vec2(-t * 0.10, t * 0.14));
-    float n = (n1 + n2) * 0.5;
-    col *= 0.9 + 0.2 * n;
-    float glint = smoothstep(0.78, 0.86, noise(p * 7.0 + vec2(t * 0.35, -t * 0.25)) * n2 * 1.25);
-    col += vec3(0.3, 0.3, 0.26) * glint * (1.0 - u_night);
-    float wave = smoothstep(0.75, 0.97, sin(d * 3.2 + t * 1.4 + n1 * 2.5)) * (1.0 - smoothstep(0.3, 2.0, d)) * smoothstep(0.35, 0.65, n2);
-    float foam = max(1.0 - smoothstep(0.0, 0.22, edge), wave * 0.7);
-    // fishing spots: a dark patch of fish, rings spreading out and bubbles breaking the surface
-    for (int i = 0; i < ${SPOTS}; i++) {
-        if (i >= u_spotCount) break;
-        float r = length(p - u_spots[i]);
-        if (r > 1.6) continue;
-        col *= 1.0 - 0.3 * smoothstep(0.7, 0.1, r);
-        float ring = pow(0.5 + 0.5 * cos((r * 2.2 - t * 0.9) * 6.2832), 10.0) * smoothstep(1.5, 0.35, r) * smoothstep(0.08, 0.3, r);
-        float bubbles = smoothstep(0.62, 0.72, noise(p * 10.0 + vec2(t * 1.1, -t * 0.8))) * smoothstep(0.55, 0.15, r);
-        foam = max(foam, max(ring * 0.9, bubbles));
-    }
-    return mix(col, vec3(0.9, 0.95, 0.93), foam * 0.85);
+    vec3 tex = (classicTexture(p, t) + classicTexture(p * 0.8 + vec2(0.37, 0.61), -t * 0.8)) * 0.5;
+    float lum = dot(tex, vec3(0.299, 0.587, 0.114));
+    float shallow = 1.0 - smoothstep(0.3, 3.0, d);
+    vec3 lagoon = mix(vec3(0.22, 0.38, 0.62), vec3(0.36, 0.62, 0.7), shallow) * (0.7 + 0.6 * lum);
+    vec3 col = mix(tex * mix(0.85, 1.05, shallow), lagoon, 0.4);
+    col *= mix(vec3(1.0), vec3(0.92, 1.0, 0.95), fresh);
+    float foam = max(1.0 - smoothstep(0.0, 0.14, edge), fishingSpots(p, t));
+    return mix(col, vec3(0.9, 0.94, 0.96), foam * 0.85);
 }
 
 void main() {
@@ -249,7 +170,7 @@ void main() {
         bool isWater = abs(v_uvt.z - ${WATER}.0) < 0.5;
         vec2 w = waterAt(v_tile);
         // the waterline sits a little up the bank, wobbles, and laps in and out
-        float lap = ((noise(v_tile * 1.7 + u_time * 0.05) - 0.5) * 0.3 + sin(u_time * 1.2 + noise(v_tile * 0.6) * 6.28) * 0.07) * (u_style > 0.5 ? 0.4 : 1.0);
+        float lap = ((noise(v_tile * 1.7 + u_time * 0.05) - 0.5) * 0.3 + sin(u_time * 1.2 + noise(v_tile * 0.6) * 6.28) * 0.07) * 0.4;
         float rise = max(w.y - v_y, 0.0);
         float edge = w.x + 0.3 + lap - rise / 150.0;
         // water that knows the ground under it (u = 2) is drawn as ground landward of the waterline
@@ -930,7 +851,6 @@ export default class GpuWorld {
     private static waterTex: WebGLTexture | null = null;
     private static waterDirty: boolean = true;
     private static seaLevel: number = 0;
-    static waterStyle: number = 0;
     private static spots: Float32Array = new Float32Array(SPOTS * 2);
     private static spotCount: number = 0;
 
@@ -1147,7 +1067,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_style']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -1214,7 +1134,6 @@ export default class GpuWorld {
         gl.uniform1f(u.u_sea, this.seaLevel);
         gl.uniform2fv(u.u_spots, this.spots);
         gl.uniform1i(u.u_spotCount, this.spotCount);
-        gl.uniform1f(u.u_style, this.waterStyle);
 
         // terrain
         if (this.terrainCount > 0) {
