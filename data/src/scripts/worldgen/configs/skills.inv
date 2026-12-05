@@ -1,5 +1,5 @@
 // Shops stocked for the island. Since the wild-island rework only a few traders are left: the pedlar
-// (wm_generalstore, at the hearth camp), Old Tam (fishing gear), Sorrel (herb supplies) and Wren (seeds).
+// (wm_generalstore, at the hearth camp), the trader (wm_tradershop, once the camp's stall is built), Old Tam (fishing gear), Sorrel (herb supplies) and Wren (seeds).
 [wm_generalstore]
 scope=shared
 size=40
@@ -17,17 +17,27 @@ stock8=knife,3,100
 stock9=bowl_empty,2,100
 stock10=cake_tin,2,100
 stock11=bronze_axe,5,100
-stock12=iron_axe,3,100
-stock13=bronze_pickaxe,5,100
-stock14=iron_pickaxe,3,100
-stock15=needle,5,100
-stock16=thread,100,10
-stock17=ring_mould,3,100
-stock18=necklace_mould,3,100
-stock19=amulet_mould,3,100
-stock20=glassblowingpipe,3,100
-stock21=soda_ash,50,20
-stock22=ball_of_wool,20,50
+stock12=bronze_pickaxe,5,100
+stock13=needle,5,100
+stock14=thread,100,10
+stock15=ball_of_wool,20,50
+
+[wm_tradershop]
+scope=shared
+size=40
+restock=yes
+stackall=yes
+allstock=yes
+stock1=iron_axe,3,100
+stock2=iron_pickaxe,3,100
+stock3=steel_axe,2,100
+stock4=steel_pickaxe,2,100
+stock5=ring_mould,3,100
+stock6=necklace_mould,3,100
+stock7=amulet_mould,3,100
+stock8=glassblowingpipe,3,100
+stock9=soda_ash,50,20
+stock10=feather,500,20
 
 [wm_runeshop]
 scope=shared

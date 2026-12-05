@@ -27,6 +27,7 @@ import ScriptRunner from '#/engine/script/ScriptRunner.js';
 import ScriptState from '#/engine/script/ScriptState.js';
 import ServerTriggerType from '#/engine/script/ServerTriggerType.js';
 import World from '#/engine/World.js';
+import Island from '#/engine/Island.js';
 import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import { Activity, allActivities, collectables, GoalSkill, SKILL_STAT } from '#/engine/AutoPlayKnowledge.js';
 import { allRecipes, Choice, isStation, plural, Recipe, Station, stationName } from '#/engine/AutoPlayRecipes.js';
@@ -527,7 +528,9 @@ class AutoPlayManager {
             return;
         }
         if (r.station && !this.findStation(player, r.station)) {
-            this.refuse(player, `there's no ${stationName(r.station)} nearby.`);
+            const need = r.station === 'furnace' ? 'smelter' : r.station === 'anvil' ? 'anvil' : null;
+            const camp = need && !Island.built(need) ? need : null;
+            this.refuse(player, camp ? `there's no ${stationName(r.station)} yet. Build the ${camp} at the camp first (Island).` : `there's no ${stationName(r.station)} nearby.`);
             return;
         }
         settings.target = { kind: 'loc', name: '', op: 1, label: r.name };
@@ -1977,6 +1980,8 @@ class AutoPlayManager {
         for (const loc of this.locsAround(player.level, player.x, player.z, 260)) {
             const type = LocType.get(loc.type);
             for (const st of ['range', 'furnace', 'anvil', 'spring'] as Station[]) if (isStation(st, type)) stations.add(st);
+            if (type.debugname === 'wm_plot_smelter') stations.add('furnace'); // not built yet: the script says so
+            if (type.debugname === 'wm_plot_anvil') stations.add('anvil');
         }
         const fish = acts.filter(a => a.skill === 'Fishing').flatMap(a => a.products);
         for (const r of allRecipes(fish)) {
