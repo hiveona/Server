@@ -33,7 +33,7 @@ AutoPlay.onStatus = status => self.postMessage({ type: 'bot', status });
 AutoPlay.onReply = reply => self.postMessage({ type: 'bot', reply });
 // party: several of your characters in this world, one played by the client
 Party.onReply = reply => self.postMessage({ type: 'party', reply });
-// fog of war: what has been seen of the island, and where your characters are
+// locked areas on the maps, and where your characters are
 Fog.onReply = reply => self.postMessage({ type: 'fog', reply });
 // island projects and the upgrade board (Menu > Island)
 Island.onReply = reply => self.postMessage({ type: 'island', reply });

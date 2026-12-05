@@ -402,7 +402,7 @@ class World {
             // switching characters (single-player party), then bot scripts, which act like client input
             Party.tick();
             AutoPlay.tick();
-            // fog of war: clear the map around everyone, tell the page
+            // locked areas and where everyone is, for the page's maps
             Fog.tick();
             RareSpots.tick(); // the wild island's moving rare spots
             Island.tick(); // island projects and the upgrade board

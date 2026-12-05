@@ -3270,7 +3270,7 @@ p.hud-skill-info {
     margin: 0 0 10px;
 }
 
-/* fog of war: dark where none of your characters has been yet (src/engine/Fog.ts) */
+/* locked areas: a grey veil until an island project opens them (src/engine/Fog.ts) */
 .hud-wm-fog {
     position: absolute;
     left: 0;
@@ -3346,77 +3346,6 @@ p.hud-skill-info {
 #hud .hud-mm-icons .hud-mm-member.far {
     opacity: 0.8;
     transform: scale(0.85);
-}
-
-/* explored share and the region list */
-#hud .hud-wm-explored {
-    color: var(--accent);
-}
-
-#hud .hud-wm-explored[hidden],
-.hud-wm-regions[hidden] {
-    display: none;
-}
-
-.hud-wm-regions {
-    position: absolute;
-    left: 8px;
-    top: 8px;
-    width: min(300px, calc(100% - 16px));
-    max-height: calc(100% - 16px);
-    overflow-y: auto;
-    padding: 10px 12px;
-    box-sizing: border-box;
-    background: var(--stone, #2a241c);
-    box-shadow: var(--bevel);
-    z-index: 3;
-}
-
-.hud-wm-regions h3 {
-    margin: 0 0 4px;
-    font-size: 14px;
-    color: var(--accent);
-}
-
-.hud-wm-region {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 70px 54px;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 0;
-    font-size: 13px;
-}
-
-.hud-wm-region span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.hud-wm-region b {
-    text-align: right;
-    font-weight: 600;
-}
-
-.hud-wm-region.done b {
-    color: #9be36b;
-}
-
-.hud-wm-regionbar {
-    display: block;
-    height: 6px;
-    background: var(--slot, #15110c);
-    box-shadow: var(--sunk);
-}
-
-.hud-wm-regionbar i {
-    display: block;
-    height: 100%;
-    background: var(--accent);
-}
-
-.hud-wm-region.done .hud-wm-regionbar i {
-    background: #9be36b;
 }
 
 .hud-level .hud-level-icon {
