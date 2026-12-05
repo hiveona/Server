@@ -2101,6 +2101,38 @@
             const ok = c.have >= c.need - (c.given || 0);
             return el('span', { class: 'hud-isl-chip' + (ok ? ' ok' : '') }, c.obj >= 0 ? itemIcon(c.obj, 1) : '', el('span', {}, `${fmt(c.have)}/${fmt(c.need - (c.given || 0))}`), el('small', {}, c.name));
         };
+        // MOCKUP: the hearth camp's builds, in order. A strip of steps (built, now, later), the one you're on as a
+        // card you fill like a project, and what the rest will need
+        const campSection = camp => {
+            const out = [el('h3', {}, 'Camp: build up your camp')];
+            const strip = el('div', { class: 'hud-camp-steps' });
+            for (const [i, b] of camp.entries())
+                strip.append(el('div', { class: 'hud-camp-step' + (b.built ? ' done' : b.now ? ' now' : '') }, el('b', {}, b.built ? '✓' : String(i + 1)), el('small', {}, b.short)));
+            out.push(strip);
+            const b = camp.find(c => !c.built && c.now);
+            if (b) {
+                const card = el('div', { class: 'hud-isl-card hud-camp-now' });
+                card.append(el('div', { class: 'hud-isl-title' }, icon('build'), el('b', {}, b.name), el('span', { class: 'hud-isl-lv' }, 'Next build')));
+                card.append(el('small', {}, b.about));
+                const need = b.cost.reduce((t, c) => t + c.need, 0);
+                const given = b.cost.reduce((t, c) => t + c.given, 0);
+                const fill = el('i');
+                fill.style.width = Math.floor((100 * given) / need) + '%';
+                card.append(el('div', { class: 'hud-isl-bar' }, fill, el('span', {}, `${Math.floor((100 * given) / need)}%`)));
+                const rows = el('div', { class: 'hud-isl-need' });
+                for (const c of b.cost) {
+                    const left = c.need - c.given;
+                    rows.append(el('div', { class: 'hud-isl-row' + (left <= 0 ? ' ok' : '') }, itemIcon(c.obj, 1), el('span', {}, c.name), el('b', {}, `${fmt(c.given)}/${fmt(c.need)}`), el('small', {}, left <= 0 ? 'done' : `have ${fmt(c.have)}`)));
+                }
+                card.append(rows);
+                card.append(el('button', { class: 'hud-opt-start' }, 'Put in what I have'));
+                card.append(el('small', { class: 'hud-isl-reward' }, 'Unlocks: ' + b.reward));
+                out.push(card);
+            }
+            for (const c of camp.filter(c => !c.built && !c.now))
+                out.push(el('div', { class: 'hud-camp-later' }, el('b', {}, c.name), el('small', {}, c.reward), el('span', { class: 'hud-camp-cost' }, ...c.cost.map(x => el('span', {}, itemIcon(x.obj, 1), fmt(x.need))), c.needs ? el('em', {}, 'after ' + c.needs) : '')));
+            return out;
+        };
         const renderIsland = () => {
             const scroll = tasks.scrollTop;
             islandKey = JSON.stringify(board) + islandSaid;
@@ -2111,6 +2143,8 @@
                 return;
             }
             if (islandSaid) body.push(el('p', { class: 'hud-isl-said', role: 'status' }, islandSaid));
+            const camp = board.camp || window.campMock;
+            if (camp) body.push(...campSection(camp));
             body.push(el('h3', {}, 'Projects: open the island'));
             // the ones you can work on now first, then the ones further on, then what's built
             const order = pr => (pr.built ? 2 : pr.ready === false ? 1 : 0);

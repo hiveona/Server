@@ -1256,6 +1256,9 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
 const CHEST = 3403; // wm_storage_chest: every chest opens the same storage (worldgen/configs/camps.loc)
 const FIRE = 2732;
 const CAMP_SEAT = 3442; // wm_camp_seat (worldgen/configs/camps.loc)
+const CAMP_PLOT = 3443; // wm_camp_plot
+const CAMP_PLOT2 = 3444;
+const CAMP_STALL = 3445;
 const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n: number) => {
     for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + 0.3;
@@ -1317,18 +1320,27 @@ const oldCampDraws = (v: P) => {
     vpoi(v, 'bank', 0, 3, 'Storage chest');
     vp(v, 2, 3, LM.logpile, 0);
     vp(v, -1, 3, BLD.barrel);
+    // MOCKUP (camp upgrades): CAMP_STAGE=0..4 builds the camp as it would look after that many upgrades, with
+    // building plots where the rest will go. Unset = everything, as today.
+    const stage = process.env.CAMP_STAGE === undefined ? 9 : Number(process.env.CAMP_STAGE);
+    const mock = stage < 9 || process.env.CAMP_STAGE !== undefined;
     // the forge: furnace mouth and anvil both face the fire
-    vp(v, -7, -1, LOC.furnace, 0, 2, 2);
-    vp(v, -4, -2, LOC.anvil, 0);
-    vp(v, -6, 2, BLD.crate);
+    if (stage >= 1) {
+        vp(v, -7, -1, LOC.furnace, 0, 2, 2);
+        vp(v, -6, 2, BLD.crate);
+    } else vp(v, -7, -1, CAMP_PLOT2, 0, 2, 2);
+    vp(v, -4, -2, stage >= 2 ? LOC.anvil : CAMP_PLOT, 0);
     vpoi(v, 'furnace', -6, 0, 'Furnace');
     vpoi(v, 'anvil', -4, -2, 'Anvil');
     // the craft corner
-    vp(v, 4, -2, LOC.spinningWheel, 3);
-    vp(v, 5, 0, LOC.pottersWheel);
-    vp(v, 5, 2, LOC.potteryOven);
+    if (stage >= 3) {
+        vp(v, 4, -2, LOC.spinningWheel, 3);
+        vp(v, 5, 0, LOC.pottersWheel);
+        vp(v, 5, 2, LOC.potteryOven);
+    } else vp(v, 5, 0, CAMP_PLOT);
     vpoi(v, 'craft', 5, 0, 'Craft corner');
     // a pedlar who wanders the island and rests here: tools, needles and thread, and not much else
+    if (mock) vp(v, -4, 5, stage >= 4 ? CAMP_STALL : CAMP_PLOT2, 0, 2, stage >= 4 ? 1 : 2);
     vn(v, -2, 4, NPC.shopkeeper);
     vpoi(v, 'store', -2, 4, 'Pedlar');
     const crand = rng(SEED + 1);
