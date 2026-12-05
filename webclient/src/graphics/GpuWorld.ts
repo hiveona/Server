@@ -38,6 +38,7 @@ type Entry = {
 type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number };
 
 const WATER = 1; // the water texture (texture.pack); tiles drawn with it get the animated water below
+const SPOTS = 16; // fishing spots the water shader can show at once
 const NEAR = 50;
 const FAR = 14000; // covers the software far plane at the longest view distance and zoom (Pix3D.farZ)
 
@@ -85,6 +86,8 @@ uniform sampler2D u_water; // per tile: signed distance to the shoreline in tile
 uniform float u_terrain;   // 1 while drawing the ground
 uniform float u_time;      // seconds
 uniform float u_sea;       // sea level (rivers and lakes sit higher)
+uniform vec2 u_spots[${SPOTS}]; // fishing spots, in tiles
+uniform int u_spotCount;
 uniform vec3 u_fog;
 uniform vec2 u_fogRange;
 uniform float u_night;
@@ -140,6 +143,16 @@ vec3 water(float d, float edge, float fresh) {
     col += vec3(0.3, 0.3, 0.26) * glint * (1.0 - u_night);
     float wave = smoothstep(0.75, 0.97, sin(d * 3.2 + t * 1.4 + n1 * 2.5)) * (1.0 - smoothstep(0.3, 2.0, d)) * smoothstep(0.35, 0.65, n2);
     float foam = max(1.0 - smoothstep(0.0, 0.22, edge), wave * 0.7);
+    // fishing spots: a dark patch of fish, rings spreading out and bubbles breaking the surface
+    for (int i = 0; i < ${SPOTS}; i++) {
+        if (i >= u_spotCount) break;
+        float r = length(p - u_spots[i]);
+        if (r > 1.6) continue;
+        col *= 1.0 - 0.3 * smoothstep(0.7, 0.1, r);
+        float ring = pow(0.5 + 0.5 * cos((r * 2.2 - t * 0.9) * 6.2832), 10.0) * smoothstep(1.5, 0.35, r) * smoothstep(0.08, 0.3, r);
+        float bubbles = smoothstep(0.62, 0.72, noise(p * 10.0 + vec2(t * 1.1, -t * 0.8))) * smoothstep(0.55, 0.15, r);
+        foam = max(foam, max(ring * 0.9, bubbles));
+    }
     return mix(col, vec3(0.9, 0.95, 0.93), foam * 0.85);
 }
 
@@ -725,6 +738,21 @@ export default class GpuWorld {
     private static waterTex: WebGLTexture | null = null;
     private static waterDirty: boolean = true;
     private static seaLevel: number = 0;
+    private static spots: Float32Array = new Float32Array(SPOTS * 2);
+    private static spotCount: number = 0;
+
+    // fishing spots (Client.pushNpcs, each frame), in scene units
+    static clearSpots(): void {
+        this.spotCount = 0;
+    }
+
+    static addSpot(x: number, z: number): void {
+        if (this.spotCount < SPOTS) {
+            this.spots[this.spotCount * 2] = x / 128;
+            this.spots[this.spotCount * 2 + 1] = z / 128;
+            this.spotCount++;
+        }
+    }
 
     // Called when the scene is built (World.build) with level 0's overlays and heights.
     static setWater(overlayIds: Uint8Array[], shapes: Uint8Array[], heights: Int32Array[], w: number, h: number): void {
@@ -840,7 +868,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -899,6 +927,8 @@ export default class GpuWorld {
         gl.uniform1f(u.u_time, (performance.now() / 1000) % 3600);
         gl.uniform1f(u.u_terrain, 0);
         gl.uniform1f(u.u_sea, this.seaLevel);
+        gl.uniform2fv(u.u_spots, this.spots);
+        gl.uniform1i(u.u_spotCount, this.spotCount);
 
         // terrain
         if (this.terrainCount > 0) {

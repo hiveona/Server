@@ -4483,12 +4483,17 @@ export class Client extends GameShell {
     }
 
     private pushNpcs(): void {
+        GpuWorld.clearSpots();
         for (let i: number = 0; i < this.npcCount; i++) {
             const npc: NpcEntity | null = this.npcs[this.npcIds[i]];
             const typecode: number = ((this.npcIds[i] << 14) + 0x1fff_ffff + 1) | 0;
 
             if (!npc || !npc.isVisibleNow()) {
                 continue;
+            }
+
+            if (npc.npcType?.name === 'Fishing spot') {
+                GpuWorld.addSpot(npc.x, npc.z); // custom: GPU renderer draws ripples and bubbles there
             }
 
             const x: number = npc.x >> 7;
