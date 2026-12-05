@@ -1,4 +1,5 @@
 [anvil]
 name=Anvil
+op1=Smith
 desc=An anvil on a sturdy stump, for fashioning metal items.
 model=model_camp_anvil
