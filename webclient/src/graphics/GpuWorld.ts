@@ -129,34 +129,38 @@ vec2 waterAt(vec2 t) {
     return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
-// Water: lighter in the shallows, slow ripples, a few glints of sun, foam along the shore and
-// small waves rolling in. 'd' is the distance out from the shore, 'edge' the same with the
-// waterline's wobble.
-vec3 water(float d, float edge, float fresh) {
-    vec2 p = v_tile;
-    float t = u_time;
-    vec3 shallow = mix(vec3(0.34, 0.62, 0.6), vec3(0.3, 0.52, 0.5), fresh);
-    vec3 deep = mix(vec3(0.13, 0.31, 0.47), vec3(0.15, 0.32, 0.38), fresh);
-    vec3 col = mix(shallow, deep, smoothstep(0.2, 5.0, d));
-    float n1 = noise(p * 1.3 + vec2(t * 0.16, t * 0.06));
-    float n2 = noise(p * 2.6 + vec2(-t * 0.10, t * 0.14));
-    float n = (n1 + n2) * 0.5;
-    col *= 0.9 + 0.2 * n;
-    float glint = smoothstep(0.78, 0.86, noise(p * 7.0 + vec2(t * 0.35, -t * 0.25)) * n2 * 1.25);
-    col += vec3(0.3, 0.3, 0.26) * glint * (1.0 - u_night);
-    float wave = smoothstep(0.75, 0.97, sin(d * 3.2 + t * 1.4 + n1 * 2.5)) * (1.0 - smoothstep(0.3, 2.0, d)) * smoothstep(0.35, 0.65, n2);
-    float foam = max(1.0 - smoothstep(0.0, 0.22, edge), wave * 0.7);
-    // fishing spots: a dark patch of fish, rings spreading out and bubbles breaking the surface
+// the 2004 water texture, one repeat per tile, drifting slowly
+vec3 classicTexture(vec2 p, float t) {
+    return texture(u_tex, vec3(p + vec2(t * 0.06, t * 0.025), ${WATER}.0)).rgb;
+}
+
+// fishing spots: plain white rings spreading out
+float fishingSpots(vec2 p, float t) {
+    float f = 0.0;
     for (int i = 0; i < ${SPOTS}; i++) {
         if (i >= u_spotCount) break;
         float r = length(p - u_spots[i]);
-        if (r > 1.6) continue;
-        col *= 1.0 - 0.3 * smoothstep(0.7, 0.1, r);
-        float ring = pow(0.5 + 0.5 * cos((r * 2.2 - t * 0.9) * 6.2832), 10.0) * smoothstep(1.5, 0.35, r) * smoothstep(0.08, 0.3, r);
-        float bubbles = smoothstep(0.62, 0.72, noise(p * 10.0 + vec2(t * 1.1, -t * 0.8))) * smoothstep(0.55, 0.15, r);
-        foam = max(foam, max(ring * 0.9, bubbles));
+        if (r > 1.2) continue;
+        float ring = step(0.82, 0.5 + 0.5 * cos((r * 2.5 - t * 0.7) * 6.2832)) * step(0.15, r) * (1.0 - smoothstep(0.7, 1.15, r));
+        f = max(f, ring);
     }
-    return mix(col, vec3(0.9, 0.95, 0.93), foam * 0.85);
+    return f;
+}
+
+// Water in the classic style: two layers of the old texture drifting across each other so it shimmers,
+// tinted a little bluer, lighter green-blue in the shallows, and a soft white line at the shore.
+// 'd' is the distance out from the shore, 'edge' the same with the waterline's wobble.
+vec3 water(float d, float edge, float fresh) {
+    vec2 p = v_tile;
+    float t = u_time;
+    vec3 tex = (classicTexture(p, t) + classicTexture(p * 0.8 + vec2(0.37, 0.61), -t * 0.8)) * 0.5;
+    float lum = dot(tex, vec3(0.299, 0.587, 0.114));
+    float shallow = 1.0 - smoothstep(0.3, 3.0, d);
+    vec3 lagoon = mix(vec3(0.22, 0.38, 0.62), vec3(0.36, 0.62, 0.7), shallow) * (0.7 + 0.6 * lum);
+    vec3 col = mix(tex * mix(0.85, 1.05, shallow), lagoon, 0.6);
+    col *= mix(vec3(1.0), vec3(0.92, 1.0, 0.95), fresh);
+    float foam = max(1.0 - smoothstep(0.0, 0.14, edge), fishingSpots(p, t));
+    return mix(col, vec3(0.9, 0.94, 0.96), foam * 0.85);
 }
 
 void main() {
@@ -166,7 +170,7 @@ void main() {
         bool isWater = abs(v_uvt.z - ${WATER}.0) < 0.5;
         vec2 w = waterAt(v_tile);
         // the waterline sits a little up the bank, wobbles, and laps in and out
-        float lap = (noise(v_tile * 1.7 + u_time * 0.05) - 0.5) * 0.3 + sin(u_time * 1.2 + noise(v_tile * 0.6) * 6.28) * 0.07;
+        float lap = ((noise(v_tile * 1.7 + u_time * 0.05) - 0.5) * 0.3 + sin(u_time * 1.2 + noise(v_tile * 0.6) * 6.28) * 0.07) * 0.4;
         float rise = max(w.y - v_y, 0.0);
         float edge = w.x + 0.3 + lap - rise / 150.0;
         // water that knows the ground under it (u = 2) is drawn as ground landward of the waterline
