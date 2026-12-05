@@ -2166,10 +2166,9 @@ const slope: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
 const under = (x: number, z: number) => {
     const camp = campFloor.get(x * N + z);
     if (camp !== undefined) return camp;
-    // the cove's high ground is heathy and the dell lush; steep faces fall through to bare rock below
+    // the cove's high ground is a paler green and the dell lush; steep faces fall through to bare rock below
     if (areaOf[x][z] === COVE && !isWater(x, z) && slope[x][z] < 8 && !nearWater(x, z, 1)) {
-        if (relief[x][z] >= 30) return patchNoise(x, z) > 0.45 ? UNDER.heath : UNDER.lightgrass;
-        if (relief[x][z] >= 20 && patchNoise(x, z) > 0.62) return UNDER.heath;
+        if (relief[x][z] >= 34) return UNDER.meadow2;
         if (relief[x][z] <= -8) return UNDER.grass;
     }
     const b = biome(x, z);
@@ -2761,8 +2760,9 @@ for (let i = locs.length - 1; i >= 0; i--) {
     if (onFloor) locs.splice(i, 1);
 }
 
-// ---- Driftwood Cove made to look grown over and lived in, rather than evenly sprinkled: a pond and a stream, plants
-// in clumps round the trees, flower patches, rock on the steep ground, a standing stone, and bits of camp life.
+// ---- Driftwood Cove made calm and scenic rather than evenly sprinkled: the scatter of small things is cleared, then
+// a pond and streams, a waterfall, sea stacks, a few plants at the trees' feet, a handful of flower patches, rock on
+// the crag, a standing stone and bits of camp life go back.
 // Done last with its own random stream, so the rest of the island stays exactly as it was.
 {
     const crand = rng(SEED + 602);
@@ -2770,6 +2770,16 @@ for (let i = locs.length - 1; i >= 0; i--) {
     const cpick = <T>(list: T[]) => list[cint(list.length)];
     const inCove = (x: number, z: number) => inBounds(x, z) && areaOf[x][z] === COVE && !borderKind[x][z];
     const key = (x: number, z: number) => x * N + z;
+    // start from clean ground: the island's even sprinkle of tufts, stones, flowers, ferns and bushes is cleared
+    // from the cove (trees, rocks to mine, chests and the camp stay), and put back below in a few calm groups
+    const CLUTTER = new Set([...DECOR.grass, ...DECOR.stones, ...DECOR.flowers, ...DECOR.ferns, ...DECOR.bushes, ...DECOR.mushrooms, ...DECOR.heather, ...DECOR.shells, DECOR.stump, DECOR.driftwood, DECOR.fallenTree]);
+    for (let i = locs.length - 1; i >= 0; i--) {
+        const l = locs[i];
+        if ((l.level ?? 0) === 0 && !campLocs.has(l) && inCove(l.x, l.z) && (l.shape === 22 || CLUTTER.has(l.id))) {
+            locs.splice(i, 1);
+            if (l.shape === 22) ground[l.x][l.z] = false;
+        }
+    }
     // what stands on each tile now (the camp clearing above already took its trees away)
     const blocked = new Set<number>();
     for (const l of locs) {
@@ -2888,16 +2898,15 @@ for (let i = locs.length - 1; i >= 0; i--) {
             for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
                 const q = crand();
                 if (q < chance) add(x + ox, z + oz, crand() < 0.5 ? DECOR.bullrushes : cpick(DECOR.ferns));
-                else if (q < chance * 2) add(x + ox, z + oz, cpick(DECOR.flowers));
             }
     };
     // a stream from a spring among rocks on the hill's flank, winding down into the pond
     const [sx, sz] = vk(COVE_SPRING[0], COVE_SPRING[1]);
     const stream = brook([sx, sz], [pcx, pcz], 2.2);
     wet(stream, 2);
-    reeds(pcx, pcz, 7, 0.45);
-    banks(stream, 0.14);
-    for (let i = 0; i < 6; i++) add(sx + cint(5) - 2, sz + cint(4), cpick(DECOR.boulders)); // the spring's rocks
+    reeds(pcx, pcz, 7, 0.3);
+    banks(stream, 0.07);
+    for (let i = 0; i < 3; i++) add(sx + cint(5) - 2, sz + cint(4), cpick(DECOR.boulders)); // the spring's rocks
     // a waterfall down the crag's south face into a plunge pool, and a short brook from the pool out to the sea
     const [fx, fz] = vk(COVE_FALL[0], COVE_FALL[1]);
     const pool: P[] = [];
@@ -2908,8 +2917,8 @@ for (let i = locs.length - 1; i >= 0; i--) {
     for (const [x, z] of [...pool, ...outflow]) for (let i = locs.length - 1; i >= 0; i--) if (locs[i].x === x && locs[i].z === z) locs.splice(i, 1);
     locs.push({ x: fx, z: fz + 1, id: WATERFALL, shape: 10, angle: 0 });
     for (const [dx, dz] of [[-2, 1], [2, 1], [-3, 0], [3, -1], [1, 2], [-1, 2]]) add(fx + dx, fz + dz, cpick(DECOR.boulders));
-    banks(outflow, 0.16);
-    reeds(fx, fz, 4, 0.25);
+    banks(outflow, 0.08);
+    reeds(fx, fz, 4, 0.15);
     console.log(`cove: waterfall from h${height(fx, fz + 4)} ${height(fx, fz + 3)} ${height(fx, fz + 2)} down to the pool at h${freshLevel[fx][fz + 1]}`);
     // sea stacks: tall rocks standing in the water off the cove's shore, with smaller rocks round their feet
     let stacks = 0;
@@ -2924,7 +2933,7 @@ for (let i = locs.length - 1; i >= 0; i--) {
         if (locs.some(l => Math.abs(l.x - x) < 6 && Math.abs(l.z - z) < 6 && (l.id === SEA_STACK || l.shape !== 10))) continue;
         if (npcs.some(n => Math.abs(n.x - x) < 4 && Math.abs(n.z - z) < 4)) continue; // fishing spots
         locs.push({ x, z, id: SEA_STACK, shape: 10, angle: cint(4) });
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 1; i++) {
             const rx = x + cint(5) - 2;
             const rz = z + cint(5) - 2;
             if (isWater(rx, rz) && !locs.some(l => l.x === rx && l.z === rz)) locs.push({ x: rx, z: rz, id: SEA_ROCK, shape: 10, angle: cint(4) });
@@ -2949,38 +2958,36 @@ for (let i = locs.length - 1; i >= 0; i--) {
     const trees = locs.filter(l => TREES.includes(l.id) && inCove(l.x, l.z) && (l.level ?? 0) === 0).map(l => [l.x, l.z, SIZE[l.id] ?? 1] as const);
     let clumps = 0;
     for (const [tx, tz, size] of trees) {
-        if (crand() < 0.25) continue;
+        if (crand() < 0.5) continue;
         clumps++;
-        const n = 2 + cint(4);
+        const n = 1 + cint(3);
         for (let i = 0; i < n; i++) {
             const a = crand() * Math.PI * 2;
             const r = size / 2 + 1 + crand() * 1.6;
             const x = Math.round(tx + size / 2 - 0.5 + Math.cos(a) * r);
             const z = Math.round(tz + size / 2 - 0.5 + Math.sin(a) * r);
             const q = crand();
-            add(x, z, q < 0.45 ? cpick(DECOR.ferns) : q < 0.75 ? cpick(DECOR.bushes) : q < 0.9 ? cpick(DECOR.mushrooms) : cpick(DECOR.flowers));
+            add(x, z, q < 0.6 ? cpick(DECOR.ferns) : cpick(DECOR.bushes));
         }
         if (crand() < 0.12) add(tx + size + 1, tz + cint(3) - 1, DECOR.fallenTree);
     }
     // flower patches: drifts of one or two kinds together, thick in the middle and thinning out
     const patchSeeds: P[] = [];
-    for (let tries = 0; tries < 400 && patchSeeds.length < 14; tries++) {
+    for (let tries = 0; tries < 400 && patchSeeds.length < 6; tries++) {
         const x = HEARTH[0] + cint(60) - 30;
         const z = HEARTH[1] + cint(50) - 25;
         if (open(x, z) && clearingD(x, z) > 1.4) patchSeeds.push([x, z]);
     }
     for (const [px, pz] of patchSeeds) {
-        const kinds = [cpick(DECOR.flowers), cpick(DECOR.flowers)];
+        const kinds = [cpick(DECOR.flowers)];
         const r = 2.5 + crand() * 2.5;
         for (let dx = -5; dx <= 5; dx++)
             for (let dz = -5; dz <= 5; dz++) {
                 const d = Math.hypot(dx, dz) / r;
                 if (d < 1 && crand() < 0.75 - d * 0.5) add(px + dx, pz + dz, cpick(kinds));
-                else if (d < 1.6 && crand() < 0.35) add(px + dx, pz + dz, cpick(DECOR.grass), cint(4), 22);
             }
     }
-    // rock breaks through wherever the ground is steep (the crag, the escarpment, the hill's shoulders): boulders and
-    // loose stones on the faces, and nothing growing on them but a fern or two
+    // rock breaks through on the crag (boulders on its faces); elsewhere only now and then on a steep bank
     let rocks = 0;
     const ores = locs.filter(l => ORES.includes(l.id) && inCove(l.x, l.z));
     const nearOre = (x: number, z: number) => ores.some(o => Math.abs(o.x - x) <= 2 && Math.abs(o.z - z) <= 2);
@@ -2998,11 +3005,8 @@ for (let i = locs.length - 1; i >= 0; i--) {
             if (clearingD(x, z) < 1.6) continue; // keep the camp's surroundings clear
             if (slope[x][z] >= 8) {
                 const crag = Math.hypot(x - HEARTH[0] - COVE_CRAG.at[0], z - HEARTH[1] - COVE_CRAG.at[1]) < COVE_CRAG.r + 2;
-                if (q < (crag ? 0.42 : 0.2) && !nearOre(x, z) && add(x, z, cpick(DECOR.boulders))) rocks++;
-                else if (q < 0.6) add(x, z, cpick(DECOR.stones), cint(4), 22);
-                else if (q < 0.68) add(x, z, cpick(DECOR.ferns));
-            } else if (slope[x][z] >= 5 && q < 0.12) add(x, z, cpick(DECOR.stones), cint(4), 22);
-            else if (relief[x][z] >= 26 && q < 0.16) add(x, z, cpick(DECOR.heather));
+                if (q < (crag ? 0.3 : 0.06) && !nearOre(x, z) && add(x, z, cpick(DECOR.boulders))) rocks++;
+            }
         }
     // an old standing stone on the top of the hill, seen from the camp
     {
@@ -3011,10 +3015,6 @@ for (let i = locs.length - 1; i >= 0; i--) {
         add(top[0], top[1], LM.pillar, 1);
         add(top[0] + 2, top[1] - 1, LM.brokenPillar, 2);
     }
-    // the open ground between gets thicker grass in drifts, so it isn't one even carpet
-    const drift = fbm(SEED + 605, 2, 7);
-    for (let x = HEARTH[0] - 40; x <= HEARTH[0] + 40; x++)
-        for (let z = HEARTH[1] - 35; z <= HEARTH[1] + 35; z++) if (open(x, z) && !ground[x][z] && clearingD(x, z) > 1.1 && drift(x, z) > 0.6 && crand() < 0.35) add(x, z, cpick(DECOR.grass), cint(4), 22);
     console.log(`cove: pond and stream ${pondTiles} tiles; ${clumps} tree clumps, ${patchSeeds.length} flower patches, ${rocks} boulders on steep ground, ${stacks} sea stacks, ${grove} grove trees`);
 }
 
