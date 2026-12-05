@@ -40,6 +40,8 @@ type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: numbe
 const WATER = 1; // the water texture (texture.pack); tiles drawn with it get the animated water below
 const SPOTS = 16; // fishing spots the water shader can show at once
 const NEAR = 50;
+const DETAIL_TILES = 4; // the ground detail texture repeats every 4 tiles
+const GROUND = -2; // texture layer marking smooth ground, which gets the detail texture
 const FAR = 14000; // covers the software far plane at the longest view distance and zoom (Pix3D.farZ)
 
 const VERT = `#version 300 es
@@ -88,6 +90,7 @@ uniform float u_time;      // seconds
 uniform float u_sea;       // sea level (rivers and lakes sit higher)
 uniform vec2 u_spots[${SPOTS}]; // fishing spots, in tiles
 uniform int u_spotCount;
+uniform sampler2D u_detail;
 uniform vec3 u_fog;
 uniform vec2 u_fogRange;
 uniform float u_night;
@@ -181,6 +184,11 @@ void main() {
         vec4 t = texture(u_tex, v_uvt);
         if (t.a < 0.5) discard; // see-through texels (fences, leaves)
         c *= t.rgb;
+    } else if (!wet && v_uvt.z < -1.5) {
+        // ground: an original grass/soil detail texture over the smooth colour, fading out with distance
+        vec2 d = texture(u_detail, v_uvt.xy).rg;
+        float k = 1.0 - smoothstep(1400.0, 3600.0, v_dist);
+        c *= mix(vec3(1.0), vec3(0.8 + 0.4 * d.r) * vec3(1.0 + 0.12 * (d.g - 0.5), 1.0, 1.0 - 0.2 * (d.g - 0.5)), k);
     }
     c = grade(c, u_grade);
     float lum = dot(c, vec3(0.299, 0.587, 0.114));
@@ -354,6 +362,63 @@ export default class GpuWorld {
         this.terrainCount++;
     }
 
+    // custom: smooth ground. Hue, saturation, lightness (0..1) to the client's colours, as Pix3D.setBrightness
+    // builds its palette, but without rounding to the palette's steps.
+    private static hsl(h: number, s: number, l: number): number {
+        let r: number = l;
+        let g: number = l;
+        let b: number = l;
+        if (s !== 0) {
+            const q: number = l < 0.5 ? l * (s + 1) : l + s - l * s;
+            const p: number = l * 2 - q;
+            const ch = (t: number): number => {
+                if (t < 0) t += 1;
+                if (t > 1) t -= 1;
+                if (t * 6 < 1) return p + (q - p) * 6 * t;
+                if (t * 2 < 1) return q;
+                if (t * 3 < 2) return p + (q - p) * (2 / 3 - t) * 6;
+                return p;
+            };
+            r = ch(h + 1 / 3);
+            g = ch(h);
+            b = ch(h - 1 / 3);
+        }
+        const gamma: number = Pix3D.gamma;
+        const k = (c: number): number => Math.min(255, (Math.pow(c, gamma) * 256) | 0);
+        return 0xff000000 | (k(b) << 16) | (k(g) << 8) | k(r);
+    }
+
+    // the four corner colours (SW, SE, NE, NW) of a smooth tile, cached until the brightness changes
+    private static smoothCache: WeakMap<Float32Array, { gamma: number; rgb: Uint32Array }> = new WeakMap();
+
+    private static smoothCorners(smooth: Float32Array): Uint32Array {
+        let c = this.smoothCache.get(smooth);
+        if (!c || c.gamma !== Pix3D.gamma) {
+            const rgb: Uint32Array = new Uint32Array(4);
+            for (let i: number = 0; i < 4; i++) {
+                rgb[i] = this.hsl(smooth[i * 3], smooth[i * 3 + 1], smooth[i * 3 + 2]);
+            }
+            c = { gamma: Pix3D.gamma, rgb };
+            this.smoothCache.set(smooth, c);
+        }
+        return c.rgb;
+    }
+
+    // blends the four corner colours at a point in the tile (fx, fz from 0 to 1, west to east, south to north)
+    private static bilerp(rgb: Uint32Array, fx: number, fz: number): number {
+        let out: number = 0xff000000;
+        for (let shift: number = 0; shift < 24; shift += 8) {
+            const sw: number = (rgb[0] >>> shift) & 0xff;
+            const se: number = (rgb[1] >>> shift) & 0xff;
+            const ne: number = (rgb[2] >>> shift) & 0xff;
+            const nw: number = (rgb[3] >>> shift) & 0xff;
+            const s: number = sw + (se - sw) * fx;
+            const n: number = nw + (ne - nw) * fx;
+            out |= Math.round(s + (n - s) * fz) << shift;
+        }
+        return out >>> 0;
+    }
+
     static addUnderlay(underlay: TileUnderlay, heights: Int32Array[], tileX: number, tileZ: number): void {
         const x0: number = tileX << 7;
         const z0: number = tileZ << 7;
@@ -378,6 +443,34 @@ export default class GpuWorld {
             this.vertex(x0, ySW, z0, sw, 2, 0, layer);
             this.vertex(x1, ySE, z0, se, 2, 0, layer);
             this.vertex(x0, yNW, z1, nw, 2, 0, layer);
+            return;
+        }
+
+        if (tex === -1 && underlay.smooth && underlay.northeastColor !== 12345678) {
+            const c: Uint32Array = this.smoothCorners(underlay.smooth);
+            // detail texture coordinates: one repeat every DETAIL_TILES tiles
+            const u0: number = (tileX % DETAIL_TILES) / DETAIL_TILES;
+            const v0: number = (tileZ % DETAIL_TILES) / DETAIL_TILES;
+            const u1: number = u0 + 1 / DETAIL_TILES;
+            const v1: number = v0 + 1 / DETAIL_TILES;
+            // split the square along whichever diagonal has the closer colours, so it doesn't show as a diamond
+            const d1: number = this.diff(c[0], c[2]);
+            const d2: number = this.diff(c[1], c[3]);
+            if (d1 <= d2) {
+                this.vertex(x0, ySW, z0, c[0], u0, v0, GROUND);
+                this.vertex(x1, ySE, z0, c[1], u1, v0, GROUND);
+                this.vertex(x1, yNE, z1, c[2], u1, v1, GROUND);
+                this.vertex(x0, ySW, z0, c[0], u0, v0, GROUND);
+                this.vertex(x1, yNE, z1, c[2], u1, v1, GROUND);
+                this.vertex(x0, yNW, z1, c[3], u0, v1, GROUND);
+            } else {
+                this.vertex(x1, yNE, z1, c[2], u1, v1, GROUND);
+                this.vertex(x0, yNW, z1, c[3], u0, v1, GROUND);
+                this.vertex(x1, ySE, z0, c[1], u1, v0, GROUND);
+                this.vertex(x0, ySW, z0, c[0], u0, v0, GROUND);
+                this.vertex(x1, ySE, z0, c[1], u1, v0, GROUND);
+                this.vertex(x0, yNW, z1, c[3], u0, v1, GROUND);
+            }
             return;
         }
 
@@ -409,7 +502,19 @@ export default class GpuWorld {
         for (let t: number = 0; t < count; t++) {
             const tex: number = ids ? ids[t] : -1;
             let ca: number, cb: number, cc: number;
-            if (tex === -1) {
+            if (tex === -1 && overlay.smooth && overlay.triangleUnderlay[t] && overlay.triangleColorA[t] !== 12345678) {
+                // the ground showing around the overlay: blend it like the plain tiles next to it
+                const c: Uint32Array = this.smoothCorners(overlay.smooth);
+                const at = (v: number): number => this.bilerp(c, (overlay.vertexX[v] - overlay.sceneX) / 128, (overlay.vertexZ[v] - overlay.sceneZ) / 128);
+                const du: number = ((overlay.sceneX >> 7) % DETAIL_TILES) / DETAIL_TILES;
+                const dv: number = ((overlay.sceneZ >> 7) % DETAIL_TILES) / DETAIL_TILES;
+                for (const v of [overlay.triangleVertexA[t], overlay.triangleVertexB[t], overlay.triangleVertexC[t]]) {
+                    const fx: number = (overlay.vertexX[v] - overlay.sceneX) / 128;
+                    const fz: number = (overlay.vertexZ[v] - overlay.sceneZ) / 128;
+                    this.vertex(overlay.vertexX[v], overlay.vertexY[v], overlay.vertexZ[v], at(v), du + fx / DETAIL_TILES, dv + fz / DETAIL_TILES, GROUND);
+                }
+                continue;
+            } else if (tex === -1) {
                 if (overlay.triangleColorA[t] === 12345678) {
                     continue;
                 }
@@ -437,6 +542,10 @@ export default class GpuWorld {
                 this.vertex(vx, overlay.vertexY[v], vz, color, (vx - baseX) / 128, (topZ - vz) / 128, layer);
             }
         }
+    }
+
+    private static diff(a: number, b: number): number {
+        return Math.abs((a & 0xff) - (b & 0xff)) + Math.abs(((a >> 8) & 0xff) - ((b >> 8) & 0xff)) + Math.abs(((a >> 16) & 0xff) - ((b >> 16) & 0xff));
     }
 
     private static checksum(model: Model): number {
@@ -848,6 +957,92 @@ export default class GpuWorld {
         this.waterDirty = false;
     }
 
+    private static detailTex: WebGLTexture | null = null;
+
+    // custom: the ground detail texture, made here so it's our own art. One repeat covers DETAIL_TILES
+    // tiles. Kept coarse (16 texels a tile) and faint to suit the low-poly models.
+    // Red is brightness (0.5 = unchanged): soft patches, a few short blades and specks.
+    // Green tints a little warmer or cooler. It tiles seamlessly.
+    private static makeDetail(gl: WebGL2RenderingContext): WebGLTexture {
+        const N: number = 64;
+        let seed: number = 2009;
+        const rand = (): number => {
+            seed = (Math.imul(seed, 1103515245) + 12345) | 0;
+            return ((seed >>> 8) & 0xffff) / 0x10000;
+        };
+        // seamless value noise with the given number of cells across the texture
+        const noise = (cells: number): Float32Array => {
+            const g: Float32Array = new Float32Array(cells * cells);
+            for (let i: number = 0; i < g.length; i++) {
+                g[i] = rand();
+            }
+            const out: Float32Array = new Float32Array(N * N);
+            for (let y: number = 0; y < N; y++) {
+                for (let x: number = 0; x < N; x++) {
+                    const fx: number = (x * cells) / N;
+                    const fy: number = (y * cells) / N;
+                    const x0: number = fx | 0;
+                    const y0: number = fy | 0;
+                    let tx: number = fx - x0;
+                    let ty: number = fy - y0;
+                    tx = tx * tx * (3 - 2 * tx);
+                    ty = ty * ty * (3 - 2 * ty);
+                    const x1: number = (x0 + 1) % cells;
+                    const y1: number = (y0 + 1) % cells;
+                    const a: number = g[y0 * cells + x0] + (g[y0 * cells + x1] - g[y0 * cells + x0]) * tx;
+                    const b: number = g[y1 * cells + x0] + (g[y1 * cells + x1] - g[y1 * cells + x0]) * tx;
+                    out[y * N + x] = a + (b - a) * ty;
+                }
+            }
+            return out;
+        };
+        const lum: Float32Array = new Float32Array(N * N);
+        const clumps: Float32Array = noise(4);
+        const mid: Float32Array = noise(16);
+        const tint: Float32Array = noise(4);
+        for (let i: number = 0; i < N * N; i++) {
+            lum[i] = 0.5 + (clumps[i] - 0.5) * 0.45 + (mid[i] - 0.5) * 0.3;
+        }
+        // blades: short strokes leaning one way or another, a bright tip and a dark base
+        for (let n: number = 0; n < 220; n++) {
+            const x: number = rand() * N;
+            const y: number = rand() * N;
+            const len: number = 1 + rand() * 1.5;
+            const lean: number = (rand() - 0.5) * 1.2;
+            const light: boolean = rand() < 0.55;
+            const amount: number = 0.08 + rand() * 0.08;
+            for (let t: number = 0; t <= len; t += 0.5) {
+                const px: number = Math.round(x + lean * t) & (N - 1);
+                const py: number = Math.round(y - t) & (N - 1);
+                const f: number = t / len;
+                lum[py * N + px] += light ? amount * f : -amount * (1 - f);
+            }
+        }
+        // specks: little pebbles and dark soil
+        for (let n: number = 0; n < 40; n++) {
+            const px: number = (rand() * N) | 0;
+            const py: number = (rand() * N) | 0;
+            lum[py * N + px] += rand() < 0.5 ? -0.14 : 0.1;
+        }
+        const data: Uint8Array = new Uint8Array(N * N * 4);
+        for (let i: number = 0; i < N * N; i++) {
+            data[i * 4] = Math.max(0, Math.min(255, Math.round(lum[i] * 255)));
+            data[i * 4 + 1] = Math.round(tint[i] * 255);
+            data[i * 4 + 2] = 0;
+            data[i * 4 + 3] = 255;
+        }
+        const t: WebGLTexture = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        return t;
+    }
+
     // ---- drawing (called by the page)
 
     private static compile(gl: WebGL2RenderingContext): void {
@@ -868,7 +1063,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -919,8 +1114,14 @@ export default class GpuWorld {
         gl.uniform1i(u.u_tex, 1);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
-        gl.uniform1i(u.u_water, 2);
+        if (!this.detailTex) {
+            this.detailTex = this.makeDetail(gl);
+        }
+        gl.uniform1i(u.u_detail, 2);
         gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.detailTex);
+        gl.uniform1i(u.u_water, 3);
+        gl.activeTexture(gl.TEXTURE3);
         gl.bindTexture(gl.TEXTURE_2D, this.waterTex);
         gl.activeTexture(gl.TEXTURE0);
         gl.uniform3f(u.u_eye, this.eyeX, this.eyeY, this.eyeZ);
@@ -986,6 +1187,8 @@ export default class GpuWorld {
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
         gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE3);
         gl.bindTexture(gl.TEXTURE_2D, null);
         gl.activeTexture(gl.TEXTURE0);
         return true;
