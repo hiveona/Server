@@ -4,7 +4,7 @@
 // kiln open to the east (their locs approach from the east). Usage:
 //   node tools/models/camp-models.mjs data/src/models/loc
 import fs from 'fs';
-import { hsl, Mesh, log, encode } from './model-lib.mjs';
+import { hsl, Mesh, log, crystal, encode } from './model-lib.mjs';
 
 const out = process.argv[2];
 
@@ -87,6 +87,14 @@ const IRONTOP = hsl(116, 120, 132);
 const WOOD = { bark: hsl(96, 66, 42), bark2: hsl(80, 54, 34), sap: hsl(214, 176, 122), heart: hsl(186, 138, 88) };
 const PLANK = hsl(150, 104, 62);
 const LEATHER = hsl(120, 74, 44);
+const ROCK = [hsl(112, 110, 100), hsl(96, 96, 88), hsl(128, 126, 114)];
+const STONE_LOG = { bark: ROCK[0], bark2: ROCK[1], sap: ROCK[2], heart: ROCK[1] };
+const MOSS = hsl(72, 96, 44);
+const PALE = [hsl(196, 204, 210), hsl(176, 186, 196), hsl(214, 220, 226)];
+const RUNEGLOW = hsl(150, 210, 240);
+const ICE = [hsl(200, 232, 246), hsl(150, 200, 232)];
+const FROST = hsl(222, 236, 244);
+const WATER = hsl(60, 130, 170);
 
 const models = {
     // a squat clay bloomery (2x2): a stone footing, a tapering clay shaft with a sooty open top, a glowing arched
@@ -147,6 +155,55 @@ const models = {
     // a log to sit on by the fire
     camp_seat(m) {
         log(m, [[-50, -16, -6], [-10, -18, 2], [44, -16, 8]], [17, 18, 16], 8, WOOD, 0.2, { rough: 0.1, flatBark: true });
+    },
+    // ---- landmarks around the island (they replaced old town pieces: marble pillars, the rune altars, the
+    // rune essence rock, a town fountain and the spiky tree stump)
+    // a tall, rough standing stone with moss round its foot
+    standing_stone(m) {
+        lathe(m, 0, 0, [[0, 30], [-12, 30], [-70, 27], [-140, 22], [-190, 15], [-206, 6]], 5, (i, k) => (i === 0 ? MOSS : ROCK[(k + i) % 3]), ROCK[2], 0.18, 0.5);
+    },
+    // a standing stone broken off short, with the top lying beside it
+    fallen_stone(m) {
+        lathe(m, -20, 0, [[0, 30], [-12, 30], [-60, 26], [-74, 18]], 5, (i, k) => (i === 0 ? MOSS : ROCK[(k + i) % 3]), ROCK[0], 0.2, 0.5);
+        log(m, [[0, -14, 30], [40, -16, 10], [86, -14, -16]], [20, 22, 15], 5, STONE_LOG, 0.4, { rough: 0.2, flatBark: true });
+    },
+    // an old shrine (3x3): a worn round platform in two steps, a slab altar and a carved stone with a faint glow
+    old_shrine(m) {
+        lathe(m, 0, 0, [[0, 176], [-14, 172], [-18, 164]], 12, (i, k) => (i === 0 ? MOSS : ROCK[k % 3]), ROCK[1], 0.04);
+        lathe(m, 0, 0, [[-18, 118], [-32, 114], [-36, 108]], 10, (_i, k) => ROCK[(k + 1) % 3], ROCK[2], 0.04);
+        box(m, [-46, -60, -30], [46, -36, 30], ROCK[0], ROCK[2]);
+        lathe(m, 0, -70, [[-36, 26], [-90, 22], [-150, 16], [-168, 6]], 5, (i, k) => ROCK[(k + i) % 3], ROCK[1], 0.12, 0.6);
+        box(m, [-8, -130, -46], [8, -96, -47], RUNEGLOW);
+        for (const [x, z] of [[-120, 90], [110, 100], [130, -90], [-100, -120]]) lathe(m, x, z, [[-14, 14], [-24, 10], [-28, 2]], 5, ROCK[0], ROCK[1], 0.2);
+    },
+    // the runestone quarry (5x5): a heap of pale, faintly blue stone, some faces cut flat
+    quarry_rock(m) {
+        const blocks = [[0, 0, 120, 150], [-150, -70, 70, 90], [140, 60, 80, 110], [-60, 140, 70, 80], [90, -150, 60, 70], [-170, 110, 40, 50], [190, -60, 46, 60], [40, 200, 40, 44]];
+        for (const [i, [x, z, r, h]] of blocks.entries())
+            lathe(m, x, z, [[0, r], [-h * 0.45, r * 0.92], [-h * 0.85, r * 0.6], [-h, r * 0.3]], 6, (j, k) => PALE[(k + j + i) % 3], PALE[2], 0.16, i);
+        for (const [x, z, h] of [[-30, 20, 50], [60, -30, 40], [-110, -40, 30]]) crystal(m, [x, -150 + (x === -30 ? 0 : 60), z], [x + 6, -150 - h + (x === -30 ? 0 : 60), z + 4], 9, RUNEGLOW, PALE[1]);
+    },
+    // the Frost spring (2x2): a pool of icy water in a ring of frosted stones, with ice crystals growing at the rim
+    frost_spring(m) {
+        lathe(m, 0, 0, [[2, 84], [-4, 82], [-6, 60]], 12, (_i, k) => ROCK[k % 3], ICE[0], 0.08);
+        lathe(m, 0, 0, [[-6, 60], [-7, 52]], 12, ICE[1], WATER);
+        for (let k = 0; k < 9; k++) {
+            const a = (k / 9) * Math.PI * 2;
+            const r = 86 + (k % 3) * 6;
+            lathe(m, Math.cos(a) * r, Math.sin(a) * r, [[0, 20], [-16 - (k % 4) * 4, 16], [-26 - (k % 4) * 4, 6]], 5, (_i, j) => (j % 2 ? FROST : ROCK[k % 3]), FROST, 0.15, k);
+        }
+        for (const [a, h] of [[0.4, 60], [2.2, 46], [3.9, 54], [5.2, 38]]) {
+            const x = Math.cos(a) * 70, z = Math.sin(a) * 70;
+            crystal(m, [x, -4, z], [x * 0.8, -4 - h, z * 0.8], 10, ICE[0], ICE[1]);
+        }
+    },
+    // a sawn tree stump with roots spreading into the ground
+    stump(m) {
+        log(m, [[0, 4, 0], [0, -30, 0]], [30, 26], 8, WOOD, 0.2, { rough: 0.1, flatBark: true });
+        for (let k = 0; k < 4; k++) {
+            const a = k * 1.6 + 0.3;
+            log(m, [[Math.cos(a) * 20, -10, Math.sin(a) * 20], [Math.cos(a) * 52, 4, Math.sin(a) * 52]], [10, 5], 5, WOOD, 0, { flatBark: true });
+        }
     }
 };
 
