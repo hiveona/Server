@@ -323,10 +323,23 @@ class IslandManager {
         return { obj, name: obj === -1 ? name : (ObjType.get(obj).name ?? name), need, given, have: obj === -1 ? 0 : this.have(p, obj) };
     }
 
+    // the name of the island area a character stands in (for the HUD's map button)
+    private areaName(p: Player | null): string | null {
+        if (!p) return null;
+        const x = p.x - AREA_GRID.originX;
+        const z = p.z - AREA_GRID.originZ;
+        if (x < 0 || z < 0 || x >= AREA_GRID.size || z >= AREA_GRID.size) return null;
+        const c = AREA_GRID.cells[Math.floor(z / AREA_GRID.cell) * (AREA_GRID.size / AREA_GRID.cell) + Math.floor(x / AREA_GRID.cell)];
+        if (!c || c === '.') return null;
+        const i = parseInt(c, 36);
+        return i === AREA_GRID.islet ? 'Saltwind islet' : (AREAS[i]?.name ?? null);
+    }
+
     view(p: Player | null = this.player()) {
         return {
             kind: 'island',
             partyMax: this.partyMax(),
+            here: this.areaName(p),
             projects: PROJECTS.map(x => ({
                 id: x.id,
                 name: x.name,

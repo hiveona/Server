@@ -502,6 +502,16 @@
         };
         setMmZoom(mmZoom);
         hud.append(el('div', { class: 'hud-mapwrap' }, mapBox, areaLabel));
+        // portrait: a small map button with the area you're in, instead of the round minimap
+        const mapBtnName = el('span', { class: 'hud-mapbtn-name' }, '');
+        hud.append(
+            el(
+                'div',
+                { class: 'hud-mapbtn-wrap' },
+                el('button', { class: 'hud-mapbtn', 'aria-label': 'Open the world map', onclick: () => setWorldMap(true) }, icon('map'), el('span', { class: 'hud-mapbtn-n', 'aria-hidden': 'true' }, 'N')),
+                mapBtnName
+            )
+        );
 
         // minimap symbols, placed with the same maths the client uses for its own map dots
         const mmIcons = new Map();
@@ -1518,7 +1528,20 @@
         const groupButton = g => (dockButtons[g.key] = el('button', { class: 'hud-tab', 'aria-label': g.name, 'data-group': g.key, onclick: () => openGroup(g.key) }, icon(g.icon), el('span', {}, g.name)));
         // Corner layout: no tab bar, just two thumb buttons. Bag opens the bag; Menu fans out everything else.
         const moreButton = el('button', { class: 'hud-tab hud-more-btn', 'aria-label': 'Menu', 'aria-expanded': 'false', onclick: () => toggleMore() }, icon('menu'), el('span', {}, 'Menu'));
-        hud.append(el('nav', { class: 'hud-dock', 'aria-label': 'Bag and menu' }, moreButton, groupButton(GROUPS[0])));
+        // Portrait: no Menu. One bar of five buttons along the bottom, each one tap away (landscape keeps Bag + Menu)
+        const barButton = (key, ic, name, onclick) => (dockButtons[key] = el('button', { class: 'hud-tab hud-bar-btn', 'aria-label': name, 'data-bar': key, onclick }, icon(ic), el('span', {}, name)));
+        hud.append(
+            el(
+                'nav',
+                { class: 'hud-dock', 'aria-label': 'Bag and menu' },
+                moreButton,
+                groupButton(GROUPS[0]),
+                barButton('gear', 'equipment', 'Gear', () => openGroup('gear')),
+                barButton('skills', 'stats', 'Skills', () => openGroup('skills')),
+                barButton('island', 'build', 'Island', () => (tasksOpen && sheetMode === 'island' ? setTasks(false) : setTasks(true, 'island'))),
+                barButton('options', 'options', 'Options', () => (tasksOpen && (sheetMode === 'options' || sheetMode === 'music') ? setTasks(false) : setTasks(true, 'options')))
+            )
+        );
 
         // "More" sheet
         const fullscreen = () => {
@@ -1701,6 +1724,10 @@
                 if (skillsKey() !== sheetKey) renderSheet();
                 return;
             }
+            if (tasksOpen && sheetMode === 'pick') {
+                if (pickKey() !== sheetKey) renderSheet();
+                return;
+            }
             if (tasksOpen && sheetMode === 'island') {
                 // storage changes while bots work: ask again every few seconds
                 if (performance.now() - islandAsked > 3000) askIsland();
@@ -1729,6 +1756,10 @@
                 return renderMusic(st);
             }
             if (sheetMode === 'island') return renderIsland();
+            if (sheetMode === 'pick') {
+                sheetKey = pickKey();
+                return renderPick();
+            }
             renderTasks();
         };
         // ---------- Skills: the 12 skills with level and progress, drawn by the HUD ----------
@@ -2079,6 +2110,113 @@
             );
             tasks.scrollTop = scroll;
         };
+        // ---------- What next: tap your own party card. The best task of each skill for you right now ----------
+        // instead of every tree, rock and monster on the island: the top one you can do per skill, the ones the next
+        // project needs first, what you're missing for others, and what unlocks next. The full list is one tap further.
+        const pickKey = () => {
+            const bot = window.hudBot;
+            const me = (window.partyMembers || []).find(m => m.controlled);
+            return JSON.stringify([bot?.scripts?.map(x => x.id + x.ready + x.note), bot?.running, bot?.current, me?.stopped, (window.partyMembers || []).map(m => m.script), board?.projects?.find(x => !x.built && x.ready !== false)?.cost]);
+        };
+        const startWhenFree = id => {
+            const bot = window.hudBot;
+            if (!bot) return;
+            if (!bot.running) return bot.start(id);
+            bot.stop();
+            let tries = 0;
+            const wait = setInterval(() => {
+                if (!bot.running || ++tries > 12) {
+                    clearInterval(wait);
+                    bot.start(id);
+                }
+            }, 250);
+        };
+        const renderPick = () => {
+            const bot = window.hudBot;
+            const party = window.partyMembers || [];
+            const me = party.find(m => m.controlled);
+            const body = [sheetHead(`${me?.display || 'You'}: what next?`)];
+            if (bot?.running && bot.current) {
+                const stop = el('button', { class: 'hud-pick-stop' }, 'Stop');
+                stop.addEventListener('click', () => {
+                    bot.stop();
+                    setTasks(false);
+                });
+                body.push(el('div', { class: 'hud-pick-now' }, el('span', {}, 'Now: ', el('b', {}, bot.current)), stop));
+            } else if (me?.stopped) body.push(el('p', { class: 'hud-pick-why' }, `Stopped: ${me.stopped}`));
+            if (!bot?.scripts) {
+                body.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Loading…'));
+                tasks.replaceChildren(...body);
+                return;
+            }
+            const list = bot.scripts;
+            const order = bot.order || [];
+            // what the next island project still needs
+            const pr = board?.projects?.find(x => !x.built && x.ready !== false);
+            const wanted = new Map(pr ? pr.cost.filter(c => c.obj >= 0 && c.given + c.have < c.need).map(c => [c.obj, c.name.toLowerCase()]) : []);
+            // it makes something the project needs, or gathers what a recipe that does needs (ore for bronze bars)
+            const direct = sc => sc.products?.map(o => wanted.get(o)).find(Boolean);
+            const needs = sc =>
+                direct(sc) ||
+                sc.then
+                    ?.map(t => list.find(x => x.id === t.id))
+                    .map(x => x && direct(x))
+                    .find(Boolean);
+            const busy = new Map(party.filter(m => !m.controlled && m.script).map(m => [m.script, m.display]));
+            const best = [];
+            const missing = [];
+            const next = [];
+            for (const skill of order) {
+                const mine = list.filter(x => x.skill === skill);
+                const ready = mine.filter(x => x.ready).sort((a, b) => b.level - a.level || (needs(b) ? 1 : 0) - (needs(a) ? 1 : 0));
+                // the best of the skill, plus any other that feeds the project
+                const pick = ready.filter((x, i) => i === 0 || needs(x));
+                best.push(...pick);
+                if (!ready.length) missing.push(...mine.filter(x => !x.ready && !x.locked).slice(0, 1));
+                const lock = mine.filter(x => x.locked && !x.fight).sort((a, b) => a.level - b.level)[0];
+                if (lock) next.push(lock);
+            }
+            best.sort((a, b) => (needs(b) ? 1 : 0) - (needs(a) ? 1 : 0));
+            const rowOf = (sc, go) => {
+                const need = needs(sc);
+                const who = busy.get(sc.name);
+                const title = el('b', {}, sc.name);
+                if (need && go) title.append(el('span', { class: 'hud-pick-tag' }, `Project needs ${need}`));
+                const row = el(
+                    'button',
+                    { class: 'hud-task hud-pick-row' + (go ? '' : ' off') + (need && go ? ' best' : '') },
+                    el('span', { class: 'hud-task-icon' }, skillIcon(sc.stat) || icon('tasks')),
+                    el('span', { class: 'hud-task-text' }, title, el('small', {}, sc.note + (who ? ` · ${who} is on it` : ''))),
+                    go ? el('span', { class: 'hud-task-go' }, bot.current === sc.name ? 'Running' : 'Go') : ''
+                );
+                if (go)
+                    row.addEventListener('click', () => {
+                        if (bot.current === sc.name) return setTasks(false);
+                        setTasks(false);
+                        startWhenFree(sc.id);
+                    });
+                return row;
+            };
+            body.push(el('h3', {}, 'Best for you right now'));
+            if (!best.length) body.push(el('p', { class: 'hud-muted hud-task-empty' }, 'Nothing you can start here yet.'));
+            body.push(...best.map(sc => rowOf(sc, true)));
+            if (missing.length) {
+                body.push(el('h3', {}, 'Needs something first'));
+                body.push(...missing.map(sc => rowOf(sc, false)));
+            }
+            if (next.length) body.push(el('p', { class: 'hud-pick-next' }, 'Next unlocks: ', ...next.slice(0, 4).flatMap((sc, i) => [i ? ', ' : '', el('b', {}, sc.name), ` at ${sc.note.replace(/^Needs /, '')}`])));
+            const all = el('button', { class: 'hud-pick-more' }, 'All tasks');
+            all.addEventListener('click', () => setTasks(true, 'tasks'));
+            const chars = el('button', { class: 'hud-pick-more' }, 'Characters');
+            chars.addEventListener('click', () => {
+                setTasks(false);
+                window.partyOpenSheet?.();
+            });
+            body.push(el('div', { class: 'hud-pick-foot' }, all, chars));
+            tasks.replaceChildren(...body);
+        };
+        window.hudOpenPicker = () => (tasksOpen && sheetMode === 'pick' ? setTasks(false) : setTasks(true, 'pick'));
+
         // ---------- Island: projects and the upgrade board (src/engine/Island.ts) ----------
         // Materials get spent here instead of piling up: big projects you fill bit by bit, and upgrades that
         // speed every character up, each level dearer than the last. Both take from storage first, then the bag.
@@ -2096,6 +2234,49 @@
             const key = JSON.stringify(board) + islandSaid;
             if (tasksOpen && sheetMode === 'island' && key !== islandKey) renderIsland();
         });
+        // the goal banner (portrait, top): the next project, how far along it is, and Put in when you have some
+        const goal = el('div', { class: 'hud-goal', hidden: '' });
+        hud.append(goal);
+        let goalKey = '';
+        const renderGoal = () => {
+            const pr = board?.projects?.find(x => !x.built && x.ready !== false);
+            const key = pr ? JSON.stringify(pr) : '';
+            if (key === goalKey) return;
+            goalKey = key;
+            goal.hidden = !pr;
+            if (!pr) return goal.replaceChildren();
+            const need = pr.cost.reduce((t, c) => t + c.need, 0);
+            const given = pr.cost.reduce((t, c) => t + c.given, 0);
+            const pct = Math.floor((100 * given) / Math.max(1, need));
+            const fill = el('i');
+            fill.style.width = pct + '%';
+            const can = pr.cost.some(c => c.need > c.given && c.have > 0);
+            const chips = el(
+                'span',
+                { class: 'hud-goal-chips' },
+                ...pr.cost.map(c => el('span', { class: 'hud-goal-chip' + (c.given >= c.need ? ' done' : c.given + c.have >= c.need ? ' ok' : '') }, c.obj >= 0 ? itemIcon(c.obj, 1) : '', `${fmt(c.given)}/${fmt(c.need)}`))
+            );
+            const open = el(
+                'button',
+                { class: 'hud-goal-open', 'aria-label': `Next project: ${pr.name}, ${pct}%. Open the island projects`, onclick: () => setTasks(true, 'island') },
+                el('span', { class: 'hud-goal-top' }, el('small', {}, 'Next project'), el('b', {}, pct + '%')),
+                el('span', { class: 'hud-goal-name' }, pr.name),
+                el('span', { class: 'hud-goal-bar' }, fill),
+                chips
+            );
+            const parts = [open];
+            if (can) parts.push(el('button', { class: 'hud-goal-give', onclick: () => askIsland({ type: 'give', id: pr.id }) }, 'Put in'));
+            goal.replaceChildren(...parts);
+        };
+        window.addEventListener('sp-island', e => {
+            renderGoal();
+            // Put in on the banner: say what happened (the sheet shows it itself)
+            if (e.detail?.said && !(tasksOpen && sheetMode === 'island')) showToast('build', 'Island', e.detail.said);
+        });
+        // keep it fresh while you play (bags fill, characters bank): ask the world every few seconds
+        setInterval(() => {
+            if (client?.ingame && !document.hidden && hud.classList.contains('portrait')) askIsland();
+        }, 4000);
         const fmt = n => (n >= 10000 ? Math.round(n / 1000) + 'k' : String(n));
         const costChip = c => {
             const ok = c.have >= c.need - (c.given || 0);
@@ -2171,7 +2352,7 @@
             tasksOpen = open;
             if (open) sheetMode = mode;
             tasks.hidden = !open;
-            tasks.setAttribute('aria-label', { tasks: 'Tasks', skills: 'Skills', island: 'Island', options: 'Options' }[sheetMode] || 'Music');
+            tasks.setAttribute('aria-label', { tasks: 'Tasks', skills: 'Skills', island: 'Island', options: 'Options', pick: 'What next' }[sheetMode] || 'Music');
             hud.classList.toggle('tasks-open', open);
             dockButtons.tasks?.classList.toggle('on', open && sheetMode === 'tasks');
             if (open) {
@@ -2179,7 +2360,8 @@
                 showPanel(null);
                 musicFilter = '';
                 renderSheet();
-                if (sheetMode === 'tasks') window.hudBot?.refresh(); // levels and tools may have changed
+                if (sheetMode === 'tasks' || sheetMode === 'pick') window.hudBot?.refresh(); // levels and tools may have changed
+                if (sheetMode === 'pick') askIsland(); // what the next project still needs
                 if (sheetMode === 'island') {
                     islandSaid = '';
                     tasks.scrollTop = 0;
@@ -3008,6 +3190,21 @@
                     }
                 }
                 if (worldOpen) drawWorld();
+                // the map button names the island area you're in (the world says which; else the nearest one's centre)
+                if (board?.here) {
+                    if (mapBtnName.textContent !== board.here) mapBtnName.textContent = board.here;
+                } else if (island?.places && t) {
+                    let near = null;
+                    let best = Infinity;
+                    for (const pl of island.places) {
+                        const d = Math.hypot(pl.x - t.x, pl.z - t.z);
+                        if (d < best) {
+                            best = d;
+                            near = pl.name;
+                        }
+                    }
+                    if (near && mapBtnName.textContent !== near) mapBtnName.textContent = near;
+                }
             }
 
             // tab buttons: enabled, selected, flashing (tutorial)
@@ -3027,6 +3224,15 @@
                 b.disabled = g.tabs.every(t => client.tabInterfaceId[t] === -1);
                 b.classList.toggle('on', g.tabs.includes(panelTab) && client.selectedTab === panelTab);
                 b.classList.toggle('flash', g.tabs.includes(client.flashingTab));
+            }
+            {
+                const gear = GROUPS[1];
+                dockButtons.gear.classList.toggle('on', gear.tabs.includes(panelTab) && client.selectedTab === panelTab);
+                dockButtons.gear.classList.toggle('flash', gear.tabs.includes(client.flashingTab));
+                dockButtons.skills.classList.toggle('on', tasksOpen && sheetMode === 'skills');
+                dockButtons.island.classList.toggle('on', tasksOpen && sheetMode === 'island');
+                dockButtons.options.classList.toggle('on', tasksOpen && (sheetMode === 'options' || sheetMode === 'music'));
+                dockButtons.options.classList.toggle('flash', MORE.includes(client.flashingTab));
             }
             moreButton.classList.toggle('flash', MORE.includes(client.flashingTab) || GROUPS.slice(1).some(g => g.tabs.includes(client.flashingTab)));
             // Menu lights up for anything it opened: its fan, a Gear or Skills panel, Tasks, Options or Music

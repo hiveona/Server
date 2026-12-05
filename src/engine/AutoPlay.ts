@@ -196,9 +196,25 @@ class AutoPlayManager {
     }
 
     // what a character is doing, for the party bar
-    summary(player: Player): { script: string; phase: Phase } | null {
+    summary(player: Player): { script: string; phase: Phase; stat: number } | null {
         const s = this.sessions.get(player);
-        return s ? { script: s.settings.script ?? s.settings.target.label, phase: s.phase } : null;
+        return s ? { script: s.settings.script ?? s.settings.target.label, phase: s.phase, stat: this.trainingStat(player, s) } : null;
+    }
+
+    // the skill a script trains, for the HUD: the one that gained the most xp so far, else the script's own
+    private trainingStat(player: Player, s: Session): number {
+        let best = -1;
+        let most = 0;
+        for (let i = 0; i < player.stats.length; i++) {
+            const gained = player.stats[i] - s.startXp[i];
+            if (gained > most && !HIDDEN_STATS.has(i)) {
+                most = gained;
+                best = i;
+            }
+        }
+        if (best !== -1) return best;
+        const id = (s.settings as AutoSettings & { id?: string }).id;
+        return this.scripts?.find(d => d.id === id)?.stat ?? -1;
     }
 
     // the script a character runs, as the page can start it again after the game is reopened
