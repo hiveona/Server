@@ -151,3 +151,68 @@ model=model_loc_1358
 name=Tree stump
 desc=This tree has been cut down.
 model=model_loc_1359
+
+
+[wm_stump_normal]
+name=Tree stump
+desc=This tree has been cut down.
+model=model_stump_normal
+width=2
+length=2
+mapscene=6
+
+[wm_stump_oak]
+name=Tree stump
+desc=This tree has been cut down.
+model=model_stump_oak
+width=3
+length=3
+mapscene=6
+
+[wm_stump_willow]
+name=Tree stump
+desc=This tree has been cut down.
+model=model_stump_willow
+width=2
+length=2
+mapscene=6
+
+[wm_stump_maple]
+name=Tree stump
+desc=This tree has been cut down.
+model=model_stump_maple
+width=2
+length=2
+mapscene=6
+
+[wm_stump_yew]
+name=Tree stump
+desc=This tree has been cut down.
+model=model_stump_yew
+width=3
+length=3
+mapscene=6
+
+[wm_stump_magic]
+name=Tree stump
+desc=This tree has been cut down.
+model=model_stump_magic
+width=2
+length=2
+mapscene=6
+
+[wm_stump_pine]
+name=Tree stump
+desc=This tree has been cut down.
+model=model_stump_pine
+width=2
+length=2
+mapscene=6
+
+[wm_stump_pine_large]
+name=Tree stump
+desc=This tree has been cut down.
+model=model_stump_pine_large
+width=3
+length=3
+mapscene=6

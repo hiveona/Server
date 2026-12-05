@@ -2,12 +2,12 @@
 [willow_tree]
 name=Willow
 desc=These trees are found near water.
-model=model_loc_1308
+model=model_treefix_willow
 width=2
 length=2
 mapscene=3
 op1=Chop down
 op3=hidden
 category=tree
-param=next_loc_stage,treestump2_green
+param=next_loc_stage,wm_stump_willow
 param=ent,macro_ent_willow
