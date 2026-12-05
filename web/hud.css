@@ -3471,6 +3471,98 @@ p.hud-skill-info {
     font-size: 13px;
 }
 
+/* the camp builds, at the top of the Island sheet */
+.hud-camp-steps {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    margin-bottom: 8px;
+}
+
+.hud-camp-step {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+    padding: 6px 2px;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    color: var(--muted);
+    text-align: center;
+}
+
+.hud-camp-step b {
+    font-size: 15px;
+}
+
+.hud-camp-step small {
+    font-size: 10px;
+    line-height: 1.1;
+}
+
+.hud-camp-step.done {
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+}
+
+.hud-camp-step.done b {
+    color: #8fd16a;
+}
+
+.hud-camp-step.now {
+    background: var(--stone-raised);
+    box-shadow: var(--bevel), inset 0 0 0 2px var(--accent);
+    color: var(--accent);
+}
+
+.hud-camp-later {
+    display: grid;
+    gap: 3px;
+    margin-bottom: 6px;
+    padding: 6px 10px;
+    background: var(--slot);
+    box-shadow: var(--sunk);
+    opacity: 0.85;
+}
+
+.hud-camp-later b {
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.hud-camp-later small {
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.hud-camp-cost {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+    font-size: 12px;
+}
+
+.hud-camp-cost > span {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+}
+
+.hud-camp-cost canvas,
+.hud-camp-cost img {
+    width: 22px;
+    height: 22px;
+}
+
+.hud-camp-cost em {
+    color: var(--muted);
+    font-style: normal;
+}
+
 .hud-isl-card {
     margin-bottom: 8px;
     padding: 8px 10px;

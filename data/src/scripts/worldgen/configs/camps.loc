@@ -12,3 +12,41 @@ op1=Open
 name=Log seat
 desc=A log rolled up to the fire to sit on.
 model=model_camp_seat
+
+// where a camp build will stand until it's built (Island > Camp, src/engine/Island.ts): stakes, a rope and some
+// stones (tools/models/camp-models.mjs). Tapping one opens the camp builds.
+[wm_plot_smelter]
+name=Building plot
+desc=Stakes and a rope mark out where a clay smelter could stand.
+model=model_camp_plot2
+width=2
+length=2
+op1=Build
+
+[wm_plot_anvil]
+name=Building plot
+desc=Stakes and a rope mark out where an anvil could stand.
+model=model_camp_plot
+op1=Build
+
+[wm_plot_craft]
+name=Building plot
+desc=Stakes and a rope mark out a corner for crafting: a potter's wheel, a kiln and a spinning wheel.
+model=model_camp_plot
+op1=Build
+
+[wm_plot_stall]
+name=Building plot
+desc=Stakes and a rope mark out where a trader could set up a stall.
+model=model_camp_plot2
+width=2
+length=2
+op1=Build
+
+// the trader's stall at the hearth camp, once it's built
+[wm_camp_stall]
+name=Trader's stall
+desc=A plank counter under a striped awning.
+model=model_camp_stall
+width=2
+length=1

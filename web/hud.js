@@ -2139,7 +2139,7 @@
                 .join(', ');
             const open = el(
                 'button',
-                { class: 'hud-goal-open', 'aria-label': `Next project: ${pr.name}, ${pct}%${left ? `, needs ${left}` : ''}. Open the island projects`, onclick: () => setTasks(true, 'island') },
+                { class: 'hud-goal-open', 'aria-label': `Next ${pr.camp ? 'camp build' : 'project'}: ${pr.name}, ${pct}%${left ? `, needs ${left}` : ''}. Open the island projects`, onclick: () => setTasks(true, 'island') },
                 next && next.obj >= 0 ? itemIcon(next.obj, 1) : '',
                 el('span', { class: 'hud-goal-name' }, pr.name),
                 el('span', { class: 'hud-goal-bar' }, fill),
@@ -2163,6 +2163,47 @@
             const ok = c.have >= c.need - (c.given || 0);
             return el('span', { class: 'hud-isl-chip' + (ok ? ' ok' : '') }, c.obj >= 0 ? itemIcon(c.obj, 1) : '', el('span', {}, `${fmt(c.have)}/${fmt(c.need - (c.given || 0))}`), el('small', {}, c.name));
         };
+        // the hearth camp's builds, in order (src/engine/Island.ts): a strip of steps (built, now, later), the one
+        // you're on as a card you fill like a project, and what the rest will need
+        const campSection = camp => {
+            const out = [el('h3', {}, 'Camp: build up your camp')];
+            const now = camp.find(c => !c.built && c.ready !== false);
+            out.push(el('div', { class: 'hud-camp-steps' }, ...camp.map((c, i) => el('div', { class: 'hud-camp-step' + (c.built ? ' done' : c === now ? ' now' : '') }, el('b', {}, c.built ? '✓' : String(i + 1)), el('small', {}, c.camp)))));
+            if (now) {
+                const card = el('div', { class: 'hud-isl-card hud-camp-now' });
+                card.append(el('div', { class: 'hud-isl-title' }, icon('build'), el('b', {}, now.name), el('span', { class: 'hud-isl-lv' }, 'Next build')));
+                card.append(el('small', {}, now.about));
+                const need = now.cost.reduce((t, c) => t + c.need, 0);
+                const given = now.cost.reduce((t, c) => t + c.given, 0);
+                const pct = Math.floor((100 * given) / Math.max(1, need));
+                const fill = el('i');
+                fill.style.width = pct + '%';
+                card.append(el('div', { class: 'hud-isl-bar' }, fill, el('span', {}, `${pct}%`)));
+                const rows = el('div', { class: 'hud-isl-need' });
+                for (const c of now.cost) {
+                    const left = c.need - c.given;
+                    rows.append(el('div', { class: 'hud-isl-row' + (left <= 0 ? ' ok' : '') }, c.obj >= 0 ? itemIcon(c.obj, 1) : el('span'), el('span', {}, c.name), el('b', {}, `${fmt(c.given)}/${fmt(c.need)}`), el('small', {}, left <= 0 ? 'done' : `have ${fmt(c.have)}`)));
+                }
+                card.append(rows);
+                const can = now.cost.some(c => c.need > c.given && c.have > 0);
+                const go = el('button', { class: 'hud-opt-start', ...(can ? {} : { disabled: '' }) }, can ? 'Put in what I have' : 'Gather more first');
+                go.addEventListener('click', () => askIsland({ type: 'give', id: now.id }));
+                card.append(go);
+                card.append(el('small', { class: 'hud-isl-reward' }, 'Unlocks: ' + now.reward));
+                out.push(card);
+            }
+            for (const c of camp.filter(c => !c.built && c !== now))
+                out.push(
+                    el(
+                        'div',
+                        { class: 'hud-camp-later' },
+                        el('b', {}, c.name),
+                        el('small', {}, c.reward),
+                        el('span', { class: 'hud-camp-cost' }, ...c.cost.map(x => el('span', {}, x.obj >= 0 ? itemIcon(x.obj, 1) : '', fmt(x.need))), c.ready === false && c.needs ? el('em', {}, 'after ' + c.needs) : '')
+                    )
+                );
+            return out;
+        };
         const renderIsland = () => {
             const scroll = tasks.scrollTop;
             islandKey = JSON.stringify(board) + islandSaid;
@@ -2173,10 +2214,12 @@
                 return;
             }
             if (islandSaid) body.push(el('p', { class: 'hud-isl-said', role: 'status' }, islandSaid));
+            const camp = board.projects.filter(pr => pr.camp);
+            if (camp.length) body.push(...campSection(camp));
             body.push(el('h3', {}, 'Projects: open the island'));
             // the ones you can work on now first, then the ones further on, then what's built
             const order = pr => (pr.built ? 2 : pr.ready === false ? 1 : 0);
-            for (const pr of [...board.projects].sort((a, b) => order(a) - order(b))) {
+            for (const pr of board.projects.filter(x => !x.camp).sort((a, b) => order(a) - order(b))) {
                 const later = !pr.built && pr.ready === false;
                 const card = el('div', { class: 'hud-isl-card' + (pr.built ? ' done' : '') + (later ? ' later' : '') });
                 card.append(el('div', { class: 'hud-isl-title' }, icon('build'), el('b', {}, pr.name), el('span', { class: 'hud-isl-lv' }, pr.built ? 'Built' : later ? 'Locked' : '')));
@@ -2656,6 +2699,11 @@
         };
         window.addEventListener('sp-station', e => {
             const reply = e.detail;
+            // a building plot at the camp: show the camp builds
+            if (reply?.kind === 'build') {
+                setTasks(true, 'island');
+                return;
+            }
             if (reply?.kind === 'menu' && stationMenu?.title !== reply.title) stationOpenGroups.clear();
             stationMenu = reply?.kind === 'menu' ? reply : null;
             if (stationMenu) {
