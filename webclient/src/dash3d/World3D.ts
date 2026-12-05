@@ -406,6 +406,9 @@ export default class World3D {
             const tile: Ground | null = this.levelTiles[level][x][z];
             if (tile) {
                 tile.underlay = new TileUnderlay(southwestColor2, southeastColor2, northeastColor2, northwestColor2, textureId, foregroundRgb, southwestY === southeastY && southwestY === northeastY && southwestY === northwestY);
+                if (southwestColor !== 12345678) {
+                    tile.underlay.ground = Int32Array.of(southwestColor, southeastColor, northeastColor, northwestColor); // custom: GPU renderer
+                }
             }
         } else {
             for (let l: number = level; l >= 0; l--) {

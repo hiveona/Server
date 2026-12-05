@@ -14,6 +14,7 @@ import LocEntity from '#/dash3d/entity/LocEntity.js';
 import { TileOverlayShape } from '#/dash3d/type/TileOverlayShape.js';
 
 import { Colors } from '#/graphics/Colors.js';
+import GpuWorld from '#/graphics/GpuWorld.js';
 import Pix3D from '#/graphics/Pix3D.js';
 import Model from '#/graphics/Model.js';
 
@@ -382,6 +383,9 @@ export default class World {
                 }
             }
         }
+
+        // custom: GPU renderer water (where the shore is, for foam, shallows and soft edges)
+        GpuWorld.setWater(this.levelTileOverlayIds[0], this.levelTileOverlayShape[0], this.levelHeightmap[0], this.maxTileX, this.maxTileZ);
 
         World.randomHueOffset += ((Math.random() * 5.0) | 0) - 2;
         if (World.randomHueOffset < -8) {
