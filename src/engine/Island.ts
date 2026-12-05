@@ -1,13 +1,15 @@
 import InvType from '#/cache/config/InvType.js';
 import LocType from '#/cache/config/LocType.js';
+import NpcType from '#/cache/config/NpcType.js';
 import ObjType from '#/cache/config/ObjType.js';
 import { EntityLifeCycle } from '#/engine/entity/EntityLifeCycle.js';
 import Loc from '#/engine/entity/Loc.js';
+import Npc from '#/engine/entity/Npc.js';
 import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import type Player from '#/engine/entity/Player.js';
 import { PlayerStat } from '#/engine/entity/PlayerStat.js';
 import { changeLandCollision } from '#/engine/GameMap.js';
-import { AREA_GRID, AREAS, CAMP, FOOTBRIDGE } from '#/engine/IslandData.js';
+import { AREA_GRID, AREAS, CAMP, CAMP_BUILDS, FOOTBRIDGE } from '#/engine/IslandData.js';
 import World from '#/engine/World.js';
 
 // Island projects and the upgrade board (single-player web build, Menu > Island on the phone HUD).
@@ -16,6 +18,9 @@ import World from '#/engine/World.js';
 //     a chain (tools/worldgen: AREAS): you start in Driftwood Cove and each project opens the way into the next one,
 //     clearing what blocks its gate (a fallen tree, thorns, rocks...) or bridging the water. The footbridge opens
 //     Saltwind islet (a chest, yews, a magic tree and rich rocks) and room for a 4th character.
+//   - camp builds: the hearth camp starts with just a fire, seats, a chest and the pedlar. Building plots on the map
+//     mark the smelter, the anvil, the craft corner and the trader's stall; each is a small project, and once built
+//     the plot is swapped for the real thing (CAMP_BUILDS, from tools/worldgen).
 //   - upgrades: levels bought with materials, each one dearer than the last (x1.5), that speed every character up.
 // Progress belongs to the whole party: it is kept in every character's save (Player.island, in the offline
 // trailer) and the newest copy (highest rev) wins when they log in.
@@ -88,11 +93,58 @@ const AREA_PROJECTS: Record<string, { name: string; about: string; reward: strin
     }
 };
 
-// every project, in the order they open; `needs` is the area a project is built from
-export const PROJECTS: { id: string; name: string; about: string; reward: string; cost: Cost; needs: string; area: number }[] = [];
+// the hearth camp's builds, in order; `needs` is what has to be built first
+const CAMP_PROJECTS: Record<string, { name: string; short: string; about: string; reward: string; cost: Cost; needs: string }> = {
+    smelter: {
+        name: 'Clay smelter',
+        short: 'Smelter',
+        about: 'A squat clay furnace on a stone footing, by the fire.',
+        reward: 'Smelting: copper and tin into bronze bars, and every other bar later on.',
+        cost: { logs: 30, clay: 20 },
+        needs: 'cove'
+    },
+    anvil: {
+        name: 'Anvil',
+        short: 'Anvil',
+        about: 'An anvil on a sawn stump beside the smelter, with a hammer left on it.',
+        reward: 'Smithing: axes, picks and armour. A hammer goes into storage.',
+        cost: { bronze_bar: 5, logs: 20 },
+        needs: 'smelter'
+    },
+    craft: {
+        name: 'Craft corner',
+        short: 'Craft corner',
+        about: 'A corner of the camp for crafting.',
+        reward: "A potter's wheel, a clay kiln and a spinning wheel for Crafting.",
+        cost: { clay: 40, logs: 40, bronze_bar: 5 },
+        needs: 'anvil'
+    },
+    stall: {
+        name: "Trader's stall",
+        short: "Trader's stall",
+        about: 'A plank counter under an awning, so a trader will stay at the camp.',
+        reward: 'A trader moves in: iron and steel tools, moulds and more, and pays more than the pedlar for what you bring.',
+        cost: { willow_logs: 60, iron_bar: 10 },
+        needs: 'banks'
+    }
+};
+
+// every project, in the order they open; `needs` is the area (or camp build) a project is built from. The camp
+// builds sit where they're useful, since the HUD's goal banner offers the first one that can be worked on
+export const PROJECTS: { id: string; name: string; about: string; reward: string; cost: Cost; needs: string; area: number; camp?: string }[] = [];
+const campProject = (id: string) => {
+    const { short, ...info } = CAMP_PROJECTS[id];
+    PROJECTS.push({ id, ...info, area: -1, camp: short });
+};
+campProject('smelter');
 AREAS.forEach((a, i) => {
     const info = AREA_PROJECTS[a.id];
     if (info && a.from >= 0) PROJECTS.push({ id: a.id, ...info, needs: AREAS[a.from].id, area: i });
+    if (a.id === 'vale') {
+        campProject('anvil');
+        campProject('craft');
+    }
+    if (a.id === 'banks') campProject('stall');
     if (a.id === 'vale')
         PROJECTS.push({
             id: 'footbridge',
@@ -214,6 +266,7 @@ class IslandManager {
         }
         if (!this.laid && this.built('footbridge')) this.layFootbridge();
         for (const a of AREAS) if (a.gate && !this.opened.has(a.id) && this.built(a.id)) this.openGate(a);
+        for (const b of CAMP_BUILDS) if (!this.opened.has(b.id) && this.built(b.id)) this.buildCamp(b);
         while (this.commands.length) this.run(this.commands.shift());
     }
 
@@ -279,7 +332,7 @@ class IslandManager {
         const project = PROJECTS.find(x => x.id === id);
         if (!project) return 'There is no such project.';
         if (this.built(id)) return `The ${project.name.toLowerCase()} is already built.`;
-        if (!this.built(project.needs) && project.needs !== 'cove') return `Open ${AREAS.find(a => a.id === project.needs)?.name ?? 'the way there'} first.`;
+        if (!this.built(project.needs) && project.needs !== 'cove') return project.camp && CAMP_PROJECTS[project.needs] ? `Build the ${CAMP_PROJECTS[project.needs].name.toLowerCase()} first.` : `Open ${AREAS.find(a => a.id === project.needs)?.name ?? 'the way there'} first.`;
         const given = (this.state.given[id] ??= {});
         const put: string[] = [];
         for (const [name, need] of Object.entries(project.cost)) {
@@ -296,6 +349,7 @@ class IslandManager {
         if (Object.entries(project.cost).every(([name, need]) => (given[name] ?? 0) >= need)) {
             this.state.built.push(id);
             delete this.state.given[id];
+            if (id === 'anvil') this.store(p, 'hammer');
             for (const pl of World.players) pl.messageGame(`${project.name}: done! ${project.reward}`);
             return `${project.name}: done!`;
         }
@@ -323,10 +377,23 @@ class IslandManager {
         return { obj, name: obj === -1 ? name : (ObjType.get(obj).name ?? name), need, given, have: obj === -1 ? 0 : this.have(p, obj) };
     }
 
+    // the name of the island area a character stands in (for the HUD's map button)
+    private areaName(p: Player | null): string | null {
+        if (!p) return null;
+        const x = p.x - AREA_GRID.originX;
+        const z = p.z - AREA_GRID.originZ;
+        if (x < 0 || z < 0 || x >= AREA_GRID.size || z >= AREA_GRID.size) return null;
+        const c = AREA_GRID.cells[Math.floor(z / AREA_GRID.cell) * (AREA_GRID.size / AREA_GRID.cell) + Math.floor(x / AREA_GRID.cell)];
+        if (!c || c === '.') return null;
+        const i = parseInt(c, 36);
+        return i === AREA_GRID.islet ? 'Saltwind islet' : (AREAS[i]?.name ?? null);
+    }
+
     view(p: Player | null = this.player()) {
         return {
             kind: 'island',
             partyMax: this.partyMax(),
+            here: this.areaName(p),
             projects: PROJECTS.map(x => ({
                 id: x.id,
                 name: x.name,
@@ -334,7 +401,8 @@ class IslandManager {
                 reward: x.reward,
                 built: this.built(x.id),
                 ready: x.needs === 'cove' || this.built(x.needs), // its way in is open, so it can be worked on
-                needs: AREAS.find(a => a.id === x.needs)?.name ?? null,
+                needs: AREAS.find(a => a.id === x.needs)?.name ?? CAMP_PROJECTS[x.needs]?.name ?? null,
+                camp: x.camp ?? null,
                 cost: Object.entries(x.cost).map(([name, need]) => this.item(p, name, need, this.state.given[x.id]?.[name] ?? 0))
             })),
             upgrades: UPGRADES.map(u => {
@@ -350,6 +418,32 @@ class IslandManager {
                 };
             })
         };
+    }
+
+    // put one of something into storage (the bag if storage is full)
+    private store(p: Player, name: string): void {
+        const obj = ObjType.getId(name);
+        const bankId = InvType.getId('bank');
+        if (obj === -1) return;
+        if (bankId === -1 || p.invAdd(bankId, obj, 1, false) < 1) p.invAdd(InvType.INV, obj, 1, false);
+    }
+
+    // ---- the camp: a build is done, so its plot makes way for the real thing (and the stall brings the trader)
+
+    private buildCamp(b: (typeof CAMP_BUILDS)[number]): void {
+        this.opened.add(b.id);
+        const plot = World.getLoc(b.plot.x, b.plot.z, 0, b.plot.id);
+        if (plot) World.removeLoc(plot, 1 << 30);
+        for (const l of b.locs) {
+            const type = LocType.get(l.id);
+            World.addLoc(new Loc(0, l.x, l.z, type.width, type.length, EntityLifeCycle.DESPAWN, l.id, 10, l.angle), 1 << 30);
+        }
+        const trader = b.id === 'stall' ? NpcType.getId('wm_trader') : -1;
+        if (trader !== -1) {
+            const type = NpcType.get(trader);
+            const at = b.locs[0];
+            World.addNpc(new Npc(0, at.x + 1, at.z + 1, type.size, type.size, EntityLifeCycle.DESPAWN, World.getNextNid(), trader, type.moverestrict, type.blockwalk), 1 << 30);
+        }
     }
 
     // ---- the footbridge: decking on every tile of it, and the water under it made walkable

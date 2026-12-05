@@ -308,6 +308,7 @@
         const hud = document.getElementById('hud');
         root.classList.toggle('in-hud', !!hud);
         root.classList.toggle('covered', !!(hud && hud.classList.contains('world-open'))); // the world map is open
+        root.classList.toggle('portrait-cards', !!(hud && hud.classList.contains('portrait'))); // the party cards show the script
         root.style.setProperty('--bot-top', `${r ? Math.round(r.bottom + 6) : 10}px`);
         root.style.setProperty('--bot-left', `${r ? Math.round(r.left) : 10}px`);
         if (r) root.style.setProperty('--bot-w', `${Math.round(Math.max(r.width, 190))}px`);

@@ -106,6 +106,7 @@ import Island from '#/engine/Island.js';
 import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
 import Fog from '#/engine/Fog.js';
+import Stations from '#/engine/Stations.js';
 import RareSpots from '#/engine/RareSpots.js';
 import { convertRetiredGear } from '#/engine/GearConvert.js';
 import NullClientSocket from '#/server/NullClientSocket.js';
@@ -402,10 +403,11 @@ class World {
             // switching characters (single-player party), then bot scripts, which act like client input
             Party.tick();
             AutoPlay.tick();
-            // fog of war: clear the map around everyone, tell the page
+            // locked areas and where everyone is, for the page's maps
             Fog.tick();
             RareSpots.tick(); // the wild island's moving rare spots
             Island.tick(); // island projects and the upgrade board
+            Stations.tick(); // tap a crafting station: its make menu, then making
 
             // Spawn triggers, despawn triggers
             this.processNpcEventQueue();

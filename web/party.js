@@ -105,7 +105,58 @@
         return word.length > 5 ? word.slice(0, 5) : word;
     };
 
+    // Portrait: a small portrait per character down the left edge: its letter, the icon of the skill it's training,
+    // a thin bar to that skill's next level, and a light (green working, amber storing or walking, red stopped).
+    // Tap another character's portrait to play it (an idle one opens "what next?" too); tap your own for "what next?".
+    let cards = false;
+    let pickAfterSwitch = false;
+    const light = m => (!m.online ? 'off' : !m.script ? 'stuck' : m.phase === 'to_bank' || m.phase === 'banking' || m.phase === 'walking' || m.phase === 'returning' ? 'bank' : 'ok');
+    const renderCards = () => {
+        bar.textContent = '';
+        for (const m of members) {
+            const b = el('button', 'party-pic');
+            b.type = 'button';
+            b.classList.toggle('on', m.controlled);
+            b.classList.toggle('away', !m.online);
+            b.append(el('span', 'pp-letter', m.display.charAt(0).toUpperCase()), el('span', 'pp-dot ' + light(m)));
+            const ic = m.online && m.script && m.stat >= 0 && window.hudSkillIcon && window.hudSkillIcon(m.stat);
+            if (ic) {
+                ic.classList.add('pp-skill');
+                b.append(ic);
+            }
+            if (m.online && m.script && m.stat >= 0) {
+                const xp = el('span', 'pp-xp');
+                const i = el('i');
+                i.style.width = Math.max(0, Math.min(100, m.pct)) + '%';
+                xp.append(i);
+                b.append(xp);
+            }
+            const what = !m.online ? 'coming in' : m.script ? `${m.script}${m.stat >= 0 ? `, level ${m.level} (${m.pct}%)` : ''}, bag ${m.bag || 0}/28` : `idle${m.stopped ? ': ' + m.stopped : ''}`;
+            b.setAttribute('aria-label', `${m.display}${m.controlled ? ' (playing)' : ''}: ${what}`);
+            b.title = `${m.display}: ${what}`;
+            b.onclick = () => {
+                if (m.controlled) return window.hudOpenPicker ? window.hudOpenPicker() : openSheet();
+                if (!m.online || switching) return;
+                switching = m.name;
+                pickAfterSwitch = !m.script;
+                b.classList.add('wait');
+                send({ type: 'switch', name: m.name });
+            };
+            bar.append(b);
+        }
+        if (members.length < MAX) {
+            const more = el('button', 'party-pic party-pic-add', '+');
+            more.type = 'button';
+            more.setAttribute('aria-label', 'Add a character');
+            more.onclick = () => openSheet();
+            bar.append(more);
+        }
+    };
+
     const renderBar = () => {
+        bar.classList.toggle('cards', cards);
+        root.classList.toggle('cards', cards);
+        if (cards) return renderCards();
         bar.textContent = '';
         for (const m of members) {
             const b = el('button', 'party-chip');
@@ -263,6 +314,7 @@
         sheet.hidden = false;
         send({ type: 'list' });
     };
+    window.partyOpenSheet = openSheet;
 
     window.addEventListener('sp-party', e => {
         const r = e.detail || {};
@@ -273,6 +325,7 @@
             if (key === lastKey && !switching) return;
             lastKey = key;
             members = r.members || [];
+            window.partyMembers = members;
             const runs = {};
             for (const m of members) if (m.resume) runs[m.name] = m.resume;
             saveRuns(runs);
@@ -287,6 +340,9 @@
             if (window.hudResync) window.hudResync();
             if (window.hudBot && window.hudBot.refresh) window.hudBot.refresh();
             showToast(`Playing as ${r.display}`);
+            // tapped an idle character: ask what it should do
+            if (pickAfterSwitch && window.hudOpenPicker) setTimeout(() => window.hudOpenPicker(), 300);
+            pickAfterSwitch = false;
         } else if (r.kind === 'away' && r.report) {
             // one card for everyone: a character's newer report replaces its older one
             awayReports = awayReports.filter(x => x.name !== r.report.name).concat(r.report);
@@ -322,7 +378,13 @@
         const sheetOpen = !!(hud && hud.classList.contains('portrait') && ['tasks-open', 'panel-open'].some(c => hud.classList.contains(c)));
         const covered = !!(hud && (hud.classList.contains('window-open') || hud.classList.contains('world-open') || sheetOpen));
         root.hidden = !ingame;
-        bar.hidden = covered;
+        // a talk card or make menu sits where the cards are
+        bar.hidden = covered || !!(hud && (hud.classList.contains('talk-open') || hud.classList.contains('more-open') || hud.classList.contains('station-open')));
+        const portrait = !!(hud && hud.classList.contains('portrait'));
+        if (portrait !== cards) {
+            cards = portrait;
+            renderBar();
+        }
         if (!ingame) {
             sheet.hidden = true;
             return;
@@ -344,6 +406,16 @@
         }
         root.style.setProperty('--party-top', Math.round(top + 8) + 'px');
         root.style.setProperty('--party-left', Math.round(left) + 'px');
+        // the bag button shows how full your bag is
+        const bagBtn = hud && hud.querySelector('.hud-dock .hud-tab[data-group="bag"]');
+        const me = members.find(m => m.controlled);
+        if (bagBtn) {
+            let n = bagBtn.querySelector('.hud-bag-n');
+            if (!n) bagBtn.append((n = el('b', 'hud-bag-n')));
+            const text = cards && me ? String(me.bag || 0) : '';
+            if (n.textContent !== text) n.textContent = text;
+            n.classList.toggle('full', !!me && me.bag >= 28);
+        }
     };
 
     const mount = () => {

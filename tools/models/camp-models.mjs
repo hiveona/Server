@@ -96,6 +96,23 @@ const ICE = [hsl(200, 232, 246), hsl(150, 200, 232)];
 const FROST = hsl(222, 236, 244);
 const WATER = hsl(60, 130, 170);
 
+const CLOTH = [hsl(176, 70, 58), hsl(192, 172, 130)];
+const SACK = hsl(170, 144, 100);
+const ROPE = hsl(178, 150, 98);
+
+// four stakes at +-r with a rope round them, and a little heap of building stones and planks in the middle
+function plot(m, r) {
+    for (const [x, z] of [[-r, -r], [r, -r], [r, r], [-r, r]]) box(m, [x - 6, -44, z - 6], [x + 6, 0, z + 6], WOOD.sap, WOOD.heart);
+    for (const [a, b] of [[[-r, -r], [r, -r]], [[r, -r], [r, r]], [[r, r], [-r, r]], [[-r, r], [-r, -r]]]) {
+        const [x0, z0] = a, [x1, z1] = b;
+        box(m, [Math.min(x0, x1) - 2, -36, Math.min(z0, z1) - 2], [Math.max(x0, x1) + 2, -32, Math.max(z0, z1) + 2], ROPE);
+    }
+    const s = r / 52;
+    for (const [x, z, r, h] of [[-16, -8, 20, 20], [10, -16, 17, 16], [-2, 6, 15, 26], [18, 4, 13, 12]])
+        lathe(m, x * s, z * s, [[0, r], [-h * 0.6, r * 0.8], [-h, r * 0.3]], 5, (i, k) => ROCK[(k + i + x) & 1 ? 0 : 2], ROCK[1], 0.2, x);
+    for (let i = 0; i < 3; i++) box(m, [-30 * s - 6 + i * 3, -8 - i * 8, 22 * s + i * 6], [-30 * s + 40 + i * 3, -i * 8, 22 * s + 14 + i * 6], i % 2 ? WOOD.sap : PLANK);
+}
+
 const models = {
     // a squat clay bloomery (2x2): a stone footing, a tapering clay shaft with a sooty open top, a glowing arched
     // mouth to the east, and a pair of leather bellows on the north side
@@ -155,6 +172,41 @@ const models = {
     // a log to sit on by the fire
     camp_seat(m) {
         log(m, [[-50, -16, -6], [-10, -18, 2], [44, -16, 8]], [17, 18, 16], 8, WOOD, 0.2, { rough: 0.1, flatBark: true });
+    },
+    // a building plot: four stakes with a rope between them and a few stones and planks waiting in the middle.
+    // Marks where a camp upgrade will stand until it is built (1x1, and a 2x2 one for the smelter)
+    camp_plot(m) {
+        plot(m, 52);
+    },
+    camp_plot2(m) {
+        plot(m, 110);
+    },
+    // a trader's stall (2 wide, 1 deep): a plank counter under a slanted cloth awning on four poles, with a crate,
+    // a sack and a few wares on top. The counter faces south (-z)
+    camp_stall(m) {
+        for (const [x, z, h] of [[-112, -44, 150], [112, -44, 150], [-112, 48, 186], [112, 48, 186]]) box(m, [x - 5, -h, z - 5], [x + 5, 0, z + 5], WOOD.bark);
+        box(m, [-108, -58, -50], [108, -50, 8], PLANK, hsl(170, 124, 76)); // counter top
+        box(m, [-104, -50, -46], [104, -4, -38], WOOD.bark2); // front boards
+        box(m, [-104, -50, 0], [104, -44, 4], WOOD.bark2);
+        // the awning: cloth from the back poles down over the front, in broad stripes
+        const n = 6;
+        for (let i = 0; i < n; i++) {
+            const x0 = -124 + (248 * i) / n, x1 = -124 + (248 * (i + 1)) / n;
+            const col = i % 2 ? CLOTH[1] : CLOTH[0];
+            const a = m.v([x0, -190, 56]), b = m.v([x1, -190, 56]), c = m.v([x1, -146, -62]), d = m.v([x0, -146, -62]);
+            m.tri(a, b, c, col, 1, [0, -1, -0.4]);
+            m.tri(a, c, d, col, 1, [0, -1, -0.4]);
+            // a short flap hanging at the front
+            const e = m.v([x1, -128, -64]), f = m.v([x0, -128, -64]);
+            m.tri(d, c, e, col, 1, [0, 0, -1]);
+            m.tri(d, e, f, col, 1, [0, 0, -1]);
+        }
+        // wares: a crate, a sack, an axe head and a coil of rope
+        box(m, [-90, -88, -30], [-50, -58, 4], PLANK, WOOD.sap);
+        lathe(m, -20, -16, [[-58, 16], [-74, 18], [-88, 12], [-94, 4]], 7, SACK, SACK);
+        box(m, [24, -64, -28], [44, -58, -12], IRON, IRONTOP);
+        box(m, [42, -62, -22], [74, -58, -18], PLANK);
+        lathe(m, 82, -18, [[-58, 18], [-66, 18]], 8, ROPE, hsl(80, 60, 40));
     },
     // ---- landmarks around the island (they replaced old town pieces: marble pillars, the rune altars, the
     // rune essence rock, a town fountain and the spiky tree stump)

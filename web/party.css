@@ -323,3 +323,98 @@
     width: 100%;
     min-height: 44px;
 }
+
+/* ---------- portrait: a small portrait per character down the left edge ---------- */
+.party-bar.cards {
+    gap: 10px;
+}
+
+.party-pic {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: none;
+    background: var(--p-on);
+    box-shadow: var(--p-panel), var(--p-sunk);
+    cursor: pointer;
+}
+
+.party-pic.on {
+    box-shadow:
+        var(--p-panel),
+        var(--p-sunk),
+        0 0 0 4px var(--p-gold);
+}
+
+.party-pic.away,
+.party-pic.wait {
+    opacity: 0.6;
+}
+
+.party-pic .pp-letter {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--p-gold);
+}
+
+.party-pic .pp-dot {
+    position: absolute;
+    right: -4px;
+    top: -4px;
+    width: 9px;
+    height: 9px;
+    box-shadow: 0 0 0 2px var(--p-edge);
+    background: #7ec850;
+}
+
+.party-pic .pp-dot.bank {
+    background: #e0a030;
+}
+
+.party-pic .pp-dot.stuck {
+    background: #e05a3c;
+}
+
+.party-pic .pp-dot.off {
+    background: var(--p-hi);
+}
+
+.party-pic .pp-skill {
+    position: absolute;
+    left: -7px;
+    bottom: -5px;
+    width: 20px;
+    height: 20px;
+    image-rendering: pixelated;
+    filter: drop-shadow(1px 1px 0 #000);
+}
+
+.party-pic .pp-xp {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    bottom: 3px;
+    height: 4px;
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.party-pic .pp-xp i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: #5fb0e0;
+}
+
+.party-pic.party-pic-add {
+    width: 30px;
+    height: 30px;
+    margin-left: 6px;
+    background: var(--p-stone);
+    box-shadow: var(--p-panel), var(--p-bevel);
+    color: var(--p-gold);
+    font-size: 18px;
+}

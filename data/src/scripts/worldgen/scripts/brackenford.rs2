@@ -2,7 +2,11 @@
 // Only the pedlar and Old Tam are still placed on the island; the rest are kept so old saves and configs still resolve.
 
 [opnpc1,bf_shopkeeper]
-~chatnpc("<p,happy>I walk the whole island with this pack. Tools, needles, thread. Anything better, you make yourself.");
+~chatnpc("<p,happy>I walk the whole island with this pack. Tools, needles, thread. Build a stall here and a trader will come with better stock.");
+~openshop_activenpc;
+
+[opnpc1,wm_trader]
+~chatnpc("<p,happy>I'll buy most things you bring me. And I keep better tools than the pedlar does.");
 ~openshop_activenpc;
 
 [opnpc1,bf_corwin]
