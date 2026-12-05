@@ -45,13 +45,14 @@ const GROUND = -2; // texture layer marking smooth ground, which gets the detail
 const FAR = 14000; // covers the software far plane at the longest view distance and zoom (Pix3D.farZ)
 const SHADOW = 2048; // sun shadow map size (modern look)
 
-// custom: terrain look (mockup). 0 = classic, 1 = modern light (sky, haze, sun shadows), 2 = modern terrain
-// (also cliffs on steep ground and taller hills, see World.heightScale)
+// custom: terrain look. 2 (default) = modern: a sky with clouds, sun shadows, haze into the horizon, and bare rock
+// on steep ground. 1 = the same without the rock, 0 = the classic look. localStorage singleplayer.terrainLook picks it.
 export const TERRAIN_LOOK: number = (() => {
     try {
-        return Number(globalThis.localStorage?.getItem('singleplayer.terrainLook')) || 0;
+        const v: string | null = globalThis.localStorage?.getItem('singleplayer.terrainLook') ?? null;
+        return v === null ? 2 : Math.max(0, Math.min(2, Number(v) | 0));
     } catch {
-        return 0;
+        return 2;
     }
 })();
 

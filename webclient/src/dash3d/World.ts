@@ -14,7 +14,7 @@ import LocEntity from '#/dash3d/entity/LocEntity.js';
 import { TileOverlayShape } from '#/dash3d/type/TileOverlayShape.js';
 
 import { Colors } from '#/graphics/Colors.js';
-import GpuWorld, { TERRAIN_LOOK } from '#/graphics/GpuWorld.js';
+import GpuWorld from '#/graphics/GpuWorld.js';
 import Pix3D from '#/graphics/Pix3D.js';
 import Model from '#/graphics/Model.js';
 
@@ -36,8 +36,9 @@ export default class World {
     static levelBuilt: number = 0;
     static fullbright: boolean = false;
 
-    // custom: modern terrain mockup (GpuWorld TERRAIN_LOOK 2) draws the hills taller
-    static heightScale: number = TERRAIN_LOOK >= 2 ? 2 : 1;
+    // custom: the island's hills are drawn twice as tall as the map stores them (the map's height byte can't hold more).
+    // Only the client uses heights, so this is purely visual. Locs fitted to a slope (wm_waterfall) are scaled to match.
+    static heightScale: number = 2;
 
     static perlin(x: number, z: number): number {
         let value: number = this.perlinScale(x + 45365, z + 91923, 4) + ((this.perlinScale(x + 10294, z + 37821, 2) - 128) >> 1) + ((this.perlinScale(x, z, 1) - 128) >> 2) - 128;

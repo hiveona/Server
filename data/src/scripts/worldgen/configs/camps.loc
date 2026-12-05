@@ -76,6 +76,8 @@ model=model_camp_block
 name=Waterfall
 desc=Water tumbling down the crag into a cold pool.
 model=model_waterfall
+// the client draws hills twice as tall (World.heightScale), so the sheet is stretched to follow the crag
+resizey=256
 
 [wm_sea_stack]
 name=Sea stack
