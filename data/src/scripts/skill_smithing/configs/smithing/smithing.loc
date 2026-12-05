@@ -1,4 +1,4 @@
 [anvil]
 name=Anvil
-desc=Used for fashioning metal items.
-model=model_loc_2672
+desc=An anvil on a sturdy stump, for fashioning metal items.
+model=model_camp_anvil

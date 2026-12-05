@@ -3,7 +3,7 @@
 [wm_frost_spring]
 name=Frost spring
 desc=Ice-cold water bubbles up here. Use a plain runestone on it while carrying frost scales.
-model=model_loc_153
+model=model_frost_spring
 width=2
 length=2
 mapscene=8

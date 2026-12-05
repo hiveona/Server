@@ -1,9 +1,9 @@
 [furnace1]
 name=Furnace
-desc=A hot place for forging things in.
-model=model_loc_165
-width=3
-length=3
+desc=A squat clay furnace, hot enough to melt ore.
+model=model_camp_furnace
+width=2
+length=2
 sharelight=yes
 forceapproach=east
 category=smithing_furnace

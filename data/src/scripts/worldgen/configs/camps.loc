@@ -6,3 +6,9 @@ desc=A sturdy chest. Whatever you put in one, you can take out of any other.
 model=wooden_chest
 active=yes
 op1=Open
+
+// a log to sit on by a camp fire (tools/models/camp-models.mjs)
+[wm_camp_seat]
+name=Log seat
+desc=A log rolled up to the fire to sit on.
+model=model_camp_seat

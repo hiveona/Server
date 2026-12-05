@@ -206,7 +206,7 @@ const SIZE: Record<number, number> = {
     296: 3,
     720: 3,
     306: 3,
-    [LOC.furnace]: 3,
+    [LOC.furnace]: 2,
     [LOC.well]: 2,
     [LOC.essence]: 5,
     [LOC.sandPit]: 2
@@ -1255,6 +1255,7 @@ const ruin = (dx0: number, dz0: number, dx1: number, dz1: number, wall: number, 
 // ---- the camps. Each has a fire, a storage chest and whatever suits the spot.
 const CHEST = 3403; // wm_storage_chest: every chest opens the same storage (worldgen/configs/camps.loc)
 const FIRE = 2732;
+const CAMP_SEAT = 3442; // wm_camp_seat (worldgen/configs/camps.loc)
 const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n: number) => {
     for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + 0.3;
@@ -1263,34 +1264,85 @@ const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n:
         if (!used[C + v[0] + x]?.[C + v[1] + z]) vp(v, x, z, Array.isArray(id) ? pick(id) : id, Math.floor(rand() * 4));
     }
 };
-{
-    // the hearth camp where you wake up: a fire ringed by stumps, a chest, a forge under the open sky
-    const v = BRACKENFORD;
-    vp(v, 0, 0, FIRE);
-    for (const [x, z] of [[-2, 0], [2, -1], [0, -2]] as P[]) vp(v, x, z, LM.stump, Math.floor(rand() * 4));
-    vp(v, 1, 2, CHEST, 2);
-    vpoi(v, 'bank', 1, 2, 'Storage chest');
-    vp(v, 3, 2, LM.logpile, 0);
-    vp(v, -1, 3, BLD.barrel);
-    vp(v, -7, -1, LOC.furnace, 0, 3, 3);
-    vp(v, -4, -1, LOC.anvil, 1);
-    vpoi(v, 'furnace', -6, 0, 'Furnace');
-    vpoi(v, 'anvil', -4, -1, 'Anvil');
-    // the craft corner: a spinning wheel, a potter's wheel and a clay oven under the trees
-    vp(v, 5, -3, LOC.spinningWheel, 3);
-    vp(v, 6, -5, LOC.pottersWheel);
-    vp(v, 4, -6, LOC.potteryOven, 0, 1, 2);
-    vpoi(v, 'craft', 5, -4, 'Craft corner');
-    // a pedlar who wanders the island and rests here: tools, needles and thread, and not much else
-    vn(v, -2, 4, NPC.shopkeeper);
-    vpoi(v, 'store', -2, 4, 'Pedlar');
+// trodden earth under the hearth camp, tile -> underlay (read by under() below)
+const campFloor = new Map<number, number>();
+const campLocs = new Set<object>(); // the camp's own things; anything else on its floor is cleared away before writing
+// The camp before its rework drew from the island's random stream (stump turns, flowers round the fire). Make the
+// same draws, against the old layout, so the rest of the island comes out exactly as before.
+const oldCampDraws = (v: P) => {
+    const taken = new Set<number>();
+    const mark = (dx: number, dz: number, w = 1, l = 1) => {
+        for (let i = 0; i < w; i++) for (let j = 0; j < l; j++) taken.add((dx + i) * 1000 + dz + j);
+    };
+    mark(0, 0);
+    for (const [x, z] of [[-2, 0], [2, -1], [0, -2]]) {
+        mark(x, z);
+        rand();
+    }
+    for (const [x, z] of [[1, 2], [3, 2], [-1, 3], [-4, -1], [5, -3], [6, -5]]) mark(x, z);
+    mark(-7, -1, 3, 3);
+    mark(4, -6, 1, 2);
     for (let i = 0; i < 14; i++) {
         const a = rand() * Math.PI * 2;
         const r = 5 + rand() * 3;
         const x = Math.round(Math.cos(a) * r);
         const z = Math.round(Math.sin(a) * r);
-        if (!used[C + v[0] + x][C + v[1] + z]) putLoc(C + v[0] + x, C + v[1] + z, pick([...DECOR.flowers, ...DECOR.ferns, ...DECOR.bushes]), Math.floor(rand() * 4));
+        if (used[C + v[0] + x][C + v[1] + z] || taken.has(x * 1000 + z)) continue;
+        pick([0]);
+        rand();
+        if (free(C + v[0] + x, C + v[1] + z)) mark(x, z);
     }
+};
+{
+    // the hearth camp where you wake up: a clearing of trodden earth round the fire, log seats, the chest and
+    // firewood to the north, a clay furnace and an anvil on a stump to the west, the potter's wheel, kiln and
+    // spinning wheel to the east. Models: tools/models/camp-models.mjs
+    const v = BRACKENFORD;
+    for (let dx = -11; dx <= 10; dx++)
+        for (let dz = -7; dz <= 8; dz++) {
+            const a = Math.atan2(dz, dx);
+            const d = Math.hypot(dx / 9, (dz - 0.5) / 5.5) * (1 + 0.12 * Math.sin(a * 3 + 1) + 0.06 * Math.sin(a * 7));
+            const x = C + v[0] + dx;
+            const z = C + v[1] + dz;
+            if (d < 0.8) campFloor.set(x * N + z, UNDER.mud);
+            else if (d < 1) campFloor.set(x * N + z, (dx * 7 + dz * 13) % 5 < 3 ? UNDER.muddygrass : UNDER.mud);
+        }
+    oldCampDraws(v);
+    const first = locs.length;
+    vp(v, 0, 0, FIRE);
+    vp(v, -2, 0, CAMP_SEAT, 1);
+    vp(v, 2, 0, CAMP_SEAT, 3);
+    vp(v, 0, -2, CAMP_SEAT, 0);
+    vp(v, 0, 3, CHEST, 2);
+    vpoi(v, 'bank', 0, 3, 'Storage chest');
+    vp(v, 2, 3, LM.logpile, 0);
+    vp(v, -1, 3, BLD.barrel);
+    // the forge: furnace mouth and anvil both face the fire
+    vp(v, -7, -1, LOC.furnace, 0, 2, 2);
+    vp(v, -4, -2, LOC.anvil, 0);
+    vp(v, -6, 2, BLD.crate);
+    vpoi(v, 'furnace', -6, 0, 'Furnace');
+    vpoi(v, 'anvil', -4, -2, 'Anvil');
+    // the craft corner
+    vp(v, 4, -2, LOC.spinningWheel, 3);
+    vp(v, 5, 0, LOC.pottersWheel);
+    vp(v, 5, 2, LOC.potteryOven);
+    vpoi(v, 'craft', 5, 0, 'Craft corner');
+    // a pedlar who wanders the island and rests here: tools, needles and thread, and not much else
+    vn(v, -2, 4, NPC.shopkeeper);
+    vpoi(v, 'store', -2, 4, 'Pedlar');
+    const crand = rng(SEED + 1);
+    for (let i = 0; i < 14; i++) {
+        const a = crand() * Math.PI * 2;
+        const r = 9 + crand() * 3; // round the edge of the clearing
+        const x = Math.round(Math.cos(a) * r);
+        const z = Math.round(Math.sin(a) * r);
+        if (!used[C + v[0] + x][C + v[1] + z]) {
+            const decor = [...DECOR.flowers, ...DECOR.ferns, ...DECOR.bushes];
+            putLoc(C + v[0] + x, C + v[1] + z, decor[Math.floor(crand() * decor.length)], Math.floor(crand() * 4));
+        }
+    }
+    for (const l of locs.slice(first)) campLocs.add(l);
     // a shore camp on Gullhaven bay, on the sand just above the tideline: a chest, old Tam who knows the waters, and the tanner
     let g: P = GULLHAVEN;
     let gd = Infinity;
@@ -2050,6 +2102,8 @@ const slope: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
     }
 }
 const under = (x: number, z: number) => {
+    const camp = campFloor.get(x * N + z);
+    if (camp !== undefined) return camp;
     const b = biome(x, z);
     const p = patchNoise(x, z);
     const m = moist[x][z];
@@ -2627,6 +2681,16 @@ const gateData: { area: number; obstacle: Obstacle; tiles: P[]; blockers: Blocke
 for (const f of fs.readdirSync(MAPS_DIR)) {
     const m = /^m(\d+)_(\d+)\.jm2$/.exec(f);
     if (m && +m[1] >= ORIGIN_MX && +m[1] < ORIGIN_MX + SQUARES && +m[2] >= ORIGIN_MZ && +m[2] < ORIGIN_MZ + SQUARES) fs.unlinkSync(path.join(MAPS_DIR, f));
+}
+
+// the hearth camp's clearing: trees and tufts that grew where the camp stands are cleared away
+for (let i = locs.length - 1; i >= 0; i--) {
+    const l = locs[i];
+    if (campLocs.has(l) || (l.level ?? 0) !== 0) continue;
+    const size = SIZE[l.id] ?? 1;
+    let onFloor = false;
+    for (let dx = 0; dx < size; dx++) for (let dz = 0; dz < size; dz++) if (campFloor.has((l.x + dx) * N + l.z + dz)) onFloor = true;
+    if (onFloor) locs.splice(i, 1);
 }
 
 for (let sx = 0; sx < SQUARES; sx++) {
