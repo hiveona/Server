@@ -33,7 +33,7 @@ if ($random < 3) {
 } else if ($random < 84) {
     obj_add(npc_coord, copper_ore, 1, ^lootdrop_duration);
 } else if ($random < 86) {
-    obj_add(npc_coord, bronze_med_helm, 1, ^lootdrop_duration);
+    obj_add(npc_coord, bronze_full_helm, 1, ^lootdrop_duration);
 } else if ($random < 87) {
     obj_add(npc_coord, knife, 1, ^lootdrop_duration);
 } else if ($random < 88) {

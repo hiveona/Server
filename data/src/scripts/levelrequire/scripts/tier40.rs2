@@ -4,7 +4,7 @@
 [opheld2,rune_axe] @levelrequire_attack(40, last_slot);
 [opheld2,rune_pickaxe] @levelrequire_attack(40, last_slot);
 [opheld2,rune_mace] @levelrequire_attack(40, last_slot);
-[opheld2,rune_sword] @levelrequire_attack(40, last_slot);
+[opheld2,rune_sword] @levelrequire_attack(50, last_slot);
 [opheld2,rune_scimitar] @levelrequire_attack(40, last_slot);
 [opheld2,rune_longsword] @levelrequire_attack(40, last_slot);
 [opheld2,rune_warhammer] @levelrequire_attack(40, last_slot);
@@ -14,13 +14,13 @@
 [opheld2,rune_2h_sword] @levelrequire_attack(40, last_slot);
 
 [opheld2,rune_med_helm] @levelrequire_defence(40, last_slot);
-[opheld2,rune_full_helm] @levelrequire_defence(40, last_slot);
+[opheld2,rune_full_helm] @levelrequire_defence(50, last_slot);
 [opheld2,rune_sq_shield] @levelrequire_defence(40, last_slot);
-[opheld2,rune_kiteshield] @levelrequire_defence(40, last_slot);
-[opheld2,rune_platelegs] @levelrequire_defence(40, last_slot);
+[opheld2,rune_kiteshield] @levelrequire_defence(50, last_slot);
+[opheld2,rune_platelegs] @levelrequire_defence(50, last_slot);
 [opheld2,rune_plateskirt] @levelrequire_defence(40, last_slot);
 [opheld2,rune_chainbody] @levelrequire_defence(40, last_slot);
-[opheld2,rune_platebody] @levelrequire_dragon_slayer_quest_defence(40, last_slot);
+[opheld2,rune_platebody] @levelrequire_defence(50, last_slot);
 
 [opheld2,rune_platebody_trim] @levelrequire_dragon_slayer_quest_defence(40, last_slot);
 [opheld2,rune_platelegs_trim] @levelrequire_defence(40, last_slot);

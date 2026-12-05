@@ -1,5 +1,5 @@
 [iron_platelegs]
-name=Iron platelegs
+name=Iron legs
 desc=These look pretty heavy.
 cost=280
 model=model_2582_obj
@@ -27,7 +27,7 @@ param=magicdefence,-4
 param=rangedefence,10
 
 [steel_platelegs]
-name=Steel platelegs
+name=Steel legs
 desc=These look pretty heavy.
 cost=1000
 model=model_2582_obj
@@ -52,7 +52,7 @@ param=magicdefence,-4
 param=rangedefence,16
 
 [mithril_platelegs]
-name=Mithril platelegs
+name=Mithril legs
 desc=These look pretty heavy.
 cost=2600
 model=model_2582_obj
@@ -80,7 +80,7 @@ param=magicdefence,-4
 param=rangedefence,22
 
 [adamant_platelegs]
-name=Adamant platelegs
+name=Adamant legs
 desc=These look pretty heavy.
 cost=6400
 model=model_2582_obj
@@ -108,7 +108,7 @@ param=magicdefence,-4
 param=rangedefence,31
 
 [bronze_platelegs]
-name=Bronze platelegs
+name=Bronze legs
 desc=These look pretty heavy.
 cost=80
 model=model_2582_obj
@@ -164,7 +164,7 @@ param=magicdefence,-4
 param=rangedefence,20
 
 [rune_platelegs]
-name=Rune platelegs
+name=Rune legs
 desc=These look pretty heavy.
 cost=64000
 model=model_2582_obj

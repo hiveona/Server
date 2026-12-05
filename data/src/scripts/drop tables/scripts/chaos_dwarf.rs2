@@ -11,9 +11,9 @@ def_int $random = random(128);
 if ($random < 2) {
     obj_add(npc_coord, steel_full_helm, 1, ^lootdrop_duration);
 } else if ($random < 3) {
-    obj_add(npc_coord, mithril_longsword, 1, ^lootdrop_duration);
+    obj_add(npc_coord, mithril_sword, 1, ^lootdrop_duration);
 } else if ($random < 4) {
-    obj_add(npc_coord, mithril_sq_shield, 1, ^lootdrop_duration);
+    obj_add(npc_coord, mithril_kiteshield, 1, ^lootdrop_duration);
 } else if ($random < 8) {
     obj_add(npc_coord, lawrune, 3, ^lootdrop_duration);
 } else if ($random < 11) {

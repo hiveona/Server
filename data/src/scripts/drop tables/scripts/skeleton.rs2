@@ -46,7 +46,7 @@ if ($random < 7) {
 } else if ($random < 99) {
     obj_add(npc_coord, coins, 48, ^lootdrop_duration);
 } else if ($random < 105) {
-    obj_add(npc_coord, iron_dagger, 1, ^lootdrop_duration);
+    obj_add(npc_coord, iron_sword, 1, ^lootdrop_duration);
 } else if ($random < 107) {
     obj_add(npc_coord, fire_talisman, 1, ^lootdrop_duration);
 } else if ($random < 108) {
@@ -71,13 +71,13 @@ obj_add(npc_coord, npc_param(death_drop), 1, ^lootdrop_duration);
 def_int $random = random(128);
 
 if ($random < 6) {
-    obj_add(npc_coord, iron_med_helm, 1, ^lootdrop_duration);
+    obj_add(npc_coord, iron_full_helm, 1, ^lootdrop_duration);
 } else if ($random < 10) {
     obj_add(npc_coord, iron_sword, 1, ^lootdrop_duration);
 } else if ($random < 12) {
     obj_add(npc_coord, iron_axe, 1, ^lootdrop_duration);
 } else if ($random < 13) {
-    obj_add(npc_coord, iron_scimitar, 1, ^lootdrop_duration);
+    obj_add(npc_coord, iron_sword, 1, ^lootdrop_duration);
 } else if ($random < 16) {
     obj_add(npc_coord, airrune, 15, ^lootdrop_duration);
 } else if ($random < 19) {

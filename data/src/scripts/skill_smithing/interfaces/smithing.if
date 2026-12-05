@@ -704,15 +704,15 @@ graphic=steelborder2,0
 
 [com_88]
 type=text
-x=116
-y=191
-width=80
+x=17
+y=114
+width=112
 height=14
 script1op1=pushvar,modified_smith
-script1=gt,9
+script1=gt,2
 center=yes
 font=p12
-text=Warhammer
+text=Sword
 activecolour=0xFFFFFF
 
 [com_89]
@@ -730,65 +730,64 @@ overcolour=0xFFFFFF
 
 [com_90]
 type=text
-x=18
-y=141
-width=80
+x=17
+y=222
+width=112
+height=14
+script1op1=pushvar,modified_smith
+script1=gt,0
+center=yes
+font=p12
+text=Axe
+activecolour=0xFFFFFF
+
+[com_91]
+type=text
+x=139
+y=114
+width=112
 height=14
 script1op1=pushvar,modified_smith
 script1=gt,4
 center=yes
 font=p12
-text=Sword
-activecolour=0xFFFFFF
-
-[com_91]
-type=text
-x=18
-y=241
-width=80
-height=14
-script1op1=pushvar,modified_smith
-script1=gt,6
-center=yes
-font=p12
-text=Long sword
+text=Helm
 activecolour=0xFFFFFF
 
 [com_92]
 type=text
-x=18
-y=191
-width=80
+x=139
+y=222
+width=112
 height=14
 script1op1=pushvar,modified_smith
-script1=gt,5
+script1=gt,7
 center=yes
 font=p12
-text=Scimitar
+text=Shield
 activecolour=0xFFFFFF
 
 [com_93]
 type=text
-x=18
-y=291
-width=80
+x=261
+y=114
+width=112
 height=14
 script1op1=pushvar,modified_smith
-script1=gt,14
+script1=gt,10
 center=yes
 font=p12
-text=2 hand sword
+text=Legs
 activecolour=0xFFFFFF
 
 [com_94]
 type=text
-x=73
-y=219
-width=34
+x=93
+y=80
+width=40
 height=14
 script1op1=pushvar,smithbars
 script1=gt,1
-center=yes
 font=p12
 shadowed=yes
 text=2bars
@@ -797,58 +796,59 @@ activecolour=0x00C000
 
 [com_95]
 type=text
-x=73
-y=269
-width=33
+x=93
+y=188
+width=40
 height=14
 script1op1=pushvar,smithbars
-script1=gt,2
+script1=gt,0
 font=p12
 shadowed=yes
-text=3bars
+text=1bar
 colour=0xC00000
 activecolour=0x00C000
 
 [com_96]
 type=text
-x=116
-y=91
-width=80
+x=261
+y=222
+width=112
 height=14
 script1op1=pushvar,modified_smith
-script1=gt,1
+script1=gt,13
 center=yes
 font=p12
-text=Axe
+text=Body
 activecolour=0xFFFFFF
 
 [com_97]
 type=text
-x=116
-y=241
-width=80
+x=383
+y=114
+width=112
 height=14
 script1op1=pushvar,modified_smith
-script1=gt,10
+script1=gt,3
 center=yes
 font=p12
-text=Battle axe
+text=Pickaxe
 activecolour=0xFFFFFF
 
 [com_98]
 type=text
-x=116
-y=141
-width=80
+x=383
+y=222
+width=112
 height=14
 script1op1=pushvar,modified_smith
-script1=gt,2
+script1=gt,5
 center=yes
 font=p12
-text=Mace
+text=Arrowheads
 activecolour=0xFFFFFF
 
 [com_99]
+layer=other_layer
 type=text
 x=18
 y=91
@@ -863,15 +863,15 @@ activecolour=0xFFFFFF
 
 [com_100]
 type=text
-x=171
-y=219
-width=33
+x=215
+y=80
+width=40
 height=14
 script1op1=pushvar,smithbars
-script1=gt,2
+script1=gt,1
 font=p12
 shadowed=yes
-text=3bars
+text=2bars
 colour=0xC00000
 activecolour=0x00C000
 
@@ -881,6 +881,7 @@ x=410
 y=209
 width=80
 height=46
+hide=yes
 
 [com_102]
 layer=other_layer
@@ -913,6 +914,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_104]
+layer=other_layer
 type=text
 x=214
 y=91
@@ -926,6 +928,7 @@ text=Chain body
 activecolour=0xFFFFFF
 
 [com_105]
+layer=other_layer
 type=text
 x=214
 y=141
@@ -939,6 +942,7 @@ text=Plate legs
 activecolour=0xFFFFFF
 
 [com_106]
+layer=other_layer
 type=text
 x=214
 y=191
@@ -952,6 +956,7 @@ text=Plate skirt
 activecolour=0xFFFFFF
 
 [com_107]
+layer=other_layer
 type=text
 x=214
 y=241
@@ -965,6 +970,7 @@ text=Plate body
 activecolour=0xFFFFFF
 
 [com_108]
+layer=other_layer
 type=text
 x=312
 y=91
@@ -978,6 +984,7 @@ text=Medium helm
 activecolour=0xFFFFFF
 
 [com_109]
+layer=other_layer
 type=text
 x=312
 y=141
@@ -991,6 +998,7 @@ text=Full helm
 activecolour=0xFFFFFF
 
 [com_110]
+layer=other_layer
 type=text
 x=312
 y=191
@@ -1004,6 +1012,7 @@ text=Square shield
 activecolour=0xFFFFFF
 
 [com_111]
+layer=other_layer
 type=text
 x=312
 y=241
@@ -1017,6 +1026,7 @@ text=Kite shield
 activecolour=0xFFFFFF
 
 [com_112]
+layer=other_layer
 type=text
 x=406
 y=191
@@ -1030,6 +1040,7 @@ text=Throwing knives
 activecolour=0xFFFFFF
 
 [com_113]
+layer=other_layer
 type=text
 x=410
 y=91
@@ -1045,6 +1056,7 @@ text=Dart tips
 activecolour=0xFFFFFF
 
 [com_114]
+layer=other_layer
 type=text
 x=410
 y=141
@@ -1059,9 +1071,9 @@ activecolour=0xFFFFFF
 
 [com_115]
 type=text
-x=269
-y=69
-width=33
+x=215
+y=188
+width=40
 height=14
 script1op1=pushvar,smithbars
 script1=gt,2
@@ -1073,9 +1085,9 @@ activecolour=0x00C000
 
 [com_116]
 type=text
-x=269
-y=119
-width=33
+x=337
+y=80
+width=40
 height=14
 script1op1=pushvar,smithbars
 script1=gt,2
@@ -1087,23 +1099,9 @@ activecolour=0x00C000
 
 [com_117]
 type=text
-x=269
-y=169
-width=33
-height=14
-script1op1=pushvar,smithbars
-script1=gt,2
-font=p12
-shadowed=yes
-text=3bars
-colour=0xC00000
-activecolour=0x00C000
-
-[com_118]
-type=text
-x=269
-y=219
-width=33
+x=337
+y=188
+width=40
 height=14
 script1op1=pushvar,smithbars
 script1=gt,4
@@ -1113,22 +1111,36 @@ text=5bars
 colour=0xC00000
 activecolour=0x00C000
 
-[com_119]
+[com_118]
 type=text
-x=367
-y=119
-width=34
+x=459
+y=80
+width=40
 height=14
 script1op1=pushvar,smithbars
 script1=gt,1
-center=yes
 font=p12
 shadowed=yes
 text=2bars
 colour=0xC00000
 activecolour=0x00C000
 
+[com_119]
+type=text
+x=459
+y=188
+width=40
+height=14
+script1op1=pushvar,smithbars
+script1=gt,0
+font=p12
+shadowed=yes
+text=1bar
+colour=0xC00000
+activecolour=0x00C000
+
 [com_120]
+layer=other_layer
 type=text
 x=367
 y=169
@@ -1144,6 +1156,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_121]
+layer=other_layer
 type=text
 x=367
 y=219
@@ -1158,6 +1171,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_122]
+layer=other_layer
 type=text
 x=73
 y=169
@@ -1185,6 +1199,7 @@ text=What would you like to make?
 colour=0xFFFF00
 
 [com_124]
+layer=other_layer
 type=text
 x=171
 y=169
@@ -1200,49 +1215,50 @@ activecolour=0x00C000
 
 [column1]
 type=inv
-x=42
-y=60
+x=57
+y=78
 width=1
-height=5
-margin=66,18
+height=2
+margin=0,76
 option1=Make
 option2=Make 5
 option3=Make 10
 
 [column2]
 type=inv
-x=140
-y=60
+x=179
+y=78
 width=1
-height=5
-margin=66,18
+height=2
+margin=0,76
 option1=Make
 option2=Make 5
 option3=Make 10
 
 [column3]
 type=inv
-x=238
-y=60
+x=301
+y=78
 width=1
-height=5
-margin=66,18
+height=2
+margin=0,76
 option1=Make
 option2=Make 5
 option3=Make 10
 
 [column4]
 type=inv
-x=336
-y=60
+x=423
+y=78
 width=1
-height=5
-margin=66,18
+height=2
+margin=0,76
 option1=Make
 option2=Make 5
 option3=Make 10
 
 [column5]
+layer=stud_layer
 type=inv
 x=434
 y=60
@@ -1254,6 +1270,7 @@ option2=Make 5 sets
 option3=Make 10 sets
 
 [com_130]
+layer=other_layer
 type=text
 x=73
 y=119
@@ -1269,6 +1286,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_131]
+layer=other_layer
 type=text
 x=73
 y=69
@@ -1284,6 +1302,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_132]
+layer=other_layer
 type=text
 x=171
 y=69
@@ -1299,6 +1318,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_133]
+layer=other_layer
 type=text
 x=367
 y=69
@@ -1314,6 +1334,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_134]
+layer=other_layer
 type=text
 x=465
 y=69
@@ -1329,6 +1350,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_135]
+layer=other_layer
 type=text
 x=171
 y=119
@@ -1344,6 +1366,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_136]
+layer=other_layer
 type=text
 x=465
 y=119
@@ -1359,6 +1382,7 @@ colour=0xC00000
 activecolour=0x00C000
 
 [com_137]
+layer=other_layer
 type=text
 x=465
 y=169
@@ -1379,6 +1403,7 @@ x=410
 y=259
 width=80
 height=46
+hide=yes
 
 [com_139]
 layer=stud_layer

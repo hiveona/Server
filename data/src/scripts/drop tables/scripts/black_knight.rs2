@@ -18,7 +18,7 @@ if ($random < 4) {
 } else if ($random < 6) {
     obj_add(npc_coord, iron_full_helm, 1, ^lootdrop_duration);
 } else if ($random < 7) {
-    obj_add(npc_coord, steel_mace, 1, ^lootdrop_duration);
+    obj_add(npc_coord, steel_sword, 1, ^lootdrop_duration);
 } else if ($random < 11) {
     obj_add(npc_coord, mithril_arrow, 3, ^lootdrop_duration);
 } else if ($random < 14) {

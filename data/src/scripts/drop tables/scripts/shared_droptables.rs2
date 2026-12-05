@@ -94,13 +94,13 @@ if ($random < 3) {
 } else if ($random < 13) {
     return (steel_arrow, 150);
 } else if ($random < 16) {
-    return (rune_2h_sword, 1);
+    return (rune_sword, 1);
 } else if ($random < 19) {
-    return (rune_battleaxe, 1);
+    return (rune_sword, 1);
 } else if ($random < 21) {
-    return (rune_sq_shield, 1);
+    return (rune_kiteshield, 1);
 } else if ($random < 22) {
-    return (dragon_med_helm, 1);
+    return (rune_full_helm, 1);
 } else if ($random < 23) {
     return (rune_kiteshield, 1);
 } else if ($random < 44) {
@@ -125,9 +125,9 @@ if ($random < 3) {
 [proc,megararetable]()(namedobj, int)
 def_int $random = random(128);
 def_namedobj $drop = null;
-if ($random < 8) { $drop = rune_spear; }
-else if ($random < 12) { $drop = dragonshield_a; }
-else if ($random < 15) { $drop = dragon_spear; }
+if ($random < 8) { $drop = rune_sword; }
+else if ($random < 12) { $drop = rune_kiteshield; }
+else if ($random < 15) { $drop = rune_sword; }
 if ($drop ! null) {
     session_log(^log_adventure, "Defeated a <npc_name> and received a <oc_name($drop)>!");
     return ($drop, 1);

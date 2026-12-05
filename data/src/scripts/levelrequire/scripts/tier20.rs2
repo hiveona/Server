@@ -4,7 +4,7 @@
 [opheld2,mithril_axe] @levelrequire_attack(20, last_slot);
 [opheld2,mithril_pickaxe] @levelrequire_attack(20, last_slot);
 [opheld2,mithril_mace] @levelrequire_attack(20, last_slot);
-[opheld2,mithril_sword] @levelrequire_attack(20, last_slot);
+[opheld2,mithril_sword] @levelrequire_attack(30, last_slot);
 [opheld2,mithril_scimitar] @levelrequire_attack(20, last_slot);
 [opheld2,mithril_longsword] @levelrequire_attack(20, last_slot);
 [opheld2,mithril_warhammer] @levelrequire_attack(20, last_slot);
@@ -15,13 +15,13 @@
 [opheld2,excalibur] @levelrequire_attack(20, last_slot);
 
 [opheld2,mithril_med_helm] @levelrequire_defence(20, last_slot);
-[opheld2,mithril_full_helm] @levelrequire_defence(20, last_slot);
+[opheld2,mithril_full_helm] @levelrequire_defence(30, last_slot);
 [opheld2,mithril_sq_shield] @levelrequire_defence(20, last_slot);
-[opheld2,mithril_kiteshield] @levelrequire_defence(20, last_slot);
-[opheld2,mithril_platelegs] @levelrequire_defence(20, last_slot);
+[opheld2,mithril_kiteshield] @levelrequire_defence(30, last_slot);
+[opheld2,mithril_platelegs] @levelrequire_defence(30, last_slot);
 [opheld2,mithril_plateskirt] @levelrequire_defence(20, last_slot);
 [opheld2,mithril_chainbody] @levelrequire_defence(20, last_slot);
-[opheld2,mithril_platebody] @levelrequire_defence(20, last_slot);
+[opheld2,mithril_platebody] @levelrequire_defence(30, last_slot);
 
 // Ranged
 [opheld2,willow_longbow] @levelrequire_ranged(20, last_slot);

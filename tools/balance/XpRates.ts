@@ -96,9 +96,9 @@ const cases: Case[] = [
         ]
     },
     // combat
-    { name: 'Melee 30, cows', script: 'Fight:Cow', stat: S.ATTACK, levels: { ATTACK: 30, DEFENCE: 30 }, worn: ['mithril_scimitar'] },
-    { name: 'Melee 60, hill giants', script: 'Fight:Hill Giant', stat: S.ATTACK, levels: { ATTACK: 60, DEFENCE: 60 }, worn: ['rune_scimitar'] },
-    { name: 'Melee 30, goblins', script: 'Fight:Goblin', stat: S.ATTACK, levels: { ATTACK: 30, DEFENCE: 30 }, worn: ['mithril_scimitar'] }
+    { name: 'Melee 30, cows', script: 'Fight:Cow', stat: S.ATTACK, levels: { ATTACK: 30, DEFENCE: 30 }, worn: ['mithril_sword'] },
+    { name: 'Melee 60, hill giants', script: 'Fight:Hill Giant', stat: S.ATTACK, levels: { ATTACK: 60, DEFENCE: 60 }, worn: ['rune_sword'] },
+    { name: 'Melee 30, goblins', script: 'Fight:Goblin', stat: S.ATTACK, levels: { ATTACK: 30, DEFENCE: 30 }, worn: ['mithril_sword'] }
 ];
 
 function setLevel(p: any, stat: number, level: number) {

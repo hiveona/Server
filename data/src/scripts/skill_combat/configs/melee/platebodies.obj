@@ -1,5 +1,5 @@
 [iron_platebody]
-name=Iron platebody
+name=Iron body
 desc=Provides excellent protection.
 cost=560
 model=model_2605_obj
@@ -31,7 +31,7 @@ param=magicdefence,-6
 param=rangedefence,20
 
 [bronze_platebody]
-name=Bronze platebody
+name=Bronze body
 desc=Provides excellent protection.
 cost=160
 model=model_2605_obj
@@ -62,7 +62,7 @@ param=magicdefence,-6
 param=rangedefence,14
 
 [steel_platebody]
-name=Steel platebody
+name=Steel body
 desc=Provides excellent protection.
 cost=2000
 model=model_2605_obj
@@ -90,7 +90,7 @@ param=magicdefence,-6
 param=rangedefence,31
 
 [mithril_platebody]
-name=Mithril platebody
+name=Mithril body
 desc=Provides excellent protection.
 cost=5200
 model=model_2605_obj
@@ -121,7 +121,7 @@ param=magicdefence,-6
 param=rangedefence,44
 
 [adamant_platebody]
-name=Adamant platebody
+name=Adamant body
 desc=Provides excellent protection.
 cost=12800
 model=model_2605_obj
@@ -183,7 +183,7 @@ param=magicdefence,-6
 param=rangedefence,40
 
 [rune_platebody]
-name=Rune platebody
+name=Rune body
 cost=65000
 model=model_2605_obj
 recol1s=6342

@@ -1,5 +1,5 @@
 [iron_full_helm]
-name=Iron full helm
+name=Iron helm
 desc=A full face helmet.
 cost=154
 model=model_2813_obj
@@ -32,7 +32,7 @@ param=magicdefence,-1
 param=rangedefence,6
 
 [bronze_full_helm]
-name=Bronze full helm
+name=Bronze helm
 desc=A full face helmet.
 cost=44
 model=model_2813_obj
@@ -64,7 +64,7 @@ param=magicdefence,-1
 param=rangedefence,4
 
 [steel_full_helm]
-name=Steel full helm
+name=Steel helm
 desc=A full face helmet.
 cost=550
 model=model_2813_obj
@@ -94,7 +94,7 @@ param=magicdefence,-1
 param=rangedefence,9
 
 [mithril_full_helm]
-name=Mithril full helm
+name=Mithril helm
 desc=A full face helmet.
 cost=1430
 model=model_2813_obj
@@ -126,7 +126,7 @@ param=magicdefence,-1
 param=rangedefence,13
 
 [adamant_full_helm]
-name=Adamant full helm
+name=Adamant helm
 desc=A full face helmet.
 cost=3520
 model=model_2813_obj
@@ -158,7 +158,7 @@ param=magicdefence,-1
 param=rangedefence,19
 
 [rune_full_helm]
-name=Rune full helm
+name=Rune helm
 desc=A full face helmet.
 cost=35200
 model=model_2813_obj
