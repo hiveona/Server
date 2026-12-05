@@ -58,7 +58,7 @@
     window.singlePlayerBot = cmd => ready && world.postMessage({ type: 'bot', cmd });
     // several characters in the same world (web/party.js)
     window.singlePlayerParty = cmd => ready && world.postMessage({ type: 'party', cmd });
-    // fog of war over the map (web/hud.js)
+    // locked areas and party on the maps (web/hud.js)
     window.singlePlayerFog = cmd => ready && world.postMessage({ type: 'fog', cmd });
     // island projects and the upgrade board (web/hud.js, Menu > Island)
     window.singlePlayerIsland = cmd => ready && world.postMessage({ type: 'island', cmd });
