@@ -48,7 +48,7 @@ From the page: `window.gameClient` (the client), `window.singlePlayerBot(cmd)`, 
 | Items | `*.obj` configs next to the skill/feature that uses them; icons are drawn from 3D models in `data/src/models/obj/` |
 | Name -> id tables | `data/src/pack/*.pack` (and `*.order`). **New config names must be added here by hand** or the compiler says "could not be resolved" |
 | Island generator (terrain, the 10 areas and their gates, camps, map symbols, skill spots) | `tools/worldgen/Generate.ts` -> `data/src/maps/m2*_3*.jm2`, `worldgen.constant`, `web/worldmap/island.{png,json}` |
-| Model generators (logs, fish, herbs icons) | `tools/models/*.mjs` |
+| Model generators (logs, fish, herbs icons, ranged/magic gear tiers: `gear-models.mjs`, worn models keep animation labels via `ob2.mjs`) | `tools/models/*.mjs` |
 | Engine (TypeScript) | `src/engine/` (`World.ts` main loop, `entity/Player.ts`, `script/` RuneScript runtime and opcodes) |
 | Areas and island projects (what opens each area, gates, the upgrade board) | `AREAS` in `tools/worldgen/Generate.ts` (layout) -> `src/engine/IslandData.ts`; `src/engine/Island.ts` (projects, blocking gates); `src/engine/Fog.ts` (greyed on the map) |
 | Bots / auto-play, Tasks list | `src/engine/AutoPlay.ts` (+ `AutoPlayRecipes.ts`, `AutoPlayKnowledge.ts`, `AutoPlayRoute.ts`); page side `web/bot.js` |

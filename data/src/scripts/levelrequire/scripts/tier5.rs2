@@ -23,7 +23,7 @@
 [opheld2,steel_platebody] @levelrequire_defence(20, last_slot);
 
 // Ranged
-[opheld2,oak_shortbow] @levelrequire_ranged(5, last_slot);
+[opheld2,oak_shortbow] @levelrequire_ranged(10, last_slot);
 [opheld2,oak_longbow] @levelrequire_ranged(5, last_slot);
 
 [opheld2,steel_dart] @levelrequire_ranged(5, last_slot);

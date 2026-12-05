@@ -2,7 +2,7 @@
 table=fletching_table
 data=item,unstrung_shortbow
 data=product,shortbow,1
-data=level,5
+data=level,1
 data=experience,50
 
 [stringing_normal_longbow]
@@ -16,7 +16,7 @@ data=experience,100
 table=fletching_table
 data=item,unstrung_oak_shortbow
 data=product,oak_shortbow,1
-data=level,20
+data=level,15
 data=experience,165
 
 [stringing_oak_longbow]
@@ -30,7 +30,7 @@ data=experience,250
 table=fletching_table
 data=item,unstrung_willow_shortbow
 data=product,willow_shortbow,1
-data=level,35
+data=level,30
 data=experience,332
 
 [stringing_willow_longbow]
@@ -58,7 +58,7 @@ data=experience,582
 table=fletching_table
 data=item,unstrung_yew_shortbow
 data=product,yew_shortbow,1
-data=level,65
+data=level,70
 data=experience,675
 
 [stringing_yew_longbow]
@@ -72,7 +72,7 @@ data=experience,750
 table=fletching_table
 data=item,unstrung_magic_shortbow
 data=product,magic_shortbow,1
-data=level,80
+data=level,85
 data=experience,832
 
 [stringing_magic_longbow]

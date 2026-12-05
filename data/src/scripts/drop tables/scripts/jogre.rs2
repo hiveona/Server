@@ -27,7 +27,7 @@ if ($random < 30) {
 } else if ($random < 48) {
     obj_add(npc_coord, naturerune, 5, ^lootdrop_duration);
 } else if ($random < 50) {
-    obj_add(npc_coord, steel_javelin, 5, ^lootdrop_duration);
+    obj_add(npc_coord, steel_arrow, 5, ^lootdrop_duration);
 } else if ($random < 56) {
     obj_add(npc_coord, ~randomherb, ^lootdrop_duration);
 } else if ($random < 64) {

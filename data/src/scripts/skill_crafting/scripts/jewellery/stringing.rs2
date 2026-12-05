@@ -1,6 +1,8 @@
 [opheldu,ball_of_wool]
 switch_obj (last_useitem)
 {
+    case needle : @wm_gear_menu(ball_of_wool);
+    case wm_frost_scale : @wm_weave(ball_of_wool, wm_frost_scale, wm_frostweave, 50, 300);
     case unstrung_gold_amulet, unstrung_sapphire_amulet, unstrung_emerald_amulet, unstrung_ruby_amulet, unstrung_diamond_amulet, nostringstar : @string_amulet(last_useslot);
     case nostringsnake, unstrung_dragonstone_amulet :
         if (map_members = ^false) {

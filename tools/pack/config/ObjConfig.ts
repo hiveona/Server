@@ -7,6 +7,9 @@ import { CategoryPack, ModelPack, ObjPack, SeqPack } from '#tools/pack/PackFile.
 import { ParamValue, ConfigValue, ConfigLine, PackedData, isConfigBoolean, getConfigBoolean, packStepError } from '#tools/pack/config/PackShared.js';
 import { lookupParamValue } from '#tools/pack/config/ParamConfig.js';
 
+// marks a recol value given as hsl:<n> (a raw model colour) rather than RGB15
+const HSL_RAW = 0x10000;
+
 export function parseObjConfig(key: string, value: string): ConfigValue | null | undefined {
     // prettier-ignore
     const stringKeys = [
@@ -73,6 +76,10 @@ export function parseObjConfig(key: string, value: string): ConfigValue | null |
             return null;
         }
 
+        // "hsl:<n>" gives a model colour as it is (HSL16), for colours no RGB15 value converts to exactly
+        if (value.startsWith('hsl:')) {
+            return HSL_RAW | (parseInt(value.slice(4)) & 0xffff);
+        }
         return parseInt(value);
     } else if (key === 'code10') {
         const index = SeqPack.getByName(value);
@@ -396,7 +403,11 @@ export function packObjConfigs(configs: Map<string, ConfigLine[]>): { client: Pa
                 client.p1(recol_s.length);
 
                 for (let k = 0; k < recol_s.length; k++) {
-                    if (recol_s[k] >= 100 || recol_d[k] >= 100) {
+                    if (recol_s[k] >= HSL_RAW || recol_d[k] >= HSL_RAW) {
+                        const raw = (v: number) => (v >= HSL_RAW ? v & 0xffff : ColorConversion.rgb15toHsl16(v));
+                        client.p2(raw(recol_s[k]));
+                        client.p2(raw(recol_d[k]));
+                    } else if (recol_s[k] >= 100 || recol_d[k] >= 100) {
                         client.p2(ColorConversion.rgb15toHsl16(recol_s[k]));
                         client.p2(ColorConversion.rgb15toHsl16(recol_d[k]));
                     } else {

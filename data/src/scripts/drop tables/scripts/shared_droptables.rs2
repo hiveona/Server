@@ -53,7 +53,7 @@ if ($random < 32) {
     return (uncut_diamond, 1);
 } else if ($random < 59) {
     if (map_members = ^true) {
-        return (rune_javelin, 5);
+        return (rune_arrow, 5);
     }
 } else if ($random < 60) {
     if (map_members = ^true) {
@@ -84,7 +84,7 @@ $random = random(128);
 if ($random < 3) {
     return (naturerune, 67);
 } else if ($random < 5) {
-    return (adamant_javelin, 20);
+    return (adamant_arrow, 20);
 } else if ($random < 7) {
     return (deathrune, 45);
 } else if ($random < 9) {

@@ -185,6 +185,9 @@ mes("Frost creeps over the stones. You soak <~wm_stones($count, "frost")>.");
 
 // verdant: plain runestones used on manaleaf
 [opheldu,wm_manaleaf]
+if (last_useitem = wm_moss_fibre) {
+    @wm_weave(wm_moss_fibre, wm_manaleaf, wm_manaweave, 70, 500);
+}
 if (last_useitem ! wm_rune_plain) {
     ~displaymessage(^dm_default);
     return;
@@ -212,14 +215,15 @@ if ($count = 1) {
 return("<tostring($count)> <$kind> runestones");
 
 // ================================================================ staffs: a cut gem on logs, with a knife in the bag
-[opheldu,sapphire] @wm_make_staff(sapphire, oak_logs, wm_staff_sapphire, 10, 250);
-[opheldu,emerald] @wm_make_staff(emerald, willow_logs, wm_staff_emerald, 25, 450);
-[opheldu,ruby] @wm_make_staff(ruby, maple_logs, wm_staff_ruby, 40, 700);
-[opheldu,diamond] @wm_make_staff(diamond, yew_logs, wm_staff_diamond, 55, 1000);
-[opheldu,dragonstone] @wm_make_staff(dragonstone, magic_logs, wm_staff_dragonstone, 70, 1500);
+[opheldu,wm_rune_plain] @wm_make_staff(wm_rune_plain, logs, wm_staff_plain, 1, 100);
+[opheldu,sapphire] @wm_make_staff(sapphire, oak_logs, wm_staff_sapphire, 15, 250);
+[opheldu,emerald] @wm_make_staff(emerald, willow_logs, wm_staff_emerald, 30, 450);
+[opheldu,ruby] @wm_make_staff(ruby, maple_logs, wm_staff_ruby, 50, 700);
+[opheldu,diamond] @wm_make_staff(diamond, yew_logs, wm_staff_diamond, 70, 1000);
+[opheldu,dragonstone] @wm_make_staff(dragonstone, magic_logs, wm_staff_dragonstone, 85, 1500);
 
 [label,wm_make_staff](namedobj $gem, namedobj $logs, namedobj $staff, int $level, int $xp)
-if (last_useitem ! $logs) {
+if (last_useitem ! $logs & last_item ! $logs) {
     if (oc_category(last_useitem) = category_22) {
         mes("<oc_name($gem)> staffs are made from <lowercase(oc_name($logs))>.");
         return;
@@ -248,36 +252,10 @@ stat_advance(crafting, $xp);
 mes("You shape the logs and set the <lowercase(oc_name($gem))> in the head. You make <~add_article(lowercase(oc_name($staff)))>.");
 
 // the Magic level to wield each staff
-[opheld2,wm_staff_sapphire] @levelrequire_magic(1, last_slot);
+[opheld2,wm_staff_sapphire] @levelrequire_magic(10, last_slot);
 [opheld2,wm_staff_emerald] @levelrequire_magic(20, last_slot);
-[opheld2,wm_staff_ruby] @levelrequire_magic(35, last_slot);
-[opheld2,wm_staff_diamond] @levelrequire_magic(50, last_slot);
-[opheld2,wm_staff_dragonstone] @levelrequire_magic(65, last_slot);
+[opheld2,wm_staff_ruby] @levelrequire_magic(30, last_slot);
+[opheld2,wm_staff_diamond] @levelrequire_magic(40, last_slot);
+[opheld2,wm_staff_dragonstone] @levelrequire_magic(50, last_slot);
 
-// ================================================================ linen robes: a needle on flax
-[label,wm_sew_linen]
-def_int $choice = ~p_choice3("Linen hood (2 flax, Crafting 8)", 1, "Linen robe bottom (4 flax, Crafting 14)", 2, "Linen robe top (6 flax, Crafting 20)", 3);
-switch_int ($choice) {
-    case 1 : @wm_sew(wm_linen_hood, 2, 8, 200);
-    case 2 : @wm_sew(wm_linen_bottom, 4, 14, 400);
-    case 3 : @wm_sew(wm_linen_top, 6, 20, 600);
-}
-
-[label,wm_sew](namedobj $robe, int $flax, int $level, int $xp)
-if (stat(crafting) < $level) {
-    ~mesbox("You need a Crafting level of <tostring($level)> to sew <~add_article(lowercase(oc_name($robe)))>.");
-    return;
-}
-if (inv_total(inv, flax) < $flax) {
-    ~mesbox("You need <tostring($flax)> flax to sew <~add_article(lowercase(oc_name($robe)))>.");
-    return;
-}
-anim(human_pickuptable, 0);
-p_delay(2);
-if (inv_total(inv, flax) < $flax) {
-    return;
-}
-inv_del(inv, flax, $flax);
-inv_add(inv, $robe, 1);
-stat_advance(crafting, $xp);
-mes("You sew <~add_article(lowercase(oc_name($robe)))>.");
+// linen robes and the other cloth tiers are sewn in skill_crafting/scripts/leather/wm_gear.rs2

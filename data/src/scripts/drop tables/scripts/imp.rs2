@@ -18,7 +18,7 @@ if ($random < 5) {
 } else if ($random < 20) {
     obj_add(npc_coord, yellow_bead, 1, ^lootdrop_duration);
 } else if ($random < 28) {
-    obj_add(npc_coord, bolt, 1, ^lootdrop_duration);
+    obj_add(npc_coord, bronze_arrow, 1, ^lootdrop_duration);
 } else if ($random < 36) {
     obj_add(npc_coord, bluewizhat, 1, ^lootdrop_duration);
 } else if ($random < 41) {

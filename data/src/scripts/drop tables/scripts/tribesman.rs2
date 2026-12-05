@@ -13,15 +13,15 @@ def_int $random = random(138);
 if ($random < 7){
     obj_add(npc_coord, bronze_sword, 1, ^lootdrop_duration);
 } else if ($random < 10) {
-    obj_add(npc_coord, steel_javelin, 10, ^lootdrop_duration);
+    obj_add(npc_coord, steel_arrow, 10, ^lootdrop_duration);
 } else if ($random < 12) {
-    obj_add(npc_coord, poison_bolt, 4, ^lootdrop_duration);
+    obj_add(npc_coord, bronze_arrow, 4, ^lootdrop_duration);
 } else if ($random < 14) {
     obj_add(npc_coord, iron_sword, 1, ^lootdrop_duration);
 } else if ($random < 16) {
     obj_add(npc_coord, steel_arrow_p, 5, ^lootdrop_duration);
 } else if ($random < 18) {
-    obj_add(npc_coord, mithril_javelin, 10, ^lootdrop_duration);
+    obj_add(npc_coord, mithril_arrow, 10, ^lootdrop_duration);
 } else if ($random < 19) {
     obj_add(npc_coord, mithril_sword, 1, ^lootdrop_duration);
 } else if ($random < 24) {
