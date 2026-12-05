@@ -1,6 +1,6 @@
 import InvType from '#/cache/config/InvType.js';
 import { isClientConnected, NetworkPlayer } from '#/engine/entity/NetworkPlayer.js';
-import Player from '#/engine/entity/Player.js';
+import Player, { getExpByLevel, getLevelByExp } from '#/engine/entity/Player.js';
 import World from '#/engine/World.js';
 import AutoPlay from '#/engine/AutoPlay.js';
 import Island from '#/engine/Island.js';
@@ -81,6 +81,10 @@ export type PartyMember = {
     phase: string | null;
     stopped: string | null;
     resume: string | null; // the script to start again when the game is reopened
+    stat: number; // the skill its script trains (-1: none)
+    level: number; // that skill's level
+    pct: number; // 0-100 of the way to the next level
+    bag: number; // bag slots in use, of 28
 };
 
 class PartyManager {
@@ -238,6 +242,18 @@ class PartyManager {
         return false;
     }
 
+    // how far the trained skill is to its next level, and how full the bag is
+    private progress(p: Player | null, stat: number): { stat: number; level: number; pct: number; bag: number } {
+        const inv = p?.getInventory(InvType.INV);
+        const bag = inv ? inv.capacity - inv.freeSlotCount : 0;
+        if (!p || stat < 0) return { stat: -1, level: 0, pct: 0, bag };
+        const level = getLevelByExp(p.stats[stat]);
+        const from = level <= 1 ? 0 : getExpByLevel(level);
+        const to = level >= 99 ? from : getExpByLevel(level + 1);
+        const pct = to > from ? Math.floor((100 * (p.stats[stat] - from)) / (to - from)) : 100;
+        return { stat, level, pct: Math.max(0, Math.min(100, pct)), bag };
+    }
+
     list(): void {
         const me = this.controlled();
         const members: PartyMember[] = this.names.map(name => {
@@ -254,7 +270,8 @@ class PartyManager {
                 script: run?.script ?? null,
                 phase: run?.phase ?? null,
                 stopped: p ? AutoPlay.lastReason(p) : null,
-                resume: this.pending.get(name)?.id ?? (p ? AutoPlay.resumeId(p) : null)
+                resume: this.pending.get(name)?.id ?? (p ? AutoPlay.resumeId(p) : null),
+                ...this.progress(p ?? null, run?.stat ?? -1)
             };
         });
         this.onReply?.({ kind: 'party', members, max: Island.partyMax() });

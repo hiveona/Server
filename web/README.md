@@ -55,6 +55,12 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
   XP drops and level-ups use the game's own skill icons, cut out of the Stats tab once after login and kept in
   localStorage. Lighting is fixed to HD daylight. Taps go back to the client, hold = right-click; taps on or just beside
   the HUD never reach the world
+- Portrait layout (the phone's main one): no Menu and no minimap. A bar of five buttons along the bottom (Bag, Gear,
+  Skills, Island, Options), a card per party character just above it (task, skill level bar, bag fill, a green/amber/red
+  light and why it stopped; tap another's card to play it, your own for "what next?": the best task per skill, the ones
+  the next island project needs first, what unlocks next), the next island project along the top (tap it for the
+  projects, Put in to give what you have), and a small map button with the area's name that opens the world map.
+  The party cards' data comes from `Party.list()` (trained skill, level progress, bag slots)
 - Party (`party.js` / `party.css`, world side `src/engine/Party.ts`): up to 3 of your characters play in the same world at
   the same time. A column of portraits on the left shows each one and what it's doing; tap one to play it, tap your own
   (or the last button) for the Characters sheet to add or remove one. Switching hands the client's connection to the other

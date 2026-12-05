@@ -63,7 +63,8 @@ category=cooking_fire
 [loc_2732]
 name=Fire
 desc=Hot! Add logs to keep it burning.
-op1=Tend
+op1=Cook
+op2=Tend
 model=model_loc_2732
 anim=fire
 hasalpha=yes

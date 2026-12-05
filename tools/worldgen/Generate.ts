@@ -635,7 +635,7 @@ const AREAS: { id: string; name: string; at: P; weight: number; danger: number; 
     { id: 'ash', name: 'Ash Fields', at: [84, 112], weight: 1, danger: 0.88, from: 6, border: 'ridge', obstacle: 'lava', project: 'Basalt causeway' },
     { id: 'keep', name: 'The Hollow Keep', at: [160, 142], weight: 0.9, danger: 0.97, from: 8, border: 'ridge', obstacle: 'gate', project: 'Raise the keep gate' }
 ];
-const PLACES = AREAS.map(a => ({ name: a.name, at: a.at, danger: a.danger })); // the regions to chart on the map (src/engine/Fog.ts)
+const PLACES = AREAS.map(a => ({ name: a.name, at: a.at, danger: a.danger })); // the named regions (island.json places)
 const ISLET = AREAS.length; // Saltwind islet: its own area, reached by the footbridge (below)
 const AREA_NONE = -1;
 // which area each tile is in: the nearest area's heart, measured on a wobbly grid so the borders wander
