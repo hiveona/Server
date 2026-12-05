@@ -40,9 +40,9 @@ const withL = (c, l) => (c & ~127) | Math.max(4, Math.min(122, Math.round(l)));
 const KEEP = new Set([4550, 4574, 6798, 4626]);
 
 /** Bake colours: the template's most used colour becomes `main`, others keep their lightness offset; `trim` source colours take the trim colour. */
-function paint(m, main, trim, trimSources = []) {
+function paint(m, main, trim, trimSources = [], keep = KEEP) {
     const count = new Map();
-    m.F.forEach(f => !KEEP.has(f[3]) && count.set(f[3], (count.get(f[3]) ?? 0) + 1));
+    m.F.forEach(f => !keep.has(f[3]) && count.set(f[3], (count.get(f[3]) ?? 0) + 1));
     const order = [...count.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]);
     const ref = L(order[0] ?? 64);
     const map = new Map();
@@ -103,7 +103,7 @@ const BONE = hsl(222, 212, 182), GOLD = hsl(232, 190, 64), FLAME = hsl(250, 150,
 // Pieces: base models per gender (worn), the template's trim colours, and a function adding shapes.
 // Worn coordinates: y is negative upwards (feet 0, head top about -220), front is -z.
 const P = [];
-const piece = (item, slot, man, woman, colours, trimSources, extra = () => {}, arms = null) => P.push({ item, slot, man, woman, colours, trimSources, extra, arms });
+const piece = (item, slot, man, woman, colours, trimSources, extra = () => {}, arms = null, keep = KEEP) => P.push({ item, slot, man, woman, colours, trimSources, extra, arms, keep });
 
 // heads: coif 220/396 (hides the head), wizard hat 202/377, beret 198/373
 const ears = (m, colour, { len, r, tilt, x = 9, y }) => {
@@ -305,6 +305,108 @@ piece('wm_frost_gloves', 'hands', ['model_179_obj_wear'], ['model_356_obj_wear']
 piece('wm_mana_gloves', 'hands', ['model_179_obj_wear'], ['model_356_obj_wear'], C.mana, [], (m, g, [main, trim]) => wrists(m, g, (at, s) => ring(m, at[0], at[1], at[2], 4, 4, 6, o => [o[0], 0, o[2]], 2, 2, GOLD)));
 piece('wm_emberweave_gloves', 'hands', ['model_179_obj_wear'], ['model_356_obj_wear'], C.emberweave, [], (m, g, [main, trim]) => wrists(m, g, (at, s) => sp(m, at, [s * 0.5, -1, 0], 8, 2, FLAME)));
 
+
+// ---- melee: one look per metal. Helms: med 219/395, full 218/394. Bodies: chain 301/464, plate 306+164 / 468+344.
+// Legs: platelegs 268/432. Shields: square 541, kite 486 (same model for both genders).
+const rgb15c = c => hsl(((c >> 10) & 31) * 8, ((c >> 5) & 31) * 8, (c & 31) * 8);
+const METAL = { bronze: 8354, iron: 8456, steel: 5135, mithril: 6346, adamant: 6438, rune: 6476 };
+const MKEEP = new Set([...KEEP, 8741]); // the shirt under a platebody takes the player's colour
+const STEEL = hsl(140, 142, 148); // steel's 2004 recolour (5135) reads purple as RGB15
+const MT = {
+    bronze: [rgb15c(METAL.bronze), withL(rgb15c(METAL.bronze), 20)],
+    iron: [rgb15c(METAL.iron), withL(rgb15c(METAL.iron), 18)],
+    steel: [STEEL, withL(STEEL, 30)],
+    mithril: [rgb15c(METAL.mithril), hsl(190, 200, 220)],
+    adamant: [rgb15c(METAL.adamant), hsl(150, 120, 40)],
+    rune: [rgb15c(METAL.rune), GOLD]
+};
+const mp = (item, slot, man, woman, colours, trims, extra = () => {}, arms = null) => piece(item, slot, man, woman, colours, trims, extra, arms, MKEEP);
+const HELM_TOP = g => (g ? -205 : -208);
+// helms
+mp('bronze_full_helm', 'hood', ['model_219_obj_wear'], ['model_395_obj_wear'], MT.bronze, [926]);
+mp('iron_full_helm', 'hood', ['model_218_obj_wear'], ['model_394_obj_wear'], MT.iron, [926]);
+mp('steel_full_helm', 'hood', ['model_218_obj_wear'], ['model_394_obj_wear'], MT.steel, [926], (m, g, [main, trim]) => {
+    for (let i = 0; i < 5; i++) sp(m, [0, HELM_TOP(g) + 1 + i * 2, -12 + i * 6], [0, -1, 0.2], 4, 2, trim); // ridge
+});
+mp('mithril_full_helm', 'hood', ['model_218_obj_wear'], ['model_394_obj_wear'], MT.mithril, [926], (m, g, [main, trim]) => {
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) sp(m, [s * 10, HELM_TOP(g) + 14 + i * 3, 2 + i * 3], [s * 0.6, -1, 0.9], 12 - i * 2, 2, trim); // wings
+});
+mp('adamant_full_helm', 'hood', ['model_218_obj_wear'], ['model_394_obj_wear'], MT.adamant, [926], (m, g, [main, trim]) => {
+    for (const s of [-1, 1]) sp(m, [s * 9, HELM_TOP(g) + 10, 0], [s, -0.7, 0.2], 16, 3, BONE);
+    for (let i = 0; i < 4; i++) sp(m, [0, HELM_TOP(g) + 1 + i * 2, -10 + i * 6], [0, -1, 0.2], 5, 2, trim);
+});
+mp('rune_full_helm', 'hood', ['model_218_obj_wear'], ['model_394_obj_wear'], MT.rune, [926], (m, g, [main, trim]) => {
+    for (const s of [-1, 1]) sp(m, [s * 9, HELM_TOP(g) + 10, 0], [s * 0.6, -1, 0.3], 18, 3, GOLD);
+    for (let i = 0; i < 5; i++) sp(m, [0, HELM_TOP(g) + 1 + i * 2, -12 + i * 6], [0, -1, 0.1], 9 - Math.abs(i - 2), 2, GOLD);
+});
+// bodies
+const plateShoulders = (m, g, fn) => {
+    for (const s of [-1, 1]) fn([s * (g ? 20 : 22), g ? -158 : -161, 0], s);
+};
+mp('bronze_platebody', 'body', ['model_301_obj_wear'], ['model_464_obj_wear'], MT.bronze, []);
+mp('iron_platebody', 'body', ['model_301_obj_wear', 'model_164_obj_wear'], ['model_464_obj_wear', 'model_344_obj_wear'], MT.iron, [], (m, g, [main, trim]) => {
+    plateShoulders(m, g, (at, s) => sp(m, at, [s, -0.3, 0], 5, 7, main));
+});
+mp('steel_platebody', 'body', ['model_306_obj_wear', 'model_164_obj_wear'], ['model_468_obj_wear', 'model_344_obj_wear'], MT.steel, [24]);
+mp('mithril_platebody', 'body', ['model_306_obj_wear', 'model_164_obj_wear'], ['model_468_obj_wear', 'model_344_obj_wear'], MT.mithril, [24], (m, g, [main, trim]) => {
+    plateShoulders(m, g, (at, s) => sp(m, at, [s, -0.4, 0], 6, 9, main));
+});
+mp('adamant_platebody', 'body', ['model_306_obj_wear', 'model_164_obj_wear'], ['model_468_obj_wear', 'model_344_obj_wear'], MT.adamant, [24], (m, g, [main, trim]) => {
+    plateShoulders(m, g, (at, s) => {
+        sp(m, at, [s, -0.4, 0], 7, 10, main);
+        sp(m, [at[0] + s * 3, at[1] - 3, at[2]], [s * 0.5, -1, 0], 12, 3, BONE);
+    });
+});
+mp('rune_platebody', 'body', ['model_306_obj_wear', 'model_164_obj_wear'], ['model_468_obj_wear', 'model_344_obj_wear'], MT.rune, [24], (m, g, [main, trim]) => {
+    plateShoulders(m, g, (at, s) => {
+        sp(m, at, [s, -0.4, 0], 8, 11, main);
+        sp(m, [at[0] + s * 2, at[1] + 5, at[2]], [s, 0.2, 0], 6, 10, GOLD);
+        sp(m, [at[0] + s * 3, at[1] - 4, at[2]], [s * 0.5, -1, 0], 12, 3, GOLD);
+    });
+    sp(m, [0, g ? -142 : -146, g ? -18 : -17], [0, 0, -1], 3, 5, hsl(60, 120, 220)); // chest gem
+});
+// legs
+const kneesM = (m, g, fn) => {
+    for (const s of [-1, 1]) fn([s * 8, g ? -58 : -62, -9], s);
+};
+mp('bronze_platelegs', 'legs', ['model_268_obj_wear'], ['model_432_obj_wear'], MT.bronze, []);
+mp('iron_platelegs', 'legs', ['model_268_obj_wear'], ['model_432_obj_wear'], MT.iron, [57]);
+mp('steel_platelegs', 'legs', ['model_268_obj_wear'], ['model_432_obj_wear'], MT.steel, [57], (m, g, [main]) => kneesM(m, g, at => sp(m, at, [0, 0, -1], 3, 6, main)));
+mp('mithril_platelegs', 'legs', ['model_268_obj_wear'], ['model_432_obj_wear'], MT.mithril, [57], (m, g, [main, trim]) => kneesM(m, g, at => sp(m, at, [0, 0, -1], 4, 6, trim)));
+mp('adamant_platelegs', 'legs', ['model_268_obj_wear'], ['model_432_obj_wear'], MT.adamant, [57], (m, g, [main, trim]) => kneesM(m, g, at => {
+    sp(m, at, [0, 0, -1], 4, 6, main);
+    sp(m, [at[0], at[1] + 1, at[2]], [0, -0.5, -1], 8, 2, BONE);
+}));
+mp('rune_platelegs', 'legs', ['model_268_obj_wear'], ['model_432_obj_wear'], MT.rune, [57], (m, g, [main, trim]) => kneesM(m, g, at => {
+    sp(m, at, [0, 0, -1], 4, 7, GOLD);
+    sp(m, [at[0], at[1] + 1, at[2]], [0, -0.5, -1], 9, 2, GOLD);
+}));
+// shields (left hand, face points out along +x)
+const shieldFace = m => {
+    const b = bounds(m);
+    return { x: b.hi[0], y: (b.lo[1] + b.hi[1]) / 2, z: (b.lo[2] + b.hi[2]) / 2, h: b.hi[1] - b.lo[1], b };
+};
+mp('bronze_kiteshield', 'shield', ['model_541_obj_wear'], ['model_541_obj_wear'], MT.bronze, [7054]);
+mp('iron_kiteshield', 'shield', ['model_541_obj_wear'], ['model_541_obj_wear'], MT.iron, [7054], (m, g, [main]) => {
+    const f = shieldFace(m);
+    sp(m, [f.x - 1, f.y, f.z], [1, 0, 0], 6, 6, main); // boss
+});
+mp('steel_kiteshield', 'shield', ['model_486_obj_wear'], ['model_486_obj_wear'], MT.steel, [7054]);
+mp('mithril_kiteshield', 'shield', ['model_486_obj_wear'], ['model_486_obj_wear'], MT.mithril, [7054], (m, g, [main, trim]) => {
+    const f = shieldFace(m);
+    sp(m, [f.x - 2, f.y - 8, f.z], [1, 0, 0], 4, 7, trim);
+});
+mp('adamant_kiteshield', 'shield', ['model_486_obj_wear'], ['model_486_obj_wear'], MT.adamant, [7054], (m, g, [main, trim]) => {
+    const f = shieldFace(m);
+    sp(m, [f.x - 2, f.y - 8, f.z], [1, 0, 0], 5, 7, main);
+    for (const dz of [-1, 0, 1]) sp(m, [f.x - 3, f.b.lo[1] + 6, f.z + dz * 14], [0.3, -1, dz * 0.3], 12, 3, BONE);
+});
+mp('rune_kiteshield', 'shield', ['model_486_obj_wear'], ['model_486_obj_wear'], MT.rune, [7054], (m, g, [main, trim]) => {
+    const f = shieldFace(m);
+    sp(m, [f.x - 2, f.y - 8, f.z], [1, 0, 0], 6, 8, GOLD);
+    for (const dz of [-1, 1]) sp(m, [f.x - 3, f.b.lo[1] + 8, f.z + dz * 16], [0.2, -1, dz * 0.4], 14, 3, GOLD);
+});
+
 // sleeves on the top two hide bodies: dark scale armour
 P.find(p => p.item === 'dragonhide_body').arms = hsl(30, 64, 30);
 P.find(p => p.item === 'wm_ember_body').arms = hsl(40, 28, 26);
@@ -314,9 +416,10 @@ const VIEW = {
     hood: { xan: 120, yan: 1900, zoomPer: 22 },
     body: { xan: 60, yan: 0, zoomPer: 17 },
     legs: { xan: 40, yan: 0, zoomPer: 15 },
-    hands: { xan: 160, yan: 1700, zoomPer: 20 }
+    hands: { xan: 160, yan: 1700, zoomPer: 20 },
+    shield: { xan: 60, yan: 1536, zoomPer: 19 }
 };
-function inventory(worn, slot) {
+function inventory(worn, slot, KEEP) {
     const m = merge(worn);
     m.VL = null; m.FL = null;
     // no skin in the bag, and only the right hand of a pair of gloves
@@ -338,10 +441,10 @@ const out = {};
 for (const p of P) {
     const res = {};
     for (const [g, list] of [[0, p.man], [1, p.woman]]) {
-        const m = merge(...list.map((n, i) => (i > 0 && p.arms ? paint(load(n), p.arms, p.arms) : paint(load(n), p.colours[0], p.colours[1], p.trimSources))));
+        const m = merge(...list.map((n, i) => (i > 0 && p.arms ? paint(load(n), p.arms, p.arms, [], p.keep) : paint(load(n), p.colours[0], p.colours[1], p.trimSources, p.keep))));
         p.extra(m, g, p.colours);
         writeOb2(path.join(OUT, `model_wmg_${p.item}_${g ? 'f' : 'm'}.ob2`), m);
-        if (g === 0) res.inv = inventory(m, p.slot);
+        if (g === 0) res.inv = inventory(m, p.slot, p.keep);
     }
     writeOb2(path.join(OUT, `model_wmg_${p.item}_i.ob2`), res.inv.m);
     out[p.item] = { slot: p.slot, view: res.inv.view, arms: p.man.length > 1 };
