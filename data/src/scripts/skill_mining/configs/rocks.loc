@@ -52,7 +52,7 @@ param=mining_rock_empty,1
 [loc_2491]
 name=Rune Essence
 desc=The source of all Rune Stones.
-model=model_loc_493
+model=model_quarry_rock
 active=yes
 width=5
 length=5

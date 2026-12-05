@@ -1,10 +1,8 @@
 [treestump]
 name=Tree stump
 desc=This tree has been cut down.
-model=model_loc_1341
+model=model_stump
 mapscene=6
-recol1s=4194
-recol1d=5218
 
 [treestump2]
 name=Tree stump

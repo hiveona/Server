@@ -1251,11 +1251,11 @@ model=model_loc_1838
 ambient=50
 
 [brokenpillar]
-model=model_loc_1866
+model=model_fallen_stone
 active=no
 
 [stonepillar]
-model=model_loc_1867
+model=model_standing_stone
 active=no
 
 [brickwall]

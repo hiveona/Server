@@ -10,11 +10,9 @@ param=rune_type,1
 [rc_air_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_1887
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,1
 
@@ -42,11 +40,9 @@ param=rune_type,2
 [rc_mind_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2479
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,2
 
@@ -74,11 +70,9 @@ param=rune_type,3
 [rc_water_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2480
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,3
 
@@ -108,11 +102,9 @@ param=rune_type,4
 [rc_earth_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2481
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,4
 
@@ -140,11 +132,9 @@ param=rune_type,5
 [rc_fire_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2482
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,5
 
@@ -174,11 +164,9 @@ param=rune_type,6
 [rc_body_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2483
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,6
 
@@ -208,11 +196,9 @@ param=rune_type,7
 [rc_cosmic_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2484
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,7
 
@@ -240,11 +226,9 @@ param=rune_type,8
 [rc_death_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2488
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,11
 
@@ -260,11 +244,9 @@ param=rune_type,9
 [rc_nature_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2486
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,9
 
@@ -307,22 +289,18 @@ param=rune_type,11
 [loc_2485]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2485
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,10
 
 [rc_chaos_altar]
 name=Old shrine
 desc=Whatever power it had has gone quiet.
-model=model_loc_2487
+model=model_old_shrine
 width=3
 length=3
-anim=rune_altar
-hasalpha=yes
 category=rc_altar
 param=rune_type,8
 
