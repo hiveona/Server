@@ -157,7 +157,7 @@ vec3 water(float d, float edge, float fresh) {
     float lum = dot(tex, vec3(0.299, 0.587, 0.114));
     float shallow = 1.0 - smoothstep(0.3, 3.0, d);
     vec3 lagoon = mix(vec3(0.22, 0.38, 0.62), vec3(0.36, 0.62, 0.7), shallow) * (0.7 + 0.6 * lum);
-    vec3 col = mix(tex * mix(0.85, 1.05, shallow), lagoon, 0.4);
+    vec3 col = mix(tex * mix(0.85, 1.05, shallow), lagoon, 0.6);
     col *= mix(vec3(1.0), vec3(0.92, 1.0, 0.95), fresh);
     float foam = max(1.0 - smoothstep(0.0, 0.14, edge), fishingSpots(p, t));
     return mix(col, vec3(0.9, 0.94, 0.96), foam * 0.85);
