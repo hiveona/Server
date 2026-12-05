@@ -46,24 +46,22 @@ if (inv_freespace(inv) < 1) {
     return;
 }
 if (%action_delay < map_clock) {
-    if ($level > 0 & ~woodcutting_axe_checker(true) = null) {
-        return;
-    }
     %action_delay = calc(map_clock + 3);
     p_oploc(1);
     return;
 }
-// for level 1 trees, axe message is here after the skill clock is set. But only on first interaction
-def_obj $axe = ~woodcutting_axe_checker(true);
-if ($axe = null) {
-    return;
-}
+// Wenmoor: an axe is an upgrade, not a must. Without one you work at the tree by hand, at half the pace.
+def_obj $axe = ~woodcutting_axe_checker(false);
 
 // https://youtu.be/T3IRz4hZcjc?si=4jBFvTwMwqPXuAxf&t=63
 // sound on first chop
-anim(struct_param(oc_param($axe, woodcutting_struct), skill_anim), 0);
-sound_synth(woodchop, 0, 0);
-mes("You swing your axe at the tree.");
+anim(~woodcutting_anim($axe), 0);
+if ($axe = null) {
+    mes("You have no axe, so you work the tree by hand.");
+} else {
+    sound_synth(woodchop, 0, 0);
+    mes("You swing your axe at the tree.");
+}
 if (%action_delay = map_clock) {
     @get_logs($data, $axe);
 }
@@ -72,10 +70,7 @@ p_oploc(3);
 
 
 [label,cut_tree]
-def_obj $axe = ~woodcutting_axe_checker(true);
-if ($axe = null) {
-    return;
-}
+def_obj $axe = ~woodcutting_axe_checker(false);
 // find tree in db
 db_find(woodcutting_trees:tree, loc_type);
 def_dbrow $data = db_findnext;
@@ -101,7 +96,7 @@ if (inv_freespace(inv) < 1) {
 if (%action_delay < map_clock) {
     %action_delay = calc(map_clock + 3);
 } else if (%action_delay = map_clock) {
-    anim(struct_param(oc_param($axe, woodcutting_struct), skill_anim), 0);
+    anim(~woodcutting_anim($axe), 0);
     @get_logs($data, $axe);
 }
 
@@ -191,7 +186,21 @@ if ($print_mes = true) {
 }
 return(null);
 
+// the chopping animation for an axe, or a bare-handed one without
+[proc,woodcutting_anim](obj $axe)(seq)
+if ($axe = null) {
+    return(human_pickuptable);
+}
+return(struct_param(oc_param($axe, woodcutting_struct), skill_anim));
+
 [proc,woodcutting_successchance](dbrow $data, obj $axe)(int, int)
+if ($axe = null) {
+    // bare hands: half the chance of a bronze axe
+    def_int $low;
+    def_int $high;
+    $low, $high = ~woodcutting_successchance($data, bronze_axe);
+    return(calc($low / 2), calc($high / 2));
+}
 def_int $count = calc(db_getfieldcount($data, woodcutting_trees:successchance) - 1);
 while ($count >= 0) {
     def_obj $db_axe;
