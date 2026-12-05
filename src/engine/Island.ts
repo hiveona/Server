@@ -47,7 +47,7 @@ const AREA_PROJECTS: Record<string, { name: string; about: string; reward: strin
     thornwood: {
         name: 'Burn back the thorns',
         about: 'A wall of thorns shuts the dark pine forest off from the vale. Cut and burn a way through.',
-        reward: 'Opens Thornwood: deep pine forest, with the woodcutter\'s lodge.',
+        reward: "Opens Thornwood: deep pine forest, with the woodcutter's lodge.",
         cost: { logs: 150, wm_redwood_logs: 60 }
     },
     bay: {
@@ -82,7 +82,7 @@ const AREA_PROJECTS: Record<string, { name: string; about: string; reward: strin
     },
     keep: {
         name: 'Raise the keep gate',
-        about: 'The Hollow Keep\'s fallen gate blocks the causeway out to the headland.',
+        about: "The Hollow Keep's fallen gate blocks the causeway out to the headland.",
         reward: 'Opens the Hollow Keep and the fight at its heart.',
         cost: { yew_logs: 200, adamantite_bar: 30 }
     }
