@@ -105,50 +105,35 @@
         return word.length > 5 ? word.slice(0, 5) : word;
     };
 
-    // Portrait: a card per character along the bottom, over the HUD's button bar: what it's doing, how far its
-    // skill is to the next level, how full its bag is, and a red light with the reason when it has stopped.
-    // Tap another character's card to play it (an idle one opens "what next?" too); tap your own for "what next?".
+    // Portrait: a small portrait per character down the left edge: its letter, the icon of the skill it's training,
+    // a thin bar to that skill's next level, and a light (green working, amber storing or walking, red stopped).
+    // Tap another character's portrait to play it (an idle one opens "what next?" too); tap your own for "what next?".
     let cards = false;
     let pickAfterSwitch = false;
-    const short = t => (t.length > 14 ? t.slice(0, 13) + '…' : t);
     const light = m => (!m.online ? 'off' : !m.script ? 'stuck' : m.phase === 'to_bank' || m.phase === 'banking' || m.phase === 'walking' || m.phase === 'returning' ? 'bank' : 'ok');
-    const meter = (cls, pct) => {
-        const b = el('span', 'pc-bar ' + cls);
-        const i = el('i');
-        i.style.width = Math.max(0, Math.min(100, pct)) + '%';
-        b.append(i);
-        return b;
-    };
-    const line = (a, b, cls) => {
-        const l = el('span', 'pc-kv' + (cls ? ' ' + cls : ''));
-        l.append(el('span', '', a), el('span', '', b));
-        return l;
-    };
     const renderCards = () => {
         bar.textContent = '';
         for (const m of members) {
-            const b = el('button', 'party-card');
+            const b = el('button', 'party-pic');
             b.type = 'button';
             b.classList.toggle('on', m.controlled);
             b.classList.toggle('away', !m.online);
-            const state = light(m);
-            const head = el('span', 'pc-who');
-            head.append(el('span', 'party-face', m.display.charAt(0).toUpperCase()), el('span', 'pc-name', m.display), el('span', 'pc-dot ' + state));
-            b.append(head);
-            const task = el('span', 'pc-task');
-            const ic = m.stat >= 0 && window.hudSkillIcon && window.hudSkillIcon(m.stat);
-            if (ic) task.append(ic);
-            task.append(el('span', '', !m.online ? 'Coming in…' : m.script ? short(m.script) : 'Idle'));
-            b.append(task);
-            if (m.online && m.script) {
-                if (m.stat >= 0) b.append(meter('xp', m.pct), line(`Lv ${m.level}`, `${m.pct}%`));
-                const bag = m.bag || 0;
-                b.append(meter('bag' + (bag >= 28 ? ' full' : ''), (100 * bag) / 28), line(state === 'bank' ? (m.phase === 'walking' ? 'Walking…' : 'Storing…') : 'Bag', `${bag}/28`, state === 'bank' ? 'busy' : ''));
-            } else if (m.online) {
-                if (m.stopped) b.append(el('span', 'pc-why', m.stopped.replace(/\.$/, '')));
-                b.append(el('span', 'pc-go', 'Pick a task'));
+            b.append(el('span', 'pp-letter', m.display.charAt(0).toUpperCase()), el('span', 'pp-dot ' + light(m)));
+            const ic = m.online && m.script && m.stat >= 0 && window.hudSkillIcon && window.hudSkillIcon(m.stat);
+            if (ic) {
+                ic.classList.add('pp-skill');
+                b.append(ic);
             }
-            b.setAttribute('aria-label', `${m.display}${m.controlled ? ' (playing)' : ''}: ${m.script || 'idle'}`);
+            if (m.online && m.script && m.stat >= 0) {
+                const xp = el('span', 'pp-xp');
+                const i = el('i');
+                i.style.width = Math.max(0, Math.min(100, m.pct)) + '%';
+                xp.append(i);
+                b.append(xp);
+            }
+            const what = !m.online ? 'coming in' : m.script ? `${m.script}${m.stat >= 0 ? `, level ${m.level} (${m.pct}%)` : ''}, bag ${m.bag || 0}/28` : `idle${m.stopped ? ': ' + m.stopped : ''}`;
+            b.setAttribute('aria-label', `${m.display}${m.controlled ? ' (playing)' : ''}: ${what}`);
+            b.title = `${m.display}: ${what}`;
             b.onclick = () => {
                 if (m.controlled) return window.hudOpenPicker ? window.hudOpenPicker() : openSheet();
                 if (!m.online || switching) return;
@@ -160,7 +145,7 @@
             bar.append(b);
         }
         if (members.length < MAX) {
-            const more = el('button', 'party-card party-add-card', '+');
+            const more = el('button', 'party-pic party-pic-add', '+');
             more.type = 'button';
             more.setAttribute('aria-label', 'Add a character');
             more.onclick = () => openSheet();
@@ -421,14 +406,16 @@
         }
         root.style.setProperty('--party-top', Math.round(top + 8) + 'px');
         root.style.setProperty('--party-left', Math.round(left) + 'px');
-        // the cards sit on the HUD's button bar; messages and toasts go above them (--party-h on the HUD)
-        const dock = hud && hud.querySelector('.hud-dock');
-        if (cards && dock) {
-            const d = dock.getBoundingClientRect();
-            root.style.setProperty('--party-bottom', Math.round(window.innerHeight - d.top + 8) + 'px');
-            const h = bar.hidden ? 0 : Math.round(bar.getBoundingClientRect().height + 8);
-            hud.style.setProperty('--party-h', h + 'px');
-        } else if (hud) hud.style.setProperty('--party-h', '0px');
+        // the bag button shows how full your bag is
+        const bagBtn = hud && hud.querySelector('.hud-dock .hud-tab[data-group="bag"]');
+        const me = members.find(m => m.controlled);
+        if (bagBtn) {
+            let n = bagBtn.querySelector('.hud-bag-n');
+            if (!n) bagBtn.append((n = el('b', 'hud-bag-n')));
+            const text = cards && me ? String(me.bag || 0) : '';
+            if (n.textContent !== text) n.textContent = text;
+            n.classList.toggle('full', !!me && me.bag >= 28);
+        }
     };
 
     const mount = () => {
