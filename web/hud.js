@@ -1355,6 +1355,11 @@
             levelQueue.push({ skill, level });
             if (!levelBusy) nextLevel();
         };
+        // other good news in the same toast (a project's Put in)
+        const showToast = (iconName, title, text) => {
+            levelQueue.push({ icon: iconName, title, text });
+            if (!levelBusy) nextLevel();
+        };
 
         // side panel: a copy of the classic panel, or the tile inventory
         // other tabs (magic, equipment, combat...): the classic panel with its stone background removed
