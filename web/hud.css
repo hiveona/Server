@@ -412,6 +412,37 @@ html.hud-on #hide-message {
     pointer-events: none;
 }
 
+#hud .hud-wm-poi.locked {
+    filter: grayscale(1) brightness(0.85);
+    opacity: 0.7;
+}
+
+#hud .hud-wm-lock {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    padding: 4px 9px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 9px;
+    background: rgba(40, 42, 48, 0.82);
+    color: #e8e8ec;
+    white-space: nowrap;
+    z-index: 2;
+    font: inherit;
+}
+
+#hud .hud-wm-lock b {
+    font-size: 13px;
+}
+
+#hud .hud-wm-lock small {
+    font-size: 11px;
+    color: var(--accent);
+}
+
 .hud-wm-tip {
     position: absolute;
     transform: translate(-50%, calc(-100% - 14px));
