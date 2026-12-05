@@ -14,7 +14,7 @@ import LocEntity from '#/dash3d/entity/LocEntity.js';
 import { TileOverlayShape } from '#/dash3d/type/TileOverlayShape.js';
 
 import { Colors } from '#/graphics/Colors.js';
-import GpuWorld from '#/graphics/GpuWorld.js';
+import GpuWorld, { TERRAIN_LOOK } from '#/graphics/GpuWorld.js';
 import Pix3D from '#/graphics/Pix3D.js';
 import Model from '#/graphics/Model.js';
 
@@ -35,6 +35,9 @@ export default class World {
     static lowMemory: boolean = true;
     static levelBuilt: number = 0;
     static fullbright: boolean = false;
+
+    // custom: modern terrain mockup (GpuWorld TERRAIN_LOOK 2) draws the hills taller
+    static heightScale: number = TERRAIN_LOOK >= 2 ? 2 : 1;
 
     static perlin(x: number, z: number): number {
         let value: number = this.perlinScale(x + 45365, z + 91923, 4) + ((this.perlinScale(x + 10294, z + 37821, 2) - 128) >> 1) + ((this.perlinScale(x, z, 1) - 128) >> 2) - 128;
@@ -845,7 +848,7 @@ export default class World {
                             opcode = buf.g1();
                             if (opcode === 0) {
                                 if (level === 0) {
-                                    this.levelHeightmap[0][stx][stz] = -World.perlin(stx + originX + 932731, stz + 556238 + originZ) * 8;
+                                    this.levelHeightmap[0][stx][stz] = Math.round(-World.perlin(stx + originX + 932731, stz + 556238 + originZ) * 8 * World.heightScale);
                                 } else {
                                     this.levelHeightmap[level][stx][stz] = this.levelHeightmap[level - 1][stx][stz] - 240;
                                 }
@@ -858,7 +861,7 @@ export default class World {
                                     height = 0;
                                 }
                                 if (level === 0) {
-                                    this.levelHeightmap[0][stx][stz] = -height * 8;
+                                    this.levelHeightmap[0][stx][stz] = Math.round(-height * 8 * World.heightScale);
                                 } else {
                                     this.levelHeightmap[level][stx][stz] = this.levelHeightmap[level - 1][stx][stz] - height * 8;
                                 }
