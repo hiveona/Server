@@ -1,5 +1,6 @@
 [spinning_wheel]
 name=Spinning wheel
+op1=Spin
 desc=Used for spinning thread.
 model=model_loc_2644
 forceapproach=south

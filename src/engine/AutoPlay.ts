@@ -335,7 +335,7 @@ class AutoPlayManager {
     // find: { loc: [loc names] } | { npc: npc category } | { npcName } | { station } | { locName }
     findSpot(player: Player, find: { loc?: string[]; npc?: string; npcName?: string; station?: Station; locName?: string }): { x: number; z: number; name: string } | { none: string } {
         let best: { x: number; z: number; name: string; d: number } | null = null;
-        let unknown = false; // there is one, but only somewhere nobody has explored yet
+        let unknown = false; // there is one, but only in an area that isn't open yet
         const consider = (x: number, z: number, name: string) => {
             if (!Fog.known(x, z)) {
                 unknown = true;
@@ -361,7 +361,7 @@ class AutoPlayManager {
         }
         const spot = best as { x: number; z: number; name: string } | null; // set inside consider()
         if (spot) return { x: spot.x, z: spot.z, name: spot.name };
-        return { none: unknown ? 'Only in places nobody has explored yet.' : 'Not found on the island.' };
+        return { none: unknown ? "Only in areas you haven't opened yet." : 'Not found on the island.' };
     }
 
     // ---- start / stop
@@ -1034,7 +1034,7 @@ class AutoPlayManager {
         const name = String(to.name || 'the marked spot').slice(0, 40);
         if (this.sessions.has(player)) this.stop(player, 'Stopped.');
         if (!Fog.known(x, z)) {
-            const reason = 'Nobody has been there yet. Explore closer to it first.';
+            const reason = "That area isn't open yet. Build its project on the Island sheet first.";
             this.lastStopped.set(player, reason);
             player.messageGame(reason);
             this.emit(player, { running: false, reason, walk: true });
@@ -1345,7 +1345,7 @@ class AutoPlayManager {
             if (!ops || !ops[t.op - 1]) return;
             if (t.types ? !t.types.includes(e.type) : typeName !== t.name) return;
             if (s.bad.has(e)) return;
-            if (!Fog.known(e.x, e.z)) return; // only places someone has seen (fog of war)
+            if (!Fog.known(e.x, e.z)) return; // not in areas that aren't open yet
             const until = s.skip.get(e);
             if (until !== undefined) {
                 if (World.currentTick < until) return;
@@ -1796,7 +1796,7 @@ class AutoPlayManager {
             const z = e.z;
             if (s.bad.has(e) || unsafe(x, z)) return;
             if (!Fog.known(x, z)) {
-                unexplored = true; // still under the fog of war: nobody knows it's there
+                unexplored = true; // in an area that isn't open yet
                 return;
             }
             const d = Math.max(Math.abs(x - player.x), Math.abs(z - player.z));
@@ -1814,7 +1814,7 @@ class AutoPlayManager {
         }
         const pick = baited.find(a => nearest.has(a));
         if (!pick && unexplored) {
-            this.stop(player, `you haven't found any ${baited[0].name.toLowerCase()} yet. Explore more of the island and try again.`);
+            this.stop(player, `the only ${baited[0].name.toLowerCase()} are in areas you haven't opened yet. Open more of the island and try again.`);
             return false;
         }
         if (!pick) {

@@ -394,7 +394,7 @@
         const covered = !!(hud && (hud.classList.contains('window-open') || hud.classList.contains('world-open') || sheetOpen));
         root.hidden = !ingame;
         // a talk card or make menu sits where the cards are
-        bar.hidden = covered || !!(hud && (hud.classList.contains('talk-open') || hud.classList.contains('more-open')));
+        bar.hidden = covered || !!(hud && (hud.classList.contains('talk-open') || hud.classList.contains('more-open') || hud.classList.contains('station-open')));
         const portrait = !!(hud && hud.classList.contains('portrait'));
         if (portrait !== cards) {
             cards = portrait;

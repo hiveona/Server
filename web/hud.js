@@ -477,7 +477,7 @@
         youArrow.classList.add('hud-you');
         youArrow.innerHTML = '<path d="M12 3l7 17-7-4-7 4z" fill="#fff" stroke="#111" stroke-width="1.5" stroke-linejoin="round"/>';
         const mmLayer = el('div', { class: 'hud-mm-icons', 'aria-hidden': 'true' });
-        // fog of war over the minimap (drawn from the world map's fog, turned with the camera)
+        // locked areas greyed on the minimap (drawn from the world map's picture, turned with the camera)
         const mmFog = el('canvas', { class: 'hud-mm-fog', width: String(MAP.w * 2), height: String(MAP.h * 2) });
         mmLayer.append(mmFog);
         const mapBox = el(
@@ -534,7 +534,7 @@
             drawMinimapParty(me, sin, cos, zoom);
             for (const p of island.pois || []) {
                 let node = mmIcons.get(p);
-                const near = shown(p.kind) && Math.abs(p.x - meX) < reach && Math.abs(p.z - meZ) < reach && fogKnown(p.x, p.z);
+                const near = shown(p.kind) && Math.abs(p.x - meX) < reach && Math.abs(p.z - meZ) < reach && !fogLock(p.x, p.z);
                 if (!near) {
                     if (node) node.style.display = 'none';
                     continue;
@@ -558,13 +558,13 @@
             }
         };
 
-        // the fog on the minimap: the same picture as the world map's, turned and scaled the way the client
+        // locked areas on the minimap: the same picture as the world map's, turned and scaled the way the client
         // draws its map (k minimap pixels per tile; the canvas is twice the MAP's pixels)
         const mmFogCtx = mmFog.getContext('2d');
         const drawMinimapFog = (me, sin, cos, zoom) => {
             mmFogCtx.setTransform(1, 0, 0, 1, 0, 0);
             mmFogCtx.clearRect(0, 0, mmFog.width, mmFog.height);
-            if (!fog.cells || !fog.w) return;
+            if (!fog.locked || !fog.w) return;
             const k = (4 / zoom) * 2;
             const mx = me.x / 128 + client.sceneBaseTileX - island.originX;
             const mz = me.z / 128 + client.sceneBaseTileZ - island.originZ;
@@ -609,7 +609,6 @@
             for (const [name, node] of mmMembers) if (!seen.has(name)) node.style.display = 'none';
         };
 
-        let showToast = () => {}; // set up with the level-up toast below
         // world map of the generated island
         let island = null;
         const build = typeof BUILD !== 'undefined' ? BUILD : String(Date.now()); // eslint-disable-line no-undef
@@ -624,27 +623,14 @@
             })
             .catch(() => {});
 
-        // ---------- fog of war: the maps only show what your characters have seen (src/engine/Fog.ts) ----------
-        // The world keeps the truth (bots only go where someone has been); the page keeps a copy in
-        // localStorage and hands it back to the world each time the game opens.
-        // (v2: the island was redrawn into areas, December 2026, so the old explored map no longer fits)
-        const FOG_KEY = 'singleplayer.fog2';
-        const FOG_DONE_KEY = 'singleplayer.fog2.done';
-        const FOG_CELL = 2; // tiles per fog cell
-        const FOG_COLOUR = [20, 16, 11];
+        // ---------- locked areas: greyed on the maps until an island project opens them (src/engine/Fog.ts) ----------
+        // (there was a fog of war here until December 2026; its old saves are cleared below)
+        for (const k of ['singleplayer.fog', 'singleplayer.fog.done', 'singleplayer.fog2', 'singleplayer.fog2.done']) localStorage.removeItem(k);
+        const FOG_CELL = 2; // tiles per cell
         const LOCK_COLOUR = [70, 72, 78, 120]; // a grey veil over places an island project still has to open
-        const fog = { w: 0, cells: null, locked: null, locks: [], regions: [], party: [] };
+        const fog = { w: 0, locked: null, locks: [], party: [] };
         const fogCanvas = document.createElement('canvas');
         const fogCtx = fogCanvas.getContext('2d');
-        // has anyone seen this island tile? (everything counts as seen until the world has the fog)
-        const fogKnown = (x, z) => {
-            if (!fog.cells || !island) return true;
-            const lx = x - island.originX;
-            const lz = z - island.originZ;
-            if (lx < 0 || lz < 0 || lx >= island.size || lz >= island.size) return true;
-            const i = Math.floor(lz / FOG_CELL) * fog.w + Math.floor(lx / FOG_CELL);
-            return fog.cells[i] === 1 && !(fog.locked && fog.locked[i] >= 0);
-        };
         // is this island tile behind a project that isn't built yet? (the lock, or null)
         const fogLock = (x, z) => {
             if (!fog.locked || !island) return null;
@@ -656,73 +642,24 @@
         };
         const fogStart = () => {
             if (typeof window.singlePlayerFog !== 'function' || !island) return;
-            let done = [];
-            try {
-                done = JSON.parse(load(FOG_DONE_KEY, '[]'));
-            } catch {
-                done = [];
-            }
-            const send = () =>
-                window.singlePlayerFog({
-                    type: 'load',
-                    originX: island.originX,
-                    originZ: island.originZ,
-                    size: island.size,
-                    cell: island.cell,
-                    areas: island.areas,
-                    places: island.places || [],
-                    data: load(FOG_KEY, ''),
-                    done,
-                    start: { x: island.town[0], z: island.town[1], r: (island.townRadius || 24) + 12 }
-                });
+            const send = () => window.singlePlayerFog({ type: 'load', originX: island.originX, originZ: island.originZ, size: island.size });
             if (window.singlePlayerWorldUp) send();
             else (window.singlePlayerReady || Promise.resolve()).then(send);
         };
-        // the fog picture: one pixel per cell, row 0 = north, dark where nobody has been, grey where it's locked
+        // the picture: one pixel per cell, row 0 = north, a grey veil where it's locked
         const paintFog = () => {
             const w = fog.w;
             fogCanvas.width = fogCanvas.height = w;
             const img = fogCtx.createImageData(w, w);
             for (let cz = 0; cz < w; cz++) {
                 for (let cx = 0; cx < w; cx++) {
+                    if (fog.locked[cz * w + cx] < 0) continue;
                     const o = ((w - 1 - cz) * w + cx) * 4;
-                    const i = cz * w + cx;
-                    const lock = fog.locked && fog.locked[i] >= 0;
-                    const c = lock ? LOCK_COLOUR : FOG_COLOUR;
-                    img.data[o] = c[0];
-                    img.data[o + 1] = c[1];
-                    img.data[o + 2] = c[2];
-                    img.data[o + 3] = lock ? LOCK_COLOUR[3] : fog.cells[i] ? 0 : 255;
+                    for (let k = 0; k < 4; k++) img.data[o + k] = LOCK_COLOUR[k];
                 }
             }
             fogCtx.putImageData(img, 0, 0);
         };
-        const unpackCells = data => {
-            const cells = new Uint8Array(fog.w * fog.w);
-            try {
-                const bytes = Uint8Array.from(atob(data || ''), c => c.charCodeAt(0));
-                for (let i = 0; i < cells.length; i++) cells[i] = (bytes[i >> 3] >> (i & 7)) & 1;
-            } catch {
-                /* keep it dark */
-            }
-            return cells;
-        };
-        const packFog = () => {
-            const bytes = new Uint8Array(Math.ceil(fog.cells.length / 8));
-            fog.cells.forEach((v, i) => v && (bytes[i >> 3] |= 1 << (i & 7)));
-            let str = '';
-            for (let i = 0; i < bytes.length; i += 0x8000) str += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-            return btoa(str);
-        };
-        let fogSaveTimer = 0;
-        const saveFogSoon = () => {
-            if (fogSaveTimer) return;
-            fogSaveTimer = setTimeout(() => {
-                fogSaveTimer = 0;
-                store(FOG_KEY, packFog());
-            }, 2000);
-        };
-        window.addEventListener('pagehide', () => fog.cells && store(FOG_KEY, packFog()));
         // each character keeps one colour on both maps (in the order of the party portraits)
         const MEMBER_COLOURS = ['#ffd24a', '#5ad1ff', '#ff86c8', '#9be36b'];
         const memberOrder = [];
@@ -745,42 +682,19 @@
             if (!m || !island) return;
             if (m.kind === 'fog-all') {
                 fog.w = Math.ceil(island.size / FOG_CELL);
-                fog.cells = unpackCells(m.data);
                 // each cell's locked area ('.' = open): a number per cell, -1 where it's open
-                fog.locked = null;
-                if (typeof m.locked === 'string' && m.locked.length === fog.cells.length) {
-                    fog.locked = new Int8Array(fog.cells.length).fill(-1);
+                fog.locked = new Int8Array(fog.w * fog.w).fill(-1);
+                if (typeof m.locked === 'string' && m.locked.length === fog.locked.length) {
                     for (let i = 0; i < m.locked.length; i++) if (m.locked[i] !== '.') fog.locked[i] = parseInt(m.locked[i], 36);
                 }
                 fog.locks = Array.isArray(m.locks) ? m.locks : [];
                 buildLockLabels();
                 paintFog();
-                store(FOG_KEY, packFog());
+                drawWorld();
             } else if (m.kind === 'fog') {
-                if (fog.cells && m.cells?.length) {
-                    for (const i of m.cells) {
-                        fog.cells[i] = 1;
-                        fogCtx.clearRect(i % fog.w, fog.w - 1 - Math.floor(i / fog.w), 1, 1);
-                    }
-                    saveFogSoon();
-                }
                 if (Array.isArray(m.party)) fog.party = m.party;
-            } else if (m.kind === 'fog-region') {
-                let done = [];
-                try {
-                    done = JSON.parse(load(FOG_DONE_KEY, '[]'));
-                } catch {
-                    done = [];
-                }
-                if (!done.includes(m.region)) done.push(m.region);
-                store(FOG_DONE_KEY, JSON.stringify(done));
-                showToast('map', 'Region charted!', m.coins ? `${m.name} · +${m.coins} coins` : m.name);
+                if (worldOpen) drawWorld();
             }
-            if (m.regions) {
-                fog.regions = m.regions;
-                updateExplored();
-            }
-            if (m.kind !== 'fog' || m.cells?.length || worldOpen) drawWorld();
         });
         // ---------- world map: pinch or buttons to zoom, drag to look around, symbols for useful places ----------
         const HIDDEN_KEY = 'hud.mapHidden';
@@ -799,15 +713,7 @@
         const wmTip = el('div', { class: 'hud-wm-tip', hidden: '' }, wmTipName, wmWalk);
         const wmPin = el('div', { class: 'hud-wm-pin', hidden: '' });
         const wmDest = el('div', { class: 'hud-wm-dest', hidden: '' });
-        // how much of the island has been seen, and each region's share; tap to see the list
-        const wmExplored = el('button', { class: 'hud-wm-chip hud-wm-explored', hidden: '', 'aria-expanded': 'false' }, '');
-        const wmRegions = el('div', { class: 'hud-wm-regions', hidden: '' });
-        wmExplored.addEventListener('click', () => {
-            wmRegions.hidden = !wmRegions.hidden;
-            wmExplored.setAttribute('aria-expanded', String(!wmRegions.hidden));
-            updateExplored();
-        });
-        wmView.append(wmImg, fogCanvas, wmLayer, wmDest, wmMembers, youMarker, wmPin, wmTip, wmRegions);
+        wmView.append(wmImg, fogCanvas, wmLayer, wmDest, wmMembers, youMarker, wmPin, wmTip);
         const zoomBtn = (label, text, fn) => el('button', { class: 'hud-wm-btn', 'aria-label': label, onclick: fn }, text);
         const wmLegend = el('div', { class: 'hud-wm-legend' });
         const worldMap = el(
@@ -880,7 +786,6 @@
                 wmLegend.append(chip);
             }
             wmLegend.append(mmZoomButton); // the minimap's own zoom lives here now, off the minimap
-            wmLegend.prepend(wmExplored);
         };
         // places an island project opens: their name, what it takes, and a tap to the Island sheet
         const wmLocks = [];
@@ -901,31 +806,6 @@
                 wmLocks.push({ node, x: l.x - island.originX + 0.5, z: l.z - island.originZ + 0.5 });
             }
         };
-        const updateExplored = () => {
-            const regions = fog.regions || [];
-            if (!fog.cells || !regions.length) {
-                wmExplored.hidden = true;
-                return;
-            }
-            const charted = regions.filter(r => r.done).length;
-            const pct = Math.floor(regions.reduce((n, r) => n + r.pct, 0) / regions.length);
-            wmExplored.hidden = false;
-            wmExplored.textContent = `Explored ${pct}% · ${charted}/${regions.length} charted`;
-            if (wmRegions.hidden) return;
-            wmRegions.replaceChildren(
-                el('h3', {}, 'Regions'),
-                el('p', { class: 'hud-muted' }, 'Uncover a region on the map to chart it. Each one pays a few coins.'),
-                ...regions.map(r =>
-                    el(
-                        'div',
-                        { class: 'hud-wm-region' + (r.done ? ' done' : '') },
-                        el('span', {}, r.name.charAt(0).toUpperCase() + r.name.slice(1)),
-                        el('i', { class: 'hud-wm-regionbar' }, el('i', { style: `width:${r.done ? 100 : r.pct}%` })),
-                        el('b', {}, r.done ? 'Charted' : r.pct + '%')
-                    )
-                )
-            );
-        };
         let tipFor = null;
         let tipAt = null; // { x, z, name, walkName, pin } in island tiles
         let walkingTo = null; // where a walk from the map is going, shown as a flag while it lasts
@@ -939,7 +819,7 @@
             tipAt = at;
             const lock = fogLock(Math.floor(at.x) + island.originX, Math.floor(at.z) + island.originZ);
             wmTipName.textContent = lock && !at.name.includes('(locked)') ? `${at.name} · opens with: ${lock.label}` : at.name;
-            wmWalk.hidden = !canWalk() || !fogKnown(Math.floor(at.x) + island.originX, Math.floor(at.z) + island.originZ);
+            wmWalk.hidden = !canWalk() || !!lock;
             wmTip.hidden = false;
             wmPin.hidden = !at.pin;
             drawWorld();
@@ -966,7 +846,6 @@
             const t = { x: Math.floor(x) + island.originX, z: Math.floor(z) + island.originZ };
             const lock = fogLock(t.x, t.z);
             if (lock) return `${lock.name} (locked)`;
-            if (!fogKnown(t.x, t.z)) return 'unexplored land';
             for (const l of island.labels || []) if (Math.hypot(l.x - t.x, l.z - 20 - t.z) < 22) return l.name;
             const a = areaName(t);
             return a ? 'the ' + a.charAt(0).toLowerCase() + a.slice(1) : 'the marked spot';
@@ -1003,7 +882,7 @@
             const tl = toView(0, size);
             wmImg.style.width = wmImg.style.height = size * wm.scale + 'px';
             wmImg.style.transform = `translate(${tl.x}px, ${tl.y}px)`;
-            fogCanvas.hidden = !fog.cells;
+            fogCanvas.hidden = !fog.locked;
             fogCanvas.style.width = fogCanvas.style.height = fog.w * FOG_CELL * wm.scale + 'px';
             fogCanvas.style.transform = `translate(${tl.x}px, ${tl.y}px)`;
             // symbols keep their size; when they crowd together, the more useful one wins
@@ -1012,11 +891,11 @@
             for (const it of wmIcons) {
                 const p = toView(it.x, it.z);
                 let show = p.x > -20 && p.y > -20 && p.x < wm.w + 20 && p.y < wm.h + 20;
-                // symbols and names only show once someone has been close enough to see them; a locked place
-                // shows its symbols greyed (what's there to work towards), and its own label instead of a name
+                // a locked place shows its symbols greyed (what's there to work towards), and its own label instead of a name
                 const lockAt = it.poi ? fogLock(Math.floor(it.x) + island.originX, Math.floor(it.z) + island.originZ) : null;
                 it.node.classList.toggle('locked', !!lockAt);
-                if (show && !lockAt) show = fogKnown(Math.floor(it.x) + island.originX, Math.floor(it.label ? it.z - 20 : it.z) + island.originZ);
+                // a locked area's own name gives way to its lock label
+                if (show && it.label && fogLock(Math.floor(it.x) + island.originX, Math.floor(it.z - 20) + island.originZ)) show = false;
                 if (show && it.poi) {
                     show = shown(it.poi.kind) && !placed.some(q => Math.abs(q.x - p.x) < gap && Math.abs(q.y - p.y) < gap);
                     if (show) placed.push(p);
@@ -1474,11 +1353,6 @@
         };
         const showLevel = (skill, level) => {
             levelQueue.push({ skill, level });
-            if (!levelBusy) nextLevel();
-        };
-        // any other good news, in the same toast (a region charted on the map)
-        showToast = (iconName, title, text) => {
-            levelQueue.push({ icon: iconName, title, text });
             if (!levelBusy) nextLevel();
         };
 
@@ -2686,6 +2560,105 @@
             talk.onclick = cont && !options.length && !objs.length ? () => (press(44, cont.id), navigator.vibrate?.(6)) : null;
         };
 
+        // ---------- crafting stations: tap a furnace, anvil, wheel, kiln or fire for its make menu ----------
+        // The world (src/engine/Stations.ts) sends what the station makes once you get there, greyed out where a
+        // level, tool or materials are missing; a tap on a tile makes 1, 5 or as many as the bag allows.
+        const station = el('section', { class: 'hud-station hud-glass', 'aria-label': 'Make', hidden: '' });
+        hud.append(station);
+        let stationCount = localStorage.getItem('hud.makeCount') || 'all';
+        let stationMenu = null;
+        const stationOpenGroups = new Set();
+        const sendStation = cmd => window.singlePlayerStation?.(cmd);
+        const renderStation = () => {
+            const m = stationMenu;
+            station.hidden = !m;
+            hud.classList.toggle('station-open', !!m);
+            if (!m) return;
+            const scroll = station.querySelector('.hud-station-list')?.scrollTop ?? 0;
+            const seg = el(
+                'div',
+                { class: 'hud-seg hud-station-seg', role: 'radiogroup', 'aria-label': 'How many' },
+                ...[
+                    ['1', '1'],
+                    ['5', '5'],
+                    ['all', 'All']
+                ].map(([k, label]) =>
+                    el(
+                        'button',
+                        {
+                            role: 'radio',
+                            'aria-checked': String(stationCount === k),
+                            class: stationCount === k ? 'on' : '',
+                            onclick: () => {
+                                stationCount = k;
+                                localStorage.setItem('hud.makeCount', k);
+                                renderStation();
+                            }
+                        },
+                        label
+                    )
+                )
+            );
+            const head = el('div', { class: 'hud-panel-head' }, el('h2', {}, m.title), seg, el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => sendStation({ type: 'close' }) }, icon('close')));
+            const list = el('div', { class: 'hud-station-list' });
+            let grid = null;
+            let group = null;
+            // a metal you can't work yet and have no bars of folds into one line (tap it to look anyway)
+            const later = new Map();
+            for (const r of m.rows) {
+                if (!r.group) continue;
+                const g = later.get(r.group) ?? { locked: true, level: Infinity, skill: r.skill };
+                g.locked &&= /^Needs .* \d+$/.test(r.why) && r.inputs.every(i => i.have === 0);
+                g.level = Math.min(g.level, r.level);
+                later.set(r.group, g);
+            }
+            for (const r of m.rows) {
+                if (!grid || r.group !== group) {
+                    group = r.group;
+                    grid = el('div', { class: 'hud-station-grid' });
+                    const g = later.get(group);
+                    if (g?.locked && !stationOpenGroups.has(group)) {
+                        const name = group;
+                        list.append(el('button', { class: 'hud-station-later', onclick: () => (stationOpenGroups.add(name), renderStation()) }, el('b', {}, group), el('small', {}, `from ${g.skill} ${g.level}`)));
+                        grid.hidden = true;
+                    } else if (group) list.append(el('h3', {}, group));
+                    list.append(grid);
+                }
+                if (grid.hidden) continue;
+                const needs = r.inputs.map(i => el('span', { class: 'hud-station-need' + (i.have >= i.count ? ' ok' : '') }, itemIcon(i.obj, 1), `${i.have}/${i.count}`));
+                const tile = el(
+                    'button',
+                    { class: 'hud-station-tile' + (r.ok ? '' : ' off'), 'aria-disabled': String(!r.ok), title: r.inputs.map(i => `${i.count} ${i.name}`).join(' + ') },
+                    itemIcon(r.obj, r.amount),
+                    el('b', {}, r.name),
+                    r.ok ? (r.max ? el('small', {}, `can make ${r.max}`) : el('small', {}, r.skill)) : el('small', { class: 'why' }, r.why),
+                    needs.length ? el('span', { class: 'hud-station-needs' }, ...needs) : ''
+                );
+                tile.addEventListener('click', () => {
+                    if (!r.ok) {
+                        navigator.vibrate?.([10, 40, 10]);
+                        return;
+                    }
+                    navigator.vibrate?.(8);
+                    sendStation({ type: 'make', id: r.id, count: stationCount === 'all' ? 0 : Number(stationCount) });
+                });
+                grid.append(tile);
+            }
+            station.replaceChildren(head, list);
+            list.scrollTop = scroll;
+        };
+        window.addEventListener('sp-station', e => {
+            const reply = e.detail;
+            if (reply?.kind === 'menu' && stationMenu?.title !== reply.title) stationOpenGroups.clear();
+            stationMenu = reply?.kind === 'menu' ? reply : null;
+            if (stationMenu) {
+                toggleMore(false);
+                showPanel(null);
+                if (tasksOpen) setTasks(false);
+            }
+            renderStation();
+        });
+
         // chat (single-player): no chat button or message box. Recent game messages float at the bottom,
         // and the panel only pops up for NPC dialogues and amount prompts
         const recent = el('div', { class: 'hud-recent hud-glass', 'aria-live': 'polite' });
@@ -2723,7 +2696,7 @@
         // edge (or on a message box, which lets taps through), and the browser's "ghost" mouse click that follows a
         // touch, which lands on the game when the HUD element under the finger closed itself on touch.
         const GUARD_PX = 14;
-        const GUARDED = '.hud-talk, #hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, .party-bar, .party-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
+        const GUARDED = '.hud-talk, .hud-station, #hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, .party-bar, .party-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
         function nearHud(x, y, selector = GUARDED) {
             for (const n of document.querySelectorAll(selector)) {
                 if (!n.getClientRects().length || n.closest('[hidden]')) continue; // (fixed elements have no offsetParent)

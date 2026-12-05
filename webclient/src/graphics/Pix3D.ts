@@ -128,8 +128,11 @@ export default class Pix3D extends Pix2D {
         return rgb;
     }
 
+    static gamma: number = 0.8; // custom: the brightness the palette was last built with (GPU smooth ground)
+
     static setBrightness(brightness: number): void {
         const randomBrightness: number = brightness + Math.random() * 0.03 - 0.015;
+        this.gamma = randomBrightness;
         let offset: number = 0;
         for (let y: number = 0; y < 512; y++) {
             const hue: number = ((y / 8) | 0) / 64.0 + 0.0078125;

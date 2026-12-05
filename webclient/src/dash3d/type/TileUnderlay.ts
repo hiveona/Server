@@ -6,6 +6,9 @@ export default class TileUnderlay {
     readonly textureId: number;
     readonly colour: number;
     readonly flat: boolean;
+    // custom: GPU renderer. Ground colour at the SW, SE, NE, NW corners as hue, saturation, lightness (0..1 each),
+    // blended with the neighbouring tiles so the ground has no seams. Set by World.build.
+    smooth: Float32Array | null = null;
 
     constructor(southwestColor: number, southeastColor: number, northeastColor: number, northwestColor: number, textureId: number, color: number, flat: boolean) {
         this.southwestColor = southwestColor;
