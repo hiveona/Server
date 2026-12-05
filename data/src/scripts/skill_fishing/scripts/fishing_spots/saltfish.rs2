@@ -24,10 +24,7 @@ switch_obj(last_useitem) {
 
 
 [label,attempt_fish_shrimp]
-// check if they have fishing equipment
-if (~check_fish_equipment(net) = false) {
-    return;
-}
+// Wenmoor: a net is an upgrade, not a must. Without one you fish by hand, at half the pace.
 // check if inv is full
 if (inv_freespace(inv) < 1) {
     anim(null, 0);
@@ -40,9 +37,14 @@ if (%action_delay < map_clock) {
     return;
 } 
 if (%action_delay = calc(map_clock + 3)) {
-    mes("You cast out your net...");
-    anim(human_smallnet, 0);
-    sound_synth(net, 0, 0);
+    if (inv_total(inv, net) < 1) {
+        mes("You have no net, so you try to catch fish with your hands...");
+        anim(human_pickupfloor, 0);
+    } else {
+        mes("You cast out your net...");
+        anim(human_smallnet, 0);
+        sound_synth(net, 0, 0);
+    }
     p_opnpc(4);
 } else if (%action_delay = map_clock) {
     // doesnt play anim here
@@ -55,10 +57,6 @@ if (%action_delay = calc(map_clock + 3)) {
 
 
 [label,fish_shrimp]
-// check if they have fishing equipment
-if (~check_fish_equipment(net) = false) {
-    return;
-}
 // check if inv is full again
 if (inv_freespace(inv) < 1) {
     anim(null, 0);
@@ -66,9 +64,17 @@ if (inv_freespace(inv) < 1) {
     return;
 }
 if (%action_delay < map_clock) {
-    %action_delay = calc(map_clock + 5);
+    if (inv_total(inv, net) < 1) {
+        %action_delay = calc(map_clock + 10);
+    } else {
+        %action_delay = calc(map_clock + 5);
+    }
 } else if (%action_delay = map_clock) {
-    anim(human_smallnet, 0);
+    if (inv_total(inv, net) < 1) {
+        anim(human_pickupfloor, 0);
+    } else {
+        anim(human_smallnet, 0);
+    }
     if (stat(fishing) >= 15) {
         ~fish_roll(raw_shrimp, raw_anchovies, net, null);
     } else {

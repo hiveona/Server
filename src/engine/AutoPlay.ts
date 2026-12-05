@@ -1750,7 +1750,7 @@ class AutoPlayManager {
             this.stop(player, need ? `you need ${g.skill} level ${need} for that.` : `there's nothing to train ${g.skill} on.`);
             return false;
         }
-        const equipped = levelOk.filter(a => this.usableTools(player, a).some(t => this.owned(player, t)));
+        const equipped = levelOk.filter(a => a.tool.bare || this.usableTools(player, a).some(t => this.owned(player, t)));
         if (!equipped.length) {
             this.stop(player, `you don't have ${levelOk[0].tool.name} in your bag or your bank.`);
             return false;
@@ -1835,7 +1835,7 @@ class AutoPlayManager {
         const needBait = a.bait !== -1 && this.total(player.getInventory(InvType.INV), a.bait) === 0;
         const level = player.baseLevels[SKILL_STAT[a.skill]];
 
-        if (carriedIdx === -1 && bankIdx === -1) {
+        if (carriedIdx === -1 && bankIdx === -1 && !a.tool.bare) {
             this.stop(player, `you don't have ${a.tool.name} in your bag or your bank.`);
             return false;
         }
@@ -1844,7 +1844,8 @@ class AutoPlayManager {
             return false;
         }
         const upgrade = carriedIdx !== -1 && bankIdx !== -1 && bankIdx < carriedIdx && s.bankCheckedAt !== level;
-        if (carriedIdx === -1 || needBait || upgrade) {
+        const noTool = carriedIdx === -1 && bankIdx !== -1; // working by hand is fine, but a tool in the bank is better
+        if (noTool || needBait || upgrade) {
             s.bankCheckedAt = level;
             if (carriedIdx === -1) s.note = `Getting ${a.tool.name} from the bank`;
             else if (needBait) s.note = `Getting ${(ObjType.get(a.bait).name ?? 'bait').toLowerCase()} from the bank`;
@@ -2005,7 +2006,7 @@ class AutoPlayManager {
             const have = player.baseLevels[d.stat];
             if (have < a.level) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: true, ready: false, note: `Needs ${a.skill} ${a.level}` };
             const tool = this.usableTools(player, a).some(t => this.owned(player, t));
-            if (!tool) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: false, ready: false, note: `No ${a.tool.name.replace(/^an? /, '')} in bag or bank` };
+            if (!tool && !a.tool.bare) return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: false, ready: false, note: `No ${a.tool.name.replace(/^an? /, '')} in bag or bank` };
             if (a.bait !== -1 && !this.owned(player, a.bait))
                 return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: false, ready: false, note: `No ${(ObjType.get(a.bait).name ?? 'bait').toLowerCase()} in bag or bank` };
             return { id: d.id, name: d.name, skill: d.skill, stat: d.stat, level: a.level, locked: false, ready: true, note: `${a.skill} ${a.level}+` };

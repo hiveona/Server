@@ -18,8 +18,9 @@ export const SKILL_STAT: Record<GoalSkill, number> = {
     Fishing: PlayerStat.FISHING
 };
 
-// a tool the task needs; the first usable one in the list is the best
-export type ToolNeed = { name: string; options: { obj: number; level: number }[] };
+// a tool the task needs; the first usable one in the list is the best.
+// bare: the task also works by hand (slower), so the tool is an upgrade, not a must
+export type ToolNeed = { name: string; options: { obj: number; level: number }[]; bare?: boolean };
 
 export type Activity = {
     skill: GoalSkill;
@@ -56,6 +57,7 @@ export function allActivities(): Activity[] {
     // axes have no woodcutting level in this era; any axe works, better ones cut faster
     const axes: ToolNeed = {
         name: 'an axe',
+        bare: true,
         options: opts([
             ['rune_axe', 1],
             ['adamant_axe', 1],
@@ -68,6 +70,7 @@ export function allActivities(): Activity[] {
     };
     const picks: ToolNeed = {
         name: 'a pickaxe',
+        bare: true,
         options: opts([
             ['rune_pickaxe', 41],
             ['adamant_pickaxe', 31],
@@ -122,7 +125,7 @@ export function allActivities(): Activity[] {
         if (!byCategory.has(c)) byCategory.set(c, []);
         byCategory.get(c)!.push(id);
     }
-    const spot = (category: string, op: number, opName: string, level: number, tool: string, toolName: string, bait: string | null, products: string[]) => {
+    const spot = (category: string, op: number, opName: string, level: number, tool: string, toolName: string, bait: string | null, products: string[], bare = false) => {
         const ids = byCategory.get(CategoryType.getId(category)) ?? [];
         const t = opts([[tool, level]]);
         if (!ids.length || !t.length) return;
@@ -135,11 +138,11 @@ export function allActivities(): Activity[] {
             opName,
             level,
             products: products.map(obj).filter(o => o !== -1),
-            tool: { name: toolName, options: t },
+            tool: { name: toolName, options: t, bare },
             bait: bait ? obj(bait) : -1
         });
     };
-    spot('saltfish', 1, 'Net', 1, 'net', 'a small fishing net', null, ['raw_shrimp', 'raw_anchovies']);
+    spot('saltfish', 1, 'Net', 1, 'net', 'a small fishing net', null, ['raw_shrimp', 'raw_anchovies'], true); // by hand without a net
     spot('saltfish', 3, 'Bait', 5, 'fishing_rod', 'a fishing rod', 'fishing_bait', ['raw_sardine', 'raw_herring']);
     spot('freshfish', 1, 'Lure', 20, 'fly_fishing_rod', 'a fly fishing rod', 'feather', ['raw_trout', 'raw_salmon']);
     spot('freshfish', 3, 'Bait', 25, 'fishing_rod', 'a fishing rod', 'fishing_bait', ['raw_pike']);

@@ -39,20 +39,20 @@ if (stat(mining) < $levelreq) {
     ~mesbox("You need a mining level of <tostring($levelreq)> to mine this rock.");
     return;
 }
+// Wenmoor: a pickaxe is an upgrade, not a must. Without one you pick at the rock by hand, at half the pace.
 def_obj $pickaxe = ~pickaxe_checker;
-if ($pickaxe = null) {
-    anim(null, 0);
-    ~mesbox("You need a pickaxe to mine this rock. You do not have a pickaxe which you have the Mining level to use.");
-    return;
-}
-def_int $mining_rate = oc_param($pickaxe, mining_rate);
+def_int $mining_rate = ~mining_swing_rate($pickaxe);
 if (%action_delay < map_clock) {
     %action_delay = calc(map_clock + $mining_rate);
     p_oploc(1);
     return;
 }
-anim(oc_param($pickaxe, mining_animation), 0);
-mes("You swing your pick at the rock.");
+anim(~mining_anim($pickaxe), 0);
+if ($pickaxe = null) {
+    mes("You have no pickaxe, so you pick at the rock by hand.");
+} else {
+    mes("You swing your pick at the rock.");
+}
 if (%action_delay = map_clock) {
     jump($get_ore);
 }
@@ -76,13 +76,9 @@ if (stat(mining) < $levelreq) {
     ~mesbox("You need a mining level of <tostring($levelreq)> to mine this rock.");
     return;
 }
+// Wenmoor: a pickaxe is an upgrade, not a must. Without one you pick at the rock by hand, at half the pace.
 def_obj $pickaxe = ~pickaxe_checker;
-if ($pickaxe = null) {
-    anim(null, 0);
-    ~mesbox("You need a pickaxe to mine this rock. You do not have a pickaxe which you have the Mining level to use.");
-    return;
-}
-def_int $mining_rate = oc_param($pickaxe, mining_rate);
+def_int $mining_rate = ~mining_swing_rate($pickaxe);
 
 // sounds and skill anim is based off https://youtu.be/ix4_VVi9Xm4
 sound_synth(mine_quick, 0, 0);
@@ -91,7 +87,7 @@ sound_synth(mine_quick, 0, 0);
 if (%action_delay < map_clock) {
     %action_delay = calc(map_clock + $mining_rate);
 } else if (%action_delay = map_clock) {
-    anim(oc_param($pickaxe, mining_animation), 0);
+    anim(~mining_anim($pickaxe), 0);
     jump($get_ore);
 }
 p_oploc(3);
@@ -235,3 +231,16 @@ if ($rand < 10) return (uncut_ruby);
 if ($rand < 26) return (uncut_emerald);
 if ($rand < 58) return (uncut_sapphire);
 else return(null);
+
+// ticks between swings: the pickaxe's own rate, or twice a bronze pickaxe's by hand
+[proc,mining_swing_rate](obj $pickaxe)(int)
+if ($pickaxe = null) {
+    return(calc(oc_param(bronze_pickaxe, mining_rate) * 2));
+}
+return(oc_param($pickaxe, mining_rate));
+
+[proc,mining_anim](obj $pickaxe)(seq)
+if ($pickaxe = null) {
+    return(human_pickupfloor);
+}
+return(oc_param($pickaxe, mining_animation));
