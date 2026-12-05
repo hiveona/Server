@@ -11,16 +11,13 @@
 switch_obj (last_useitem)
 {
     case thread : ~chatplayer("<p,happy>Perhaps I should use a needle with a piece of leather instead.");
-    case leather : @craft_leather_interface;
-    case flax : @wm_sew_linen;
-    case hard_leather : @craft_leather(hardleather_body);
-    case dragon_leather, dragon_leather_blue, dragon_leather_red, dragon_leather_black : @craft_dhide_interface(last_useslot);
+    case leather, flax, fur, ball_of_wool, wm_wolf_pelt, wm_drake_hide, dragon_leather, wm_emberhide, wm_moss_fibre, wm_frostweave, wm_manaweave, wm_emberweave : @wm_gear_menu(last_useitem);
     case default : ~displaymessage(^dm_default);
 };
 
 [opheldu,leather]
 if (last_useitem = needle) {
-    @craft_leather_interface;
+    @wm_gear_menu(leather);
 }
 ~displaymessage(^dm_default);
 
@@ -29,7 +26,8 @@ if (last_useitem = needle) @craft_leather(hardleather_body);
 ~displaymessage(^dm_default);
 
 [opheldu,dragon_leather]
-if (last_useitem = needle) @craft_dhide_interface(last_slot);
+if (last_useitem = needle) @wm_gear_menu(dragon_leather);
+if (last_useitem = wm_rune_ember) @wm_weave(dragon_leather, wm_rune_ember, wm_emberhide, 85, 800);
 ~displaymessage(^dm_default);
 
 [opheldu,dragon_leather_blue]
@@ -61,12 +59,6 @@ if ($product_data = null) {
     ~displaymessage(^dm_default);
     return;
 }
-if (db_getfield($product_data, craft_leather_table:members, 0) = true) {
-    if (map_members = ^false) {
-        mes(^mes_members_feature);
-        return;
-    }
-}
 // check level
 def_int $level = db_getfield($product_data, craft_leather_table:levelrequired, 0);
 if (stat(crafting) < $level) {
@@ -77,20 +69,11 @@ def_namedobj $leather;
 def_int $leather_count;
 $leather, $leather_count = db_getfield($product_data, craft_leather_table:leather, 0);
 if (inv_total(inv, $leather) < $leather_count) {
-    mes("You don't have enough leather to make <db_getfield($product_data, craft_leather_table:name, 0)>.");
+    mes("You need <tostring($leather_count)> <lowercase(oc_name($leather))> to make <db_getfield($product_data, craft_leather_table:name, 0)>.");
     return;
 }
-if (inv_total(inv, thread) < 1) {
-    ~objbox(thread, "You need some thread to make anything out of leather.", 250, 0, divide(^objbox_height, 2));
-    return;
-}
-// delete thread after 5 uses are met
-%thread_used = calc(%thread_used + 1);
-if (%thread_used > 4) {
-    inv_del(inv, thread, 1);
-    mes("You use up one of your reels of Thread.");
-    %thread_used = 0;
-}
+// Wenmoor: a needle is all it takes (no thread)
+anim(human_pickuptable, 0);
 inv_del(inv, $leather, $leather_count);
 
 inv_add(inv, $product, 1);

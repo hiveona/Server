@@ -7,6 +7,11 @@
 // - med helm -> helm (full_helm), chainbody -> body (platebody), plateskirt -> legs (platelegs),
 //   square shield -> shield (kiteshield)
 // - black (drops only, not a smithing metal) -> steel; dragon -> rune; dragon shield halves -> rune shield
+// Ranged and magic (one hood, body, legs and hands piece per tier; one bow per wood; arrows only):
+// - darts, javelins, throwing knives and axes -> arrows of that metal; crossbow bolts -> bronze arrows
+// - longbows -> the shortbow of the same wood
+// - coif -> leather hood (leather_cowl); hard and studded leather -> leather body/chaps; gloves, boots -> vambraces
+// - blue, red and black dragonhide -> green (dragon leather) pieces
 import ObjType from '#/cache/config/ObjType.js';
 import Player from '#/engine/entity/Player.js';
 import { Inventory } from '#/engine/Inventory.js';
@@ -16,7 +21,26 @@ const WEAPON = /^(dagger|scimitar|longsword|2h_sword|mace|warhammer|battleaxe|sp
 const ARMOUR: Record<string, string> = { med_helm: 'full_helm', chainbody: 'platebody', plateskirt: 'platelegs', sq_shield: 'kiteshield' };
 const KEPT = new Set(['sword', 'full_helm', 'platebody', 'platelegs', 'kiteshield', 'axe']);
 
+const LEATHER: Record<string, string> = {
+    coif: 'leather_cowl',
+    hardleather_body: 'leather_armour',
+    studded_body: 'leather_armour',
+    studded_chaps: 'leather_chaps',
+    leather_gloves: 'leather_vambraces',
+    leather_boots: 'leather_vambraces',
+    bolt: 'bronze_arrow',
+    poison_bolt: 'bronze_arrow',
+    adamnt_thrownaxe: 'adamant_arrow'
+};
+
 export function retiredGearTarget(name: string): string | null {
+    if (LEATHER[name]) return LEATHER[name];
+    const dhide = /^(?:blue|red|black)_(dragonhide_body|dragonhide_chaps|dragon_vambraces)$/.exec(name);
+    if (dhide) return dhide[1];
+    const longbow = /^(unstrung_)?(?:(\w+)_)?longbow$/.exec(name);
+    if (longbow) return `${longbow[1] ?? ''}${longbow[2] ? longbow[2] + '_' : ''}shortbow`;
+    const thrown = /^(bronze|iron|steel|black|mithril|adamant|rune)_(dart|javelin|knife|thrownaxe)(_p)?$/.exec(name);
+    if (thrown) return `${METAL[thrown[1]]}_arrow`;
     if (name === 'dragonshield_a' || name === 'dragonshield_b') return 'rune_kiteshield';
     if (name === 'adamnt_warhammer') return 'adamant_sword'; // the 2004 name has a typo
     const m = /^(bronze|iron|steel|mithril|adamant|rune|black|dragon)_(\w+)$/.exec(name);

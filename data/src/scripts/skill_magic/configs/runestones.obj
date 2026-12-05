@@ -272,11 +272,12 @@ womanwear=model_377_obj_wear,0
 manhead=model_44_obj_wear
 womanhead=model_102_obj_wear
 weight=1lb
-param=magicattack,3
-param=stabdefence,1
-param=slashdefence,1
-param=crushdefence,1
-param=magicdefence,2
+param=magicattack,1
+param=stabdefence,4
+param=slashdefence,4
+param=crushdefence,4
+param=magicdefence,3
+param=rangedefence,1
 
 [wm_linen_top]
 name=Linen robe top
@@ -296,11 +297,12 @@ womanwear=model_348_idk,0
 manwear2=model_292_idk
 womanwear2=model_456_idk
 weight=2lb
-param=magicattack,8
-param=stabdefence,3
-param=slashdefence,3
-param=crushdefence,3
-param=magicdefence,6
+param=magicattack,3
+param=stabdefence,12
+param=slashdefence,12
+param=crushdefence,12
+param=magicdefence,9
+param=rangedefence,2
 
 [wm_linen_bottom]
 name=Linen robe bottom
@@ -317,8 +319,10 @@ wearpos=legs
 manwear=model_265_obj_wear,0
 womanwear=model_428_idk,0
 weight=2lb
-param=magicattack,5
-param=stabdefence,2
-param=slashdefence,2
-param=crushdefence,2
-param=magicdefence,4
+param=magicattack,2
+param=stabdefence,7
+param=slashdefence,7
+param=crushdefence,7
+param=magicdefence,5
+param=rangedefence,1
+

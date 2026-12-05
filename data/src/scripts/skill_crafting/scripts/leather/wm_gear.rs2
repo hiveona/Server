@@ -1,0 +1,106 @@
+// Wenmoor gear tiers for ranged (hides) and magic (cloth). A needle on a material opens a menu of its four
+// pieces (wm_craft_set rows in leather.dbrow); @craft_leather (leather.rs2) makes the one picked.
+//
+//   tier  ranged (Defence + Ranged)          magic (Defence + Magic)
+//   1     leather (cowhide, from the tanner)  flax
+//   2     bear fur (bears)                    ball of wool (sheep, spinning wheel)
+//   3     wolf pelt (wolves)                  moss fibre (moss giants)
+//   4     drake hide (baby dragons)           frostweave (frost scale on wool)
+//   5     dragon leather (green dragons)      manaweave (manaleaf on moss fibre)
+//   6     emberhide (ember runestone on       emberweave (ember runestone on manaweave)
+//         dragon leather)
+
+[label,wm_gear_menu](obj $material)
+db_find(wm_craft_set:material, $material);
+def_dbrow $set = db_findnext;
+if ($set = null) {
+    ~displaymessage(^dm_default);
+    return;
+}
+def_namedobj $hands;
+def_namedobj $hood;
+def_namedobj $legs;
+def_namedobj $body;
+$hands, $hood, $legs, $body = db_getfield($set, wm_craft_set:products, 0);
+def_namedobj $choice = ~multiobj4("What would you like to make?",
+    $hands, 28, 13, 180, oc_name($hands), 0, 76,
+    $hood, 148, 13, 180, oc_name($hood), 120, 76,
+    $legs, 268, 13, 180, oc_name($legs), 240, 76,
+    $body, 388, 13, 180, oc_name($body), 360, 76
+);
+if ($choice = null) {
+    return;
+}
+@craft_leather($choice);
+
+// the materials you sew (a needle on any of them, either way round)
+[opheldu,fur] if (last_useitem = needle) @wm_gear_menu(fur); ~displaymessage(^dm_default);
+[opheldu,flax] if (last_useitem = needle) @wm_gear_menu(flax); ~displaymessage(^dm_default);
+[opheldu,wm_wolf_pelt] if (last_useitem = needle) @wm_gear_menu(wm_wolf_pelt); ~displaymessage(^dm_default);
+[opheldu,wm_drake_hide] if (last_useitem = needle) @wm_gear_menu(wm_drake_hide); ~displaymessage(^dm_default);
+[opheldu,wm_emberhide] if (last_useitem = needle) @wm_gear_menu(wm_emberhide); ~displaymessage(^dm_default);
+[opheldu,wm_frostweave] if (last_useitem = needle) @wm_gear_menu(wm_frostweave); ~displaymessage(^dm_default);
+
+[opheldu,wm_moss_fibre]
+switch_obj (last_useitem) {
+    case needle : @wm_gear_menu(wm_moss_fibre);
+    case wm_manaleaf : @wm_weave(wm_moss_fibre, wm_manaleaf, wm_manaweave, 70, 500);
+    case default : ~displaymessage(^dm_default);
+}
+
+[opheldu,wm_manaweave]
+switch_obj (last_useitem) {
+    case needle : @wm_gear_menu(wm_manaweave);
+    case wm_rune_ember : @wm_weave(wm_manaweave, wm_rune_ember, wm_emberweave, 85, 800);
+    case default : ~displaymessage(^dm_default);
+}
+
+[opheldu,wm_emberweave] if (last_useitem = needle) @wm_gear_menu(wm_emberweave); ~displaymessage(^dm_default);
+
+[opheldu,wm_frost_scale]
+switch_obj (last_useitem) {
+    case ball_of_wool : @wm_weave(ball_of_wool, wm_frost_scale, wm_frostweave, 50, 300);
+    case default : ~displaymessage(^dm_default);
+}
+
+[opheldu,wm_rune_ember]
+switch_obj (last_useitem) {
+    case dragon_leather : @wm_weave(dragon_leather, wm_rune_ember, wm_emberhide, 85, 800);
+    case wm_manaweave : @wm_weave(wm_manaweave, wm_rune_ember, wm_emberweave, 85, 800);
+    case default : ~displaymessage(^dm_default);
+}
+
+// one material and one ingredient make one upgraded material, the whole bagful at once
+[label,wm_weave](namedobj $base, namedobj $add, namedobj $product, int $level, int $xp)
+if (stat(crafting) < $level) {
+    ~mesbox("You need a Crafting level of <tostring($level)> to make <lowercase(oc_name($product))>.");
+    return;
+}
+anim(human_pickuptable, 0);
+p_delay(2);
+def_int $count = min(inv_total(inv, $base), inv_total(inv, $add));
+if ($count = 0) {
+    return;
+}
+inv_del(inv, $base, $count);
+inv_del(inv, $add, $count);
+inv_add(inv, $product, $count);
+stat_advance(crafting, calc($count * $xp));
+mes("You make <tostring($count)> <lowercase(oc_name($product))>.");
+
+// ---- drops: the animals that give the new hides and fibre
+[ai_queue3,wolf]
+gosub(npc_death);
+if (npc_findhero = ^false) {
+    return;
+}
+obj_add(npc_coord, npc_param(death_drop), 1, ^lootdrop_duration);
+obj_add(npc_coord, wm_wolf_pelt, 1, ^lootdrop_duration);
+
+[ai_queue3,babydragon]
+gosub(npc_death);
+if (npc_findhero = ^false) {
+    return;
+}
+obj_add(npc_coord, npc_param(death_drop), 1, ^lootdrop_duration);
+obj_add(npc_coord, wm_drake_hide, 1, ^lootdrop_duration);

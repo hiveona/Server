@@ -14,7 +14,7 @@ if ($random < 1) {
 } else if ($random < 2) {
     obj_add(npc_coord, steel_sword, 1, ^lootdrop_duration);
 } else if ($random < 3) {
-    obj_add(npc_coord, black_knife, 1, ^lootdrop_duration);
+    obj_add(npc_coord, steel_arrow, 1, ^lootdrop_duration);
 } else if ($random < 4) {
     obj_add(npc_coord, steel_sword, 1, ^lootdrop_duration);
 } else if ($random < 5) {

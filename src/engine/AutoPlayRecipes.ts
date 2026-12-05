@@ -199,37 +199,27 @@ export function allRecipes(foods: number[]): Recipe[] {
     const knife = obj('knife');
     if (bows !== -1 && knife !== -1) {
         const cLog = column(bows, 'log');
-        const cShafts = column(bows, 'shafts');
         const cShort = column(bows, 'shortbow');
-        const cLong = column(bows, 'longbow');
         for (const row of DbRowType.getInTable(bows)) {
             const log = field(row, cLog)[0] as number;
             if (log === undefined) continue;
-            const shafts = (field(row, cShafts)[0] as number) ?? 0;
             const [shortBow, shortLevel] = field(row, cShort) as number[];
-            const [longBow, longLevel] = field(row, cLong) as number[];
-            if (shortBow === undefined || longBow === undefined) continue;
-            const level = shafts > 0 ? 1 : shortLevel;
+            if (shortBow === undefined) continue;
             list.push({
                 id: `Fletch:${ObjType.get(log).debugname}`,
                 skill: 'Crafting',
                 name: `Fletch ${lowerName(log)}`,
                 stat: PlayerStat.FLETCHING,
                 hudStat: PlayerStat.CRAFTING,
-                level,
+                level: 1,
                 station: null,
                 use: knife,
                 on: log,
                 inputs: [{ obj: log, count: 1 }],
                 tool: knife,
-                // the question has arrow shafts first when the logs can make them
-                choose: lvl => {
-                    const off = shafts > 0 ? 1 : 0;
-                    if (lvl >= longLevel) return { resume: off + 1 };
-                    if (lvl >= shortLevel) return { resume: off };
-                    return shafts > 0 ? { resume: 0 } : null;
-                },
-                products: [obj('arrow_shaft'), shortBow, longBow].filter(o => o !== -1),
+                // every log asks: arrow shafts or a shortbow (longbows are retired)
+                choose: lvl => ({ resume: lvl >= shortLevel ? 1 : 0 }),
+                products: [obj('arrow_shaft'), shortBow].filter(o => o !== -1),
                 what: lowerName(log)
             });
         }

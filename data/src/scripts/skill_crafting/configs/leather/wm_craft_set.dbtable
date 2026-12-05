@@ -1,0 +1,3 @@
+[wm_craft_set]
+column=material,obj,INDEXED,REQUIRED
+column=products,namedobj,namedobj,namedobj,namedobj

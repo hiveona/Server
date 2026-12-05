@@ -1,203 +1,494 @@
-[craft_leather_gloves]
-table=craft_leather_table
-data=members,false
-data=levelrequired,1
-data=name,a pair of Leather Gloves
-data=leather,leather,1
-data=product,leather_gloves
-data=productexp,138
-
-[craft_leather_boots]
-table=craft_leather_table
-data=members,false
-data=levelrequired,7
-data=name,a pair of Leather Boots
-data=leather,leather,1
-data=product,leather_boots
-data=productexp,163
+// Wenmoor: hides (ranged) and cloth (magic), 6 tiers x 4 pieces. Needle on the material opens the menu
+// (wm_craft_set rows). Level = tier start (1, 15, 30, 50, 70, 85) + hands 0, hood 2, legs 4, body 6.
 
 [craft_leather_vambraces]
 table=craft_leather_table
-data=members,false
-data=levelrequired,11
-data=name,a pair of Leather Vambraces
+data=members,no
+data=levelrequired,1
+data=name,a leather vambraces
 data=leather,leather,1
 data=product,leather_vambraces
-data=productexp,220
-
-[craft_dragonhide_vamb]
-table=craft_leather_table
-data=members,true
-data=levelrequired,57
-data=name,a pair of green Dragonhide Vambraces
-data=leather,dragon_leather,1
-data=product,dragon_vambraces
-data=productexp,620
-
-[craft_leather_chaps]
-table=craft_leather_table
-data=members,false
-data=levelrequired,18
-data=name,some Leather Chaps
-data=leather,leather,1
-data=product,leather_chaps
-data=productexp,270
-
-[craft_dragonhide_chaps]
-table=craft_leather_table
-data=members,true
-data=levelrequired,60
-data=name,a pair of green Dragonhide Chaps
-data=leather,dragon_leather,2
-data=product,dragonhide_chaps
-data=productexp,1240
-
-[craft_leather_body]
-table=craft_leather_table
-data=members,false
-data=levelrequired,14
-data=name,a Leather Body
-data=leather,leather,1
-data=product,leather_armour
-data=productexp,250
-
-[craft_hardleather_body]
-table=craft_leather_table
-data=members,false
-data=levelrequired,28
-data=name,a Hard Leather Body
-data=leather,hard_leather,1
-data=product,hardleather_body
-data=productexp,350
-
-[craft_dragonhide_body]
-table=craft_leather_table
-data=members,true
-data=levelrequired,63
-data=name,a green Dragonhide Body
-data=leather,dragon_leather,3
-data=product,dragonhide_body
-data=productexp,1860
+data=productexp,120
 
 [craft_leather_cowl]
 table=craft_leather_table
-data=members,false
-data=levelrequired,9
-data=name,a Leather Cowl
-data=leather,leather,1
+data=members,no
+data=levelrequired,3
+data=name,a leather hood
+data=leather,leather,2
 data=product,leather_cowl
-data=productexp,185
+data=productexp,240
 
-[craft_coif]
+[craft_leather_chaps]
 table=craft_leather_table
-data=members,true
-data=levelrequired,38
-data=name,a Coif
-data=leather,leather,1
-data=product,coif
-data=productexp,370
+data=members,no
+data=levelrequired,5
+data=name,a leather chaps
+data=leather,leather,3
+data=product,leather_chaps
+data=productexp,360
 
-[craft_dragonhide_vamb_blue]
+[craft_leather_armour]
 table=craft_leather_table
-data=members,true
-data=levelrequired,66
-data=name,a pair of blue Dragonhide Vambraces
-data=leather,dragon_leather_blue,1
-data=product,blue_dragon_vambraces
+data=members,no
+data=levelrequired,7
+data=name,a leather body
+data=leather,leather,4
+data=product,leather_armour
+data=productexp,480
+
+[craft_wm_bear_vambraces]
+table=craft_leather_table
+data=members,no
+data=levelrequired,15
+data=name,a bearhide vambraces
+data=leather,fur,1
+data=product,wm_bear_vambraces
+data=productexp,250
+
+[craft_wm_bear_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,17
+data=name,a bearhide hood
+data=leather,fur,2
+data=product,wm_bear_hood
+data=productexp,500
+
+[craft_wm_bear_chaps]
+table=craft_leather_table
+data=members,no
+data=levelrequired,19
+data=name,a bearhide chaps
+data=leather,fur,3
+data=product,wm_bear_chaps
+data=productexp,750
+
+[craft_wm_bear_body]
+table=craft_leather_table
+data=members,no
+data=levelrequired,21
+data=name,a bearhide body
+data=leather,fur,4
+data=product,wm_bear_body
+data=productexp,1000
+
+[craft_wm_wolf_vambraces]
+table=craft_leather_table
+data=members,no
+data=levelrequired,30
+data=name,a wolfhide vambraces
+data=leather,wm_wolf_pelt,1
+data=product,wm_wolf_vambraces
+data=productexp,450
+
+[craft_wm_wolf_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,32
+data=name,a wolfhide hood
+data=leather,wm_wolf_pelt,2
+data=product,wm_wolf_hood
+data=productexp,900
+
+[craft_wm_wolf_chaps]
+table=craft_leather_table
+data=members,no
+data=levelrequired,34
+data=name,a wolfhide chaps
+data=leather,wm_wolf_pelt,3
+data=product,wm_wolf_chaps
+data=productexp,1350
+
+[craft_wm_wolf_body]
+table=craft_leather_table
+data=members,no
+data=levelrequired,36
+data=name,a wolfhide body
+data=leather,wm_wolf_pelt,4
+data=product,wm_wolf_body
+data=productexp,1800
+
+[craft_wm_drake_vambraces]
+table=craft_leather_table
+data=members,no
+data=levelrequired,50
+data=name,a drakehide vambraces
+data=leather,wm_drake_hide,1
+data=product,wm_drake_vambraces
 data=productexp,700
 
-[craft_dragonhide_vamb_red]
+[craft_wm_drake_hood]
 table=craft_leather_table
-data=members,true
-data=levelrequired,73
-data=name,a pair of red Dragonhide Vambraces
-data=leather,dragon_leather_red,1
-data=product,red_dragon_vambraces
-data=productexp,780
-
-[craft_dragonhide_vamb_black]
-table=craft_leather_table
-data=members,true
-data=levelrequired,79
-data=name,a pair of black Dragonhide Vambraces
-data=leather,dragon_leather_black,1
-data=product,black_dragon_vambraces
-data=productexp,860
-
-[craft_dragonhide_chaps_blue]
-table=craft_leather_table
-data=members,true
-data=levelrequired,68
-data=name,a pair of blue Dragonhide Chaps
-data=leather,dragon_leather_blue,2
-data=product,blue_dragonhide_chaps
+data=members,no
+data=levelrequired,52
+data=name,a drakehide hood
+data=leather,wm_drake_hide,2
+data=product,wm_drake_hood
 data=productexp,1400
 
-[craft_dragonhide_chaps_red]
+[craft_wm_drake_chaps]
 table=craft_leather_table
-data=members,true
-data=levelrequired,75
-data=name,a pair of red Dragonhide Chaps
-data=leather,dragon_leather_red,2
-data=product,red_dragonhide_chaps
-data=productexp,1560
-
-[craft_dragonhide_chaps_black]
-table=craft_leather_table
-data=members,true
-data=levelrequired,82
-data=name,a pair of black Dragonhide Chaps
-data=leather,dragon_leather_black,2
-data=product,black_dragonhide_chaps
-data=productexp,1720
-
-[craft_dragonhide_body_blue]
-table=craft_leather_table
-data=members,true
-data=levelrequired,71
-data=name,a blue Dragonhide Body
-data=leather,dragon_leather_blue,3
-data=product,blue_dragonhide_body
+data=members,no
+data=levelrequired,54
+data=name,a drakehide chaps
+data=leather,wm_drake_hide,3
+data=product,wm_drake_chaps
 data=productexp,2100
 
-[craft_dragonhide_body_red]
+[craft_wm_drake_body]
 table=craft_leather_table
-data=members,true
-data=levelrequired,77
-data=name,a red Dragonhide Body
-data=leather,dragon_leather_red,3
-data=product,red_dragonhide_body
-data=productexp,2340
+data=members,no
+data=levelrequired,56
+data=name,a drakehide body
+data=leather,wm_drake_hide,4
+data=product,wm_drake_body
+data=productexp,2800
 
-[craft_dragonhide_body_black]
+[craft_dragon_vambraces]
 table=craft_leather_table
-data=members,true
-data=levelrequired,84
-data=name,a black Dragonhide Body
-data=leather,dragon_leather_black,3
-data=product,black_dragonhide_body
-data=productexp,2580
+data=members,no
+data=levelrequired,70
+data=name,a dragon vambraces
+data=leather,dragon_leather,1
+data=product,dragon_vambraces
+data=productexp,1000
 
-[green_dhide_interface_table]
-table=dhide_interface_table
-data=color,Green
-data=leather,dragon_leather
-data=interface_items,dragonhide_body,dragon_vambraces,dragonhide_chaps
+[craft_wm_dragon_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,72
+data=name,a dragonhide hood
+data=leather,dragon_leather,2
+data=product,wm_dragon_hood
+data=productexp,2000
 
-[blue_dhide_interface_table]
-table=dhide_interface_table
-data=color,Blue
-data=leather,dragon_leather_blue
-data=interface_items,blue_dragonhide_body,blue_dragon_vambraces,blue_dragonhide_chaps
+[craft_dragonhide_chaps]
+table=craft_leather_table
+data=members,no
+data=levelrequired,74
+data=name,a dragonhide chaps
+data=leather,dragon_leather,3
+data=product,dragonhide_chaps
+data=productexp,3000
 
-[red_dhide_interface_table]
-table=dhide_interface_table
-data=color,Red
-data=leather,dragon_leather_red
-data=interface_items,red_dragonhide_body,red_dragon_vambraces,red_dragonhide_chaps
+[craft_dragonhide_body]
+table=craft_leather_table
+data=members,no
+data=levelrequired,76
+data=name,a dragonhide body
+data=leather,dragon_leather,4
+data=product,dragonhide_body
+data=productexp,4000
 
-[black_dhide_interface_table]
-table=dhide_interface_table
-data=color,Black
-data=leather,dragon_leather_black
-data=interface_items,black_dragonhide_body,black_dragon_vambraces,black_dragonhide_chaps
+[craft_wm_ember_vambraces]
+table=craft_leather_table
+data=members,no
+data=levelrequired,85
+data=name,an emberhide vambraces
+data=leather,wm_emberhide,1
+data=product,wm_ember_vambraces
+data=productexp,1400
+
+[craft_wm_ember_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,87
+data=name,an emberhide hood
+data=leather,wm_emberhide,2
+data=product,wm_ember_hood
+data=productexp,2800
+
+[craft_wm_ember_chaps]
+table=craft_leather_table
+data=members,no
+data=levelrequired,89
+data=name,an emberhide chaps
+data=leather,wm_emberhide,3
+data=product,wm_ember_chaps
+data=productexp,4200
+
+[craft_wm_ember_body]
+table=craft_leather_table
+data=members,no
+data=levelrequired,91
+data=name,an emberhide body
+data=leather,wm_emberhide,4
+data=product,wm_ember_body
+data=productexp,5600
+
+[craft_wm_linen_gloves]
+table=craft_leather_table
+data=members,no
+data=levelrequired,1
+data=name,a linen gloves
+data=leather,flax,1
+data=product,wm_linen_gloves
+data=productexp,120
+
+[craft_wm_linen_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,3
+data=name,a linen hood
+data=leather,flax,2
+data=product,wm_linen_hood
+data=productexp,240
+
+[craft_wm_linen_bottom]
+table=craft_leather_table
+data=members,no
+data=levelrequired,5
+data=name,a linen robe bottom
+data=leather,flax,3
+data=product,wm_linen_bottom
+data=productexp,360
+
+[craft_wm_linen_top]
+table=craft_leather_table
+data=members,no
+data=levelrequired,7
+data=name,a linen robe top
+data=leather,flax,4
+data=product,wm_linen_top
+data=productexp,480
+
+[craft_wm_wool_gloves]
+table=craft_leather_table
+data=members,no
+data=levelrequired,15
+data=name,a wool gloves
+data=leather,ball_of_wool,1
+data=product,wm_wool_gloves
+data=productexp,250
+
+[craft_wm_wool_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,17
+data=name,a wool hood
+data=leather,ball_of_wool,2
+data=product,wm_wool_hood
+data=productexp,500
+
+[craft_wm_wool_bottom]
+table=craft_leather_table
+data=members,no
+data=levelrequired,19
+data=name,a wool robe bottom
+data=leather,ball_of_wool,3
+data=product,wm_wool_bottom
+data=productexp,750
+
+[craft_wm_wool_top]
+table=craft_leather_table
+data=members,no
+data=levelrequired,21
+data=name,a wool robe top
+data=leather,ball_of_wool,4
+data=product,wm_wool_top
+data=productexp,1000
+
+[craft_wm_moss_gloves]
+table=craft_leather_table
+data=members,no
+data=levelrequired,30
+data=name,a mossweave gloves
+data=leather,wm_moss_fibre,1
+data=product,wm_moss_gloves
+data=productexp,450
+
+[craft_wm_moss_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,32
+data=name,a mossweave hood
+data=leather,wm_moss_fibre,2
+data=product,wm_moss_hood
+data=productexp,900
+
+[craft_wm_moss_bottom]
+table=craft_leather_table
+data=members,no
+data=levelrequired,34
+data=name,a mossweave robe bottom
+data=leather,wm_moss_fibre,3
+data=product,wm_moss_bottom
+data=productexp,1350
+
+[craft_wm_moss_top]
+table=craft_leather_table
+data=members,no
+data=levelrequired,36
+data=name,a mossweave robe top
+data=leather,wm_moss_fibre,4
+data=product,wm_moss_top
+data=productexp,1800
+
+[craft_wm_frost_gloves]
+table=craft_leather_table
+data=members,no
+data=levelrequired,50
+data=name,a frostweave gloves
+data=leather,wm_frostweave,1
+data=product,wm_frost_gloves
+data=productexp,700
+
+[craft_wm_frost_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,52
+data=name,a frostweave hood
+data=leather,wm_frostweave,2
+data=product,wm_frost_hood
+data=productexp,1400
+
+[craft_wm_frost_bottom]
+table=craft_leather_table
+data=members,no
+data=levelrequired,54
+data=name,a frostweave robe bottom
+data=leather,wm_frostweave,3
+data=product,wm_frost_bottom
+data=productexp,2100
+
+[craft_wm_frost_top]
+table=craft_leather_table
+data=members,no
+data=levelrequired,56
+data=name,a frostweave robe top
+data=leather,wm_frostweave,4
+data=product,wm_frost_top
+data=productexp,2800
+
+[craft_wm_mana_gloves]
+table=craft_leather_table
+data=members,no
+data=levelrequired,70
+data=name,a manaweave gloves
+data=leather,wm_manaweave,1
+data=product,wm_mana_gloves
+data=productexp,1000
+
+[craft_wm_mana_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,72
+data=name,a manaweave hood
+data=leather,wm_manaweave,2
+data=product,wm_mana_hood
+data=productexp,2000
+
+[craft_wm_mana_bottom]
+table=craft_leather_table
+data=members,no
+data=levelrequired,74
+data=name,a manaweave robe bottom
+data=leather,wm_manaweave,3
+data=product,wm_mana_bottom
+data=productexp,3000
+
+[craft_wm_mana_top]
+table=craft_leather_table
+data=members,no
+data=levelrequired,76
+data=name,a manaweave robe top
+data=leather,wm_manaweave,4
+data=product,wm_mana_top
+data=productexp,4000
+
+[craft_wm_emberweave_gloves]
+table=craft_leather_table
+data=members,no
+data=levelrequired,85
+data=name,an emberweave gloves
+data=leather,wm_emberweave,1
+data=product,wm_emberweave_gloves
+data=productexp,1400
+
+[craft_wm_emberweave_hood]
+table=craft_leather_table
+data=members,no
+data=levelrequired,87
+data=name,an emberweave hood
+data=leather,wm_emberweave,2
+data=product,wm_emberweave_hood
+data=productexp,2800
+
+[craft_wm_emberweave_bottom]
+table=craft_leather_table
+data=members,no
+data=levelrequired,89
+data=name,an emberweave robe bottom
+data=leather,wm_emberweave,3
+data=product,wm_emberweave_bottom
+data=productexp,4200
+
+[craft_wm_emberweave_top]
+table=craft_leather_table
+data=members,no
+data=levelrequired,91
+data=name,an emberweave robe top
+data=leather,wm_emberweave,4
+data=product,wm_emberweave_top
+data=productexp,5600
+
+[wm_set_leather]
+table=wm_craft_set
+data=material,leather
+data=products,leather_vambraces,leather_cowl,leather_chaps,leather_armour
+
+[wm_set_fur]
+table=wm_craft_set
+data=material,fur
+data=products,wm_bear_vambraces,wm_bear_hood,wm_bear_chaps,wm_bear_body
+
+[wm_set_wm_wolf_pelt]
+table=wm_craft_set
+data=material,wm_wolf_pelt
+data=products,wm_wolf_vambraces,wm_wolf_hood,wm_wolf_chaps,wm_wolf_body
+
+[wm_set_wm_drake_hide]
+table=wm_craft_set
+data=material,wm_drake_hide
+data=products,wm_drake_vambraces,wm_drake_hood,wm_drake_chaps,wm_drake_body
+
+[wm_set_dragon_leather]
+table=wm_craft_set
+data=material,dragon_leather
+data=products,dragon_vambraces,wm_dragon_hood,dragonhide_chaps,dragonhide_body
+
+[wm_set_wm_emberhide]
+table=wm_craft_set
+data=material,wm_emberhide
+data=products,wm_ember_vambraces,wm_ember_hood,wm_ember_chaps,wm_ember_body
+
+[wm_set_flax]
+table=wm_craft_set
+data=material,flax
+data=products,wm_linen_gloves,wm_linen_hood,wm_linen_bottom,wm_linen_top
+
+[wm_set_ball_of_wool]
+table=wm_craft_set
+data=material,ball_of_wool
+data=products,wm_wool_gloves,wm_wool_hood,wm_wool_bottom,wm_wool_top
+
+[wm_set_wm_moss_fibre]
+table=wm_craft_set
+data=material,wm_moss_fibre
+data=products,wm_moss_gloves,wm_moss_hood,wm_moss_bottom,wm_moss_top
+
+[wm_set_wm_frostweave]
+table=wm_craft_set
+data=material,wm_frostweave
+data=products,wm_frost_gloves,wm_frost_hood,wm_frost_bottom,wm_frost_top
+
+[wm_set_wm_manaweave]
+table=wm_craft_set
+data=material,wm_manaweave
+data=products,wm_mana_gloves,wm_mana_hood,wm_mana_bottom,wm_mana_top
+
+[wm_set_wm_emberweave]
+table=wm_craft_set
+data=material,wm_emberweave
+data=products,wm_emberweave_gloves,wm_emberweave_hood,wm_emberweave_bottom,wm_emberweave_top

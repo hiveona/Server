@@ -50,14 +50,16 @@ wearpos=hands
 manwear=model_177_obj_wear,0
 womanwear=model_354_obj_wear,0
 weight=8oz
-param=rangeattack,4
-param=stabdefence,2
-param=slashdefence,2
+param=rangeattack,2
+param=stabdefence,1
+param=slashdefence,1
 param=crushdefence,1
+param=magicdefence,3
+param=rangedefence,2
 
 [dragon_vambraces]
 cost=2500
-name=Dragon vambraces
+name=Dragonhide vambraces
 desc=Made from 100% real dragon hide.
 model=model_2656_obj
 recol1s=8420
@@ -75,12 +77,12 @@ manwear=model_178_obj_wear,0
 womanwear=model_355_obj_wear,0
 category=category_16
 weight=10oz
-param=magicattack,-10
-param=rangeattack,8
-param=stabdefence,3
-param=slashdefence,2
-param=crushdefence,4
-param=magicdefence,2
+param=rangeattack,13
+param=stabdefence,6
+param=slashdefence,6
+param=crushdefence,6
+param=magicdefence,12
+param=rangedefence,9
 
 [leather_chaps]
 cost=20
@@ -98,10 +100,12 @@ manwear=model_262_obj_wear,0
 womanwear=model_425_obj_wear,0
 category=armour_legs
 weight=6lb
-param=rangeattack,4
-param=stabdefence,2
-param=slashdefence,2
-param=crushdefence,1
+param=rangeattack,2
+param=stabdefence,4
+param=slashdefence,4
+param=crushdefence,4
+param=magicdefence,8
+param=rangedefence,6
 
 [studded_chaps]
 cost=750
@@ -144,13 +148,12 @@ manwear=model_258_obj_wear,0
 womanwear=model_423_obj_wear,0
 category=armour_legs
 weight=12lb
-param=magicattack,-10
-param=rangeattack,8
-param=stabdefence,22
-param=slashdefence,16
-param=crushdefence,24
-param=magicdefence,8
-param=rangedefence,22
+param=rangeattack,17
+param=stabdefence,18
+param=slashdefence,18
+param=crushdefence,18
+param=magicdefence,35
+param=rangedefence,27
 
 [leather_armour]
 name=Leather body
@@ -166,13 +169,12 @@ manwear=model_311_obj_wear,0
 womanwear=model_475_obj_wear,0
 category=armour_body
 weight=6lb
-param=magicattack,-2
-param=rangeattack,2
-param=stabdefence,8
-param=slashdefence,9
-param=crushdefence,10
-param=magicdefence,4
-param=rangedefence,9
+param=rangeattack,3
+param=stabdefence,7
+param=slashdefence,7
+param=crushdefence,7
+param=magicdefence,14
+param=rangedefence,11
 
 [hardleather_body]
 cost=170
@@ -234,17 +236,16 @@ manwear=model_314_obj_wear,0
 womanwear=model_477_obj_wear,0
 category=armour_body
 weight=15lb
-param=magicattack,-15
-param=rangeattack,15
-param=stabdefence,40
-param=slashdefence,32
-param=crushdefence,45
-param=magicdefence,20
-param=rangedefence,40
+param=rangeattack,21
+param=stabdefence,29
+param=slashdefence,29
+param=crushdefence,29
+param=magicdefence,59
+param=rangedefence,46
 
 [leather_cowl]
 cost=24
-name=Leather cowl
+name=Leather hood
 desc=Better than no armour!
 model=model_2541_obj
 recol1s=11630
@@ -267,10 +268,10 @@ category=armour_helmet
 weight=2lb
 param=rangeattack,1
 param=stabdefence,2
-param=slashdefence,3
-param=crushdefence,4
-param=magicdefence,2
-param=rangedefence,3
+param=slashdefence,2
+param=crushdefence,2
+param=magicdefence,5
+param=rangedefence,4
 
 [coif]
 cost=200

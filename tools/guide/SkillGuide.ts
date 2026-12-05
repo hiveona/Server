@@ -438,14 +438,26 @@ export function buildSkillGuide(): SkillGuide {
         const product = c.datum(r, 'product');
         const [leather, n] = c.data(r, 'leather')[0] ?? [];
         if (!c.real(product) || !c.real(leather)) continue;
-        add(STAT.crafting, 'Leather', {
+        // hides make ranged armour, cloth makes robes (skill_crafting/scripts/leather/wm_gear.rs2)
+        const cloth = ['flax', 'ball_of_wool', 'wm_moss_fibre', 'wm_frostweave', 'wm_manaweave', 'wm_emberweave'].includes(leather!);
+        add(STAT.crafting, cloth ? 'Robes' : 'Leather', {
             name: c.objName(product!),
             level: int(c.datum(r, 'levelrequired')),
             xp: xp(c.datum(r, 'productexp')),
             obj: c.id(product!),
-            uses: uses([leather, int(n)], ['thread', 1]),
+            uses: uses([leather, int(n)]),
             tools: [c.id('needle')]
         });
+    }
+    // upgraded hides and cloth: "@wm_weave(base, ingredient, product, level, xp)", one of each per product
+    const weaves = new Set<string>();
+    for (const s of c.scripts) {
+        for (const m of s.text.matchAll(/@wm_weave\((\w+), (\w+), (\w+), (\d+), (\d+)\)/g)) {
+            const [, base, extra, product, level, exp] = m;
+            if (weaves.has(product) || !c.real(product)) continue;
+            weaves.add(product);
+            add(STAT.crafting, 'Materials', { name: c.objName(product), level: int(level), xp: xp(exp), obj: c.id(product), uses: uses([base, 1], [extra, 1]) });
+        }
     }
     // the struct crafts: jewellery, glass, pottery, spinning, studded leather, battlestaves
     for (const [name, st] of c.structs) {
