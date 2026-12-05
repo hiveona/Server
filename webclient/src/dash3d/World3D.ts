@@ -273,6 +273,11 @@ export default class World3D {
     private readonly maxTileZ: number;
     private readonly levelHeightmaps: Int32Array[][];
     private readonly levelTiles: (Ground | null)[][][];
+
+    // custom: lets World.build attach smooth ground colours for the GPU renderer
+    getGround(level: number, x: number, z: number): Ground | null {
+        return this.levelTiles[level][x][z];
+    }
     private readonly temporaryLocs: (Location | null)[];
     private readonly levelTileOcclusionCycles: Int32Array[][];
     private readonly mergeIndexA: Int32Array;

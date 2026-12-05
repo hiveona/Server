@@ -297,6 +297,71 @@ export default class World {
         this.blendMagnitude = new Int32Array(maxTileZ);
     }
 
+    // custom: GPU renderer. The classic ground gives each tile one colour, rounded to the 16-bit palette, so
+    // neighbouring tiles meet at a hard seam and the grass reads as a checkerboard. Here every tile corner
+    // gets the average of the tiles around it (unrounded) and its own light, so colour flows across tiles.
+    private smoothGround(scene: World3D, level: number, tileHsl: Float32Array): void {
+        const maxZ: number = this.maxTileZ;
+        const light: Int32Array[] = this.levelLightmap;
+        const corner = (out: Float32Array, at: number, cx: number, cz: number): void => {
+            let n: number = 0;
+            let hx: number = 0;
+            let hy: number = 0;
+            let s: number = 0;
+            let l: number = 0;
+            for (let dx: number = -1; dx <= 0; dx++) {
+                for (let dz: number = -1; dz <= 0; dz++) {
+                    const o: number = ((cx + dx) * maxZ + cz + dz) * 3;
+                    if (o < 0 || o >= tileHsl.length || tileHsl[o] < 0) {
+                        continue;
+                    }
+                    // hue is an angle: average it as a direction so red-ish hues near 0 and 1 don't cancel out
+                    const a: number = tileHsl[o] * Math.PI * 2;
+                    hx += Math.cos(a);
+                    hy += Math.sin(a);
+                    s += tileHsl[o + 1];
+                    l += tileHsl[o + 2];
+                    n++;
+                }
+            }
+            let h: number = Math.atan2(hy, hx) / (Math.PI * 2);
+            if (h < 0) {
+                h += 1;
+            }
+            // the same lighting as FloType.mulHSL, without rounding
+            const lit: number = Math.min(126 / 128, Math.max(2 / 128, ((l / n) * light[cx][cz]) / 128));
+            // pale colours lose saturation, as in FloType.hsl24to16
+            let sat: number = s / n;
+            const base: number = (l / n) * 256;
+            for (const step of [179, 192, 217, 243]) {
+                if (base > step) {
+                    sat /= 2;
+                }
+            }
+            out[at] = h;
+            out[at + 1] = sat;
+            out[at + 2] = lit;
+        };
+        for (let x: number = 1; x < this.maxTileX - 1; x++) {
+            for (let z: number = 1; z < maxZ - 1; z++) {
+                if (tileHsl[(x * maxZ + z) * 3] < 0) {
+                    continue;
+                }
+                const ground = scene.getGround(level, x, z);
+                const target = ground?.underlay ?? ground?.overlay;
+                if (!target) {
+                    continue;
+                }
+                const smooth: Float32Array = new Float32Array(12);
+                corner(smooth, 0, x, z);
+                corner(smooth, 3, x + 1, z);
+                corner(smooth, 6, x + 1, z + 1);
+                corner(smooth, 9, x, z + 1);
+                target.smooth = smooth;
+            }
+        }
+    }
+
     build(scene: World3D | null, collision: (CollisionMap | null)[]): void {
         for (let level: number = 0; level < CollisionConstants.LEVELS; level++) {
             for (let x: number = 0; x < CollisionConstants.SIZE; x++) {
@@ -356,6 +421,9 @@ export default class World {
                 }
             }
 
+            // custom: each tile's blended ground colour before rounding, for the GPU renderer's smooth ground
+            const tileHsl: Float32Array = new Float32Array(this.maxTileX * this.maxTileZ * 3).fill(-1);
+
             for (let z: number = 0; z < this.maxTileZ; z++) {
                 this.blendChroma[z] = 0;
                 this.blendSaturation[z] = 0;
@@ -367,7 +435,6 @@ export default class World {
             for (let x0: number = -5; x0 < this.maxTileX + 5; x0++) {
                 for (let z0: number = 0; z0 < this.maxTileZ; z0++) {
                     const x1: number = x0 + 5;
-                    let debugMag: number;
 
                     if (x1 >= 0 && x1 < this.maxTileX) {
                         const underlayId: number = this.levelTileUnderlayIds[level][x1][z0] & 0xff;
@@ -378,7 +445,7 @@ export default class World {
                             this.blendSaturation[z0] += flu.saturation;
                             this.blendLightness[z0] += flu.lightness;
                             this.blendLuminance[z0] += flu.luminance;
-                            debugMag = this.blendMagnitude[z0]++;
+                            this.blendMagnitude[z0]++;
                         }
                     }
 
@@ -392,7 +459,7 @@ export default class World {
                             this.blendSaturation[z0] -= flu.saturation;
                             this.blendLightness[z0] -= flu.lightness;
                             this.blendLuminance[z0] -= flu.luminance;
-                            debugMag = this.blendMagnitude[z0]--;
+                            this.blendMagnitude[z0]--;
                         }
                     }
                 }
@@ -446,6 +513,10 @@ export default class World {
                                     const saturation: number = (saturationAccumulator / magnitudeAccumulator) | 0;
                                     let lightness: number = (lightnessAccumulator / magnitudeAccumulator) | 0;
                                     baseColor = FloType.hsl24to16(hue, saturation, lightness);
+                                    const o: number = (x0 * this.maxTileZ + z0) * 3;
+                                    tileHsl[o] = (hueAccumulator * 256) / luminanceAccumulator / 256;
+                                    tileHsl[o + 1] = saturationAccumulator / magnitudeAccumulator / 256;
+                                    tileHsl[o + 2] = lightnessAccumulator / magnitudeAccumulator / 256;
                                     const randomHue: number = (hue + World.randomHueOffset) & 0xff;
                                     lightness += World.randomLightnessOffset;
                                     if (lightness < 0) {
@@ -544,6 +615,10 @@ export default class World {
                         }
                     }
                 }
+            }
+
+            if (scene) {
+                this.smoothGround(scene, level, tileHsl);
             }
 
             for (let stz: number = 1; stz < this.maxTileZ - 1; stz++) {
