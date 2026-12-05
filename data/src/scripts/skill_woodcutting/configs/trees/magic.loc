@@ -2,7 +2,7 @@
 [magic_tree]
 name=Magic tree
 desc=The tree shimmers with a magical force.
-model=model_tree_magic
+model=model_treefix_magic
 width=2
 length=2
 op1=Chop down

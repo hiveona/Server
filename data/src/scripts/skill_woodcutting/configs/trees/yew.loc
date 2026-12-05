@@ -1,7 +1,7 @@
 [yew_tree]
 name=Yew
 desc=A splendid tree.
-model=model_tree_yew
+model=model_treefix_yew
 width=3
 length=3
 op1=Chop down

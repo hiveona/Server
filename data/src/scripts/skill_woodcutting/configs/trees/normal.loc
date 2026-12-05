@@ -1,7 +1,7 @@
 [tree]
 name=Tree
 desc=One of the most common trees in RuneScape.
-model=model_tree_normal
+model=model_treefix_normal
 width=2
 length=2
 mapscene=0
@@ -14,12 +14,14 @@ param=ent,macro_ent_tree1
 [lighttree]
 name=Tree
 desc=A healthy young tree.
-model=model_tree_normal
+model=model_treefix_normal
 width=2
 length=2
 mapscene=0
 op1=Chop down
 op3=hidden
+recol1s=5218
+recol1d=17633
 category=tree
 param=next_loc_stage,wm_stump_normal
 param=ent,macro_ent_tree1
@@ -27,7 +29,7 @@ param=ent,macro_ent_tree1
 [tree2]
 name=Tree
 desc=A commonly found tree.
-model=model_tree_normal2
+model=model_treefix_normal2
 width=2
 length=2
 mapscene=1
@@ -40,7 +42,7 @@ param=ent,macro_ent_tree1
 [tree3]
 name=Tree
 desc=A commonly found tree.
-model=model_tree_normal2
+model=model_treefix_normal2
 width=2
 length=2
 mapscene=1
@@ -56,12 +58,14 @@ param=ent,macro_ent_tree1
 [lighttree2]
 name=Tree
 desc=A healthy young tree.
-model=model_tree_normal2
+model=model_treefix_normal2
 width=2
 length=2
 mapscene=1
 op1=Chop down
 op3=hidden
+recol1s=5218
+recol1d=17633
 category=tree
 param=next_loc_stage,wm_stump_normal
 param=ent,macro_ent_tree1
@@ -183,7 +187,7 @@ param=ent,macro_ent_dead_tree2
 [loc_1315]
 name=Evergreen
 desc=A hardy evergreen tree.
-model=model_tree_pine
+model=model_treefix_pine
 width=2
 length=2
 op1=Chop down
@@ -196,7 +200,7 @@ param=ent,macro_ent_tree1
 [loc_1316]
 name=Evergreen
 desc=A hardy evergreen tree.
-model=model_tree_pine_large
+model=model_treefix_pine_large
 width=3
 length=3
 op1=Chop down

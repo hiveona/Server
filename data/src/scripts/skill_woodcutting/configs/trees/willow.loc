@@ -2,7 +2,7 @@
 [willow_tree]
 name=Willow
 desc=These trees are found near water.
-model=model_tree_willow
+model=model_treefix_willow
 width=2
 length=2
 mapscene=3

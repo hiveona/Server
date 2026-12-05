@@ -1,7 +1,7 @@
 [maple_tree]
 name=Maple tree
 desc=I bet this makes good syrup!
-model=model_tree_maple
+model=model_treefix_maple
 width=2
 mapscene=2
 length=2

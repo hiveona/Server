@@ -1,7 +1,7 @@
 [oaktree]
 name=Oak
 desc=A beautiful old oak.
-model=model_tree_oak
+model=model_treefix_oak
 width=3
 length=3
 op1=Chop down
