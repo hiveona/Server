@@ -504,6 +504,7 @@
         hud.append(el('div', { class: 'hud-mapwrap' }, mapBox, areaLabel));
         // portrait: a small map button with the area you're in, instead of the round minimap
         const mapBtnName = el('span', { class: 'hud-mapbtn-name' }, '');
+        let mapNameTimer = 0;
         hud.append(
             el(
                 'div',
@@ -2060,12 +2061,12 @@
                 const need = needs(sc);
                 const who = busy.get(sc.name);
                 const title = el('b', {}, sc.name);
-                if (need && go) title.append(el('span', { class: 'hud-pick-tag' }, `Project needs ${need}`));
+                const tag = need && go ? el('span', { class: 'hud-pick-tag' }, `Project needs ${need}`) : '';
                 const row = el(
                     'button',
                     { class: 'hud-task hud-pick-row' + (go ? '' : ' off') + (need && go ? ' best' : '') },
                     el('span', { class: 'hud-task-icon' }, skillIcon(sc.stat) || icon('tasks')),
-                    el('span', { class: 'hud-task-text' }, title, el('small', {}, sc.note + (who ? ` · ${who} is on it` : ''))),
+                    el('span', { class: 'hud-task-text' }, title, tag, el('small', {}, sc.note + (who ? ` · ${who} is on it` : ''))),
                     go ? el('span', { class: 'hud-task-go' }, bot.current === sc.name ? 'Running' : 'Go') : ''
                 );
                 if (go)
@@ -2130,18 +2131,19 @@
             const fill = el('i');
             fill.style.width = pct + '%';
             const can = pr.cost.some(c => c.need > c.given && c.have > 0);
-            const chips = el(
-                'span',
-                { class: 'hud-goal-chips' },
-                ...pr.cost.map(c => el('span', { class: 'hud-goal-chip' + (c.given >= c.need ? ' done' : c.given + c.have >= c.need ? ' ok' : '') }, c.obj >= 0 ? itemIcon(c.obj, 1) : '', `${fmt(c.given)}/${fmt(c.need)}`))
-            );
+            // a slim pill: the first thing it still needs, its name, a bar and the %; Put in beside it when you have some
+            const next = pr.cost.find(c => c.given < c.need) || pr.cost[0];
+            const left = pr.cost
+                .filter(c => c.given < c.need)
+                .map(c => `${c.need - c.given} ${c.name.toLowerCase()}`)
+                .join(', ');
             const open = el(
                 'button',
-                { class: 'hud-goal-open', 'aria-label': `Next project: ${pr.name}, ${pct}%. Open the island projects`, onclick: () => setTasks(true, 'island') },
-                el('span', { class: 'hud-goal-top' }, el('small', {}, 'Next project'), el('b', {}, pct + '%')),
+                { class: 'hud-goal-open', 'aria-label': `Next project: ${pr.name}, ${pct}%${left ? `, needs ${left}` : ''}. Open the island projects`, onclick: () => setTasks(true, 'island') },
+                next && next.obj >= 0 ? itemIcon(next.obj, 1) : '',
                 el('span', { class: 'hud-goal-name' }, pr.name),
                 el('span', { class: 'hud-goal-bar' }, fill),
-                chips
+                el('b', {}, pct + '%')
             );
             const parts = [open];
             if (can) parts.push(el('button', { class: 'hud-goal-give', onclick: () => askIsland({ type: 'give', id: pr.id }) }, 'Put in'));
@@ -3169,9 +3171,8 @@
                 }
                 if (worldOpen) drawWorld();
                 // the map button names the island area you're in (the world says which; else the nearest one's centre)
-                if (board?.here) {
-                    if (mapBtnName.textContent !== board.here) mapBtnName.textContent = board.here;
-                } else if (island?.places && t) {
+                let here = board?.here || null;
+                if (!here && island?.places && t) {
                     let near = null;
                     let best = Infinity;
                     for (const pl of island.places) {
@@ -3181,7 +3182,14 @@
                             near = pl.name;
                         }
                     }
-                    if (near && mapBtnName.textContent !== near) mapBtnName.textContent = near;
+                    here = near;
+                }
+                // the area's name shows under the map button for a few seconds when you walk into a new one
+                if (here && mapBtnName.textContent !== here) {
+                    mapBtnName.textContent = here;
+                    mapBtnName.classList.add('show');
+                    clearTimeout(mapNameTimer);
+                    mapNameTimer = setTimeout(() => mapBtnName.classList.remove('show'), 4000);
                 }
             }
 

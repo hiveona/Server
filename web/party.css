@@ -324,184 +324,97 @@
     min-height: 44px;
 }
 
-/* ---------- portrait: one card per character along the bottom, above the HUD's button bar ---------- */
+/* ---------- portrait: a small portrait per character down the left edge ---------- */
 .party-bar.cards {
-    top: auto;
-    left: max(12px, env(safe-area-inset-left));
-    right: max(12px, env(safe-area-inset-right));
-    bottom: var(--party-bottom, 76px);
-    display: flex;
-    flex-direction: row;
-    align-items: stretch;
-    gap: 8px;
+    gap: 10px;
 }
 
-.party-card {
-    flex: 1 1 0;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 6px 7px 7px;
+.party-pic {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    display: grid;
+    place-items: center;
+    padding: 0;
     border: none;
-    background: var(--p-raised);
-    box-shadow: var(--p-panel), var(--p-bevel);
-    text-align: left;
-    font-size: 12px;
-    line-height: 1.2;
+    background: var(--p-on);
+    box-shadow: var(--p-panel), var(--p-sunk);
     cursor: pointer;
 }
 
-.party-card.on {
-    background: #5a4426;
+.party-pic.on {
     box-shadow:
         var(--p-panel),
-        inset 2px 2px 0 0 #a07a3a,
-        inset -2px -2px 0 0 var(--p-lo),
+        var(--p-sunk),
         0 0 0 4px var(--p-gold);
 }
 
-.party-card.away,
-.party-card.wait {
+.party-pic.away,
+.party-pic.wait {
     opacity: 0.6;
 }
 
-.party-card .pc-who {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-    min-width: 0;
+.party-pic .pp-letter {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--p-gold);
 }
 
-.party-card .party-face {
-    flex: none;
-    width: 20px;
-    height: 20px;
-    font-size: 12px;
-}
-
-.party-card .pc-name {
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-weight: 600;
-}
-
-.party-card .pc-dot {
-    flex: none;
-    width: 8px;
-    height: 8px;
-    margin-left: auto;
+.party-pic .pp-dot {
+    position: absolute;
+    right: -4px;
+    top: -4px;
+    width: 9px;
+    height: 9px;
     box-shadow: 0 0 0 2px var(--p-edge);
     background: #7ec850;
 }
 
-.party-card .pc-dot.bank {
+.party-pic .pp-dot.bank {
     background: #e0a030;
 }
 
-.party-card .pc-dot.stuck {
+.party-pic .pp-dot.stuck {
     background: #e05a3c;
 }
 
-.party-card .pc-dot.off {
+.party-pic .pp-dot.off {
     background: var(--p-hi);
 }
 
-.party-card .pc-task {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-}
-
-.party-card .pc-task > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.party-card .pc-task img,
-.party-card .pc-task canvas,
-.party-card .pc-task svg {
-    flex: none;
-    width: 18px;
-    height: 18px;
-    image-rendering: pixelated;
-}
-
-.party-card .pc-bar {
-    position: relative;
-    height: 8px;
-    background: var(--p-slot);
-    box-shadow: var(--p-sunk);
-}
-
-.party-card .pc-bar i {
+.party-pic .pp-skill {
     position: absolute;
-    left: 2px;
-    top: 2px;
-    bottom: 2px;
-    max-width: calc(100% - 4px);
+    left: -7px;
+    bottom: -5px;
+    width: 20px;
+    height: 20px;
+    image-rendering: pixelated;
+    filter: drop-shadow(1px 1px 0 #000);
+}
+
+.party-pic .pp-xp {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    bottom: 3px;
+    height: 4px;
+    background: rgba(0, 0, 0, 0.6);
+}
+
+.party-pic .pp-xp i {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
     background: #5fb0e0;
 }
 
-.party-card .pc-bar.bag i {
-    background: var(--p-on-hi);
-}
-
-.party-card .pc-bar.full i {
-    background: #e05a3c;
-}
-
-.party-card .pc-kv {
-    display: flex;
-    justify-content: space-between;
-    gap: 4px;
-    font-size: 10px;
-    color: var(--p-dim);
-}
-
-.party-card .pc-kv.busy span:first-child {
-    color: #e0a030;
-}
-
-.party-card .pc-why {
-    font-size: 10px;
-    color: #ff9a80;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-}
-
-.party-card .pc-go {
-    margin-top: auto;
-    padding: 3px 0;
-    text-align: center;
-    background: var(--p-on-hi);
-    box-shadow: var(--p-panel);
-    color: #1a1208;
-    font-size: 11px;
-    text-shadow: none;
-}
-
-.party-card.party-add-card {
-    flex: 0 0 34px;
-    align-items: center;
-    justify-content: center;
-    padding: 0;
-    font-size: 20px;
+.party-pic.party-pic-add {
+    width: 30px;
+    height: 30px;
+    margin-left: 6px;
+    background: var(--p-stone);
+    box-shadow: var(--p-panel), var(--p-bevel);
     color: var(--p-gold);
-}
-
-.party-card .party-face {
-    display: grid;
-    place-items: center;
-    background: var(--p-on);
-    box-shadow: var(--p-sunk);
-    color: var(--p-gold);
-    font-weight: 700;
+    font-size: 18px;
 }
