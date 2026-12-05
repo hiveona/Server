@@ -743,7 +743,9 @@ const spans: Span[] = [];
     }
 }
 // what is drawn as planks: the straightened bridges, and anything else marked a bridge later (the broken bridge's stubs)
-const planked = (x: number, z: number) => deck[x][z] || (isBridge[x][z] && !roadBridge[x][z]);
+const planked = (x: number, z: number) => isBridge[x][z] && !roadBridge[x][z];
+// what the island map shows as a bridge
+const bridgeOnMap = (x: number, z: number) => deck[x][z] || planked(x, z);
 
 // ---- the coast
 //
@@ -2166,30 +2168,72 @@ const footbridge: P[] = [];
     }
 }
 
-// ---- bridge railings: both sides of every river bridge get a wooden railing, and a tall post stands at each corner on
-// the bank. Placed last so nothing else on the island moves; anything left on the new deck (lily pads, fishing spots)
-// is cleared off it.
+const footbridgeAt0 = new Set(footbridge.map(([x, z]) => x * N + z));
+const FOOTBRIDGE_TOP = 5; // the footbridge deck's height (the sea is at 1)
+
+// ---- raised bridges. A bridge deck lives on the level above (level 1, flagged as a bridge), so it floats over the
+// water with the river still running underneath, the way the old game did its bridges. `upper` holds those level-1
+// tiles: the deck (planks, or nothing for the footbridge until it's built) and, around it, just the heights its
+// corners need. Each river bridge arches a little over the middle, has a railing on both sides and stands on piles;
+// tall posts mark where it meets the banks. Placed last so nothing else on the island moves; anything left on the
+// water under a bridge (lily pads, fishing spots) is cleared off.
+const upper = new Map<number, string>(); // x * N + z -> the level-1 tile's map data
+// the ground's height at a tile corner, as the map writes it (shore corners are clamped to 5)
+const groundH = (x: number, z: number) => (shoreShape(x, z) ? Math.min(height(x, z), 5) : height(x, z));
+// a deck over the rectangle of tiles us x lanes (u along the bridge), at absolute height top(u) for corner u
+const raise = (at: (u: number, lane: number) => P, a: number, b: number, l0: number, top: (u: number) => number, floor: string) => {
+    for (let u = a; u <= b + 1; u++) {
+        for (let lane = l0; lane <= l0 + 3; lane++) {
+            const [x, z] = at(u, lane);
+            if (!inBounds(x, z)) continue;
+            const h = `h${Math.max(0, Math.round(top(u) - groundH(x, z)))}`;
+            const onDeck = u <= b && lane <= l0 + 2;
+            if (onDeck) upper.set(x * N + z, `${h}${floor} f2`);
+            else if (!upper.has(x * N + z)) upper.set(x * N + z, h);
+        }
+    }
+};
 {
+    // railings with a pile reaching down into the water, by how far the deck is above it (wm_bridge_railpile_<n>)
+    const PILES: [number, number][] = [
+        [32, 3437],
+        [48, 3438],
+        [64, 3439],
+        [80, 3440],
+        [96, 3441]
+    ];
+    let rails = 0;
+    // the whole rectangle is deck, so the ends are square; clear off what was on the water there
+    for (const sp of spans) for (let u = sp.a; u <= sp.b; u++) for (const lane of sp.lanes) deck[sp.alongX ? u : lane][sp.alongX ? lane : u] = true;
     for (let i = locs.length - 1; i >= 0; i--) if (deck[locs[i].x][locs[i].z]) locs.splice(i, 1);
     for (let i = npcs.length - 1; i >= 0; i--) if (deck[npcs[i].x][npcs[i].z]) npcs.splice(i, 1);
-    let rails = 0;
     for (const sp of spans) {
         const at = (u: number, lane: number): P => (sp.alongX ? [u, lane] : [lane, u]);
-        const outer = [sp.lanes[0], sp.lanes[2]];
-        for (const [k, lane] of outer.entries()) {
+        const l0 = sp.lanes[0];
+        const mid = sp.lanes[1];
+        const hA = groundH(...at(sp.a - 1, mid));
+        const hB = groundH(...at(sp.b + 1, mid));
+        const len = sp.b + 1 - sp.a;
+        const rise = Math.min(6, 2 + len / 2);
+        const top = (u: number) => {
+            const t = (u - sp.a) / len;
+            return hA + (hB - hA) * t + rise * Math.sin(Math.PI * t) + 1;
+        };
+        raise(at, sp.a, sp.b, l0, top, ` o${FLOOR.bridge}`);
+        for (const [k, lane] of [sp.lanes[0], sp.lanes[2]].entries()) {
             // the model's rail is on its +x side: face it outwards
             const angle = sp.alongX ? (k === 0 ? 1 : 3) : k === 0 ? 2 : 0;
             for (let u = sp.a; u <= sp.b; u++) {
                 const [x, z] = at(u, lane);
-                if (!deck[x][z]) continue;
-                locs.push({ x, z, id: BRIDGE.rail, shape: 10, angle });
                 rails++;
+                // every other railing stands on a pile in the water
+                if (((u - sp.a) % 2 === 1 || u === sp.b) && fresh[x][z]) {
+                    const gap = ((top(u) + top(u + 1)) / 2 - groundH(x, z)) * 8;
+                    const pile = PILES.reduce((best, p) => (Math.abs(p[0] - gap) < Math.abs(best[0] - gap) ? p : best));
+                    locs.push({ x, z, id: pile[1], shape: 10, angle, level: 1 });
+                } else locs.push({ x, z, id: BRIDGE.rail, shape: 10, angle, level: 1 });
             }
-            // where this side's deck actually starts and ends (a lane can meet its bank sooner than the others)
-            const run: number[] = [];
-            for (let u = sp.a; u <= sp.b; u++) if (deck[at(u, lane)[0]][at(u, lane)[1]]) run.push(u);
-            if (!run.length) continue;
-            for (const u of [run[0] - 1, run[run.length - 1] + 1]) {
+            for (const u of [sp.a - 1, sp.b + 1]) {
                 const [x, z] = at(u, lane);
                 if (!inBounds(x, z) || isWater(x, z)) continue;
                 for (let i = locs.length - 1; i >= 0; i--) if (locs[i].x === x && locs[i].z === z && locs[i].shape === 10) locs.splice(i, 1);
@@ -2198,10 +2242,29 @@ const footbridge: P[] = [];
             }
         }
     }
-    console.log(`bridges: ${spans.length} straightened, ${rails} railings`);
+    // the footbridge: a flat deck a little above the sea, invisible until it's built (Island.ts lays the planks)
+    if (footbridge.length) {
+        const xs = footbridge.map(([x]) => x);
+        const zs = footbridge.map(([, z]) => z);
+        const alongX = new Set(zs).size <= 2;
+        const at = (u: number, lane: number): P => (alongX ? [u, lane] : [lane, u]);
+        const us = alongX ? xs : zs;
+        const l0 = Math.min(...(alongX ? zs : xs));
+        // two lanes wide: the third lane of raise() is left as plain heights
+        const a = Math.min(...us);
+        const b = Math.max(...us);
+        for (let u = a; u <= b + 1; u++) {
+            for (let lane = l0; lane <= l0 + 2; lane++) {
+                const [x, z] = at(u, lane);
+                const h = `h${Math.max(0, Math.round(FOOTBRIDGE_TOP - groundH(x, z)))}`;
+                upper.set(x * N + z, u <= b && lane <= l0 + 1 && footbridgeAt0.has(x * N + z) ? `${h} f2` : h);
+            }
+        }
+    }
+    console.log(`bridges: ${spans.length} raised, ${rails} railings`);
 }
 
-const footbridgeAt = new Set(footbridge.map(([x, z]) => x * N + z));
+const footbridgeAt = footbridgeAt0;
 
 // remove any old generated squares first
 for (const f of fs.readdirSync(MAPS_DIR)) {
@@ -2233,7 +2296,12 @@ for (let sx = 0; sx < SQUARES; sx++) {
                 lines.push(`0 ${lx} ${lz}: ${parts.join(' ')}`);
             }
         }
-        for (let lx = 0; lx < 64; lx++) for (let lz = 0; lz < 64; lz++) if (roofSpace[sx * 64 + lx][sz * 64 + lz]) lines.push(`1 ${lx} ${lz}: f16`);
+        for (let lx = 0; lx < 64; lx++)
+            for (let lz = 0; lz < 64; lz++) {
+                const bridge = upper.get((sx * 64 + lx) * N + sz * 64 + lz);
+                if (bridge) lines.push(`1 ${lx} ${lz}: ${bridge}`);
+                else if (roofSpace[sx * 64 + lx][sz * 64 + lz]) lines.push(`1 ${lx} ${lz}: f16`);
+            }
         const inSquare = (p: { x: number; z: number }) => p.x >= sx * 64 && p.x < sx * 64 + 64 && p.z >= sz * 64 && p.z < sz * 64 + 64;
         lines.push('==== LOC ====');
         for (const l of locs.filter(inSquare)) lines.push(`${l.level ?? 0} ${l.x - sx * 64} ${l.z - sz * 64}: ${l.id} ${l.shape} ${l.angle}`);
@@ -2324,7 +2392,7 @@ for (let x = 0; x < N; x++) {
     for (let z = 0; z < N; z++) {
         const b = biome(x, z);
         let [r, g, bl] = BIOME_COLOUR[b];
-        if (planked(x, z)) [r, g, bl] = [132, 92, 52];
+        if (bridgeOnMap(x, z)) [r, g, bl] = [132, 92, 52];
         else if (fresh[x][z]) [r, g, bl] = [58, 118, 178];
         else if (b === 'sea' && elev[x][z] > -0.06) [r, g, bl] = [44, 92, 150];
         else if (roofed[x][z]) [r, g, bl] = roofEdge(x, z) ? [70, 44, 34] : [142, 74, 52];
@@ -2333,7 +2401,7 @@ for (let x = 0; x < N; x++) {
         else if (oreTiles.has(x * N + z)) [r, g, bl] = [226, 146, 48];
         if (b === 'mountain' && elev[x][z] > 0.75 && !oreTiles.has(x * N + z)) [r, g, bl] = [112, 110, 104];
         // the biomes show in their own colours
-        if (b !== 'sea' && b !== 'beach' && !planked(x, z) && !fresh[x][z]) {
+        if (b !== 'sea' && b !== 'beach' && !bridgeOnMap(x, z) && !fresh[x][z]) {
             const region = regionAt(x, z);
             const tree = treeTiles.has(x * N + z);
             if (region === 'redwood') [r, g, bl] = tree ? [112, 30, 26] : [150, 58, 46];

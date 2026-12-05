@@ -35,3 +35,39 @@ blockrange=no
 name=Pile
 desc=A wooden pile driven into the seabed.
 model=model_bridge_pile
+
+// a river bridge's railing with a pile under it reaching down into the water: one per height (32-96 units)
+[wm_bridge_railpile_1]
+name=Railing
+desc=A wooden railing on a stout pile.
+model=model_bridge_railpile_1
+blockwalk=no
+blockrange=no
+
+[wm_bridge_railpile_2]
+name=Railing
+desc=A wooden railing on a stout pile.
+model=model_bridge_railpile_2
+blockwalk=no
+blockrange=no
+
+[wm_bridge_railpile_3]
+name=Railing
+desc=A wooden railing on a stout pile.
+model=model_bridge_railpile_3
+blockwalk=no
+blockrange=no
+
+[wm_bridge_railpile_4]
+name=Railing
+desc=A wooden railing on a stout pile.
+model=model_bridge_railpile_4
+blockwalk=no
+blockrange=no
+
+[wm_bridge_railpile_5]
+name=Railing
+desc=A wooden railing on a stout pile.
+model=model_bridge_railpile_5
+blockwalk=no
+blockrange=no
