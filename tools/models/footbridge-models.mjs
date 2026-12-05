@@ -1,5 +1,6 @@
-// Scenery models for the footbridge island project (src/engine/Island.ts): one tile of plank decking with a
-// rope rail along one side. The planks run along z; rotate the loc to turn them. Usage:
+// Bridge scenery: the footbridge island project's decking (src/engine/Island.ts), the river bridges' railings and
+// newel posts, and the wooden piles the footbridge stands on. Rails run along z on the +x side; rotate the loc to
+// turn them. Usage:
 //   node tools/models/footbridge-models.mjs data/src/models/loc
 import fs from 'fs';
 import { hsl, Mesh, encode } from './model-lib.mjs';
@@ -28,7 +29,6 @@ function box(m, [x0, y0, z0], [x1, y1, z1], col, top = col) {
 const PLANK = [hsl(150, 104, 62), hsl(136, 94, 56), hsl(160, 114, 70), hsl(142, 98, 58)];
 const EDGE = hsl(98, 68, 40);
 const POST = hsl(84, 58, 36);
-const ROPE = hsl(186, 160, 108);
 
 function deck(m) {
     for (let i = 0; i < 4; i++) {
@@ -39,12 +39,32 @@ function deck(m) {
     for (const z of [-40, 24]) box(m, [-64, -2, z], [64, 4, z + 12], POST);
 }
 
+// a railing along the +x edge of one tile: a post in the middle, a top rail and a mid rail
+function railing(m, y = 0) {
+    box(m, [48, y - 84, -7], [62, y, 7], POST, EDGE);
+    box(m, [50, y - 84, -64], [60, y - 74, 64], EDGE, PLANK[2]);
+    box(m, [52, y - 46, -64], [58, y - 38, 64], EDGE);
+}
+
 const models = {
-    // one tile of decking with a post and rope rail on the +x side (the footbridge's outer edge)
+    // a river bridge's railing (the deck is the map's own plank floor)
+    bridge_rail(m) {
+        railing(m);
+    },
+    // a tall post where a bridge meets the bank, with a little cap
+    bridge_post(m) {
+        box(m, [-12, -110, -12], [12, 0, 12], POST, EDGE);
+        box(m, [-16, -118, -16], [16, -108, 16], EDGE, PLANK[0]);
+    },
+    // a wooden pile standing in the water, where the footbridge will go
+    bridge_pile(m) {
+        box(m, [-14, -60, -14], [14, 40, 14], POST, EDGE);
+        box(m, [-16, -6, -16], [16, 2, 16], hsl(60, 70, 52)); // a band of weed at the waterline
+    },
+    // one tile of decking with a railing on the +x side (the footbridge's outer edge)
     footbridge(m) {
         deck(m);
-        box(m, [50, -78, -6], [60, -2, 6], POST, EDGE);
-        box(m, [52, -72, -64], [58, -66, 64], ROPE);
+        railing(m, -8);
     }
 };
 

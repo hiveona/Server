@@ -674,6 +674,77 @@ for (let pass = 0; pass < 2; pass++) {
     for (const [x, z] of add) isBridge[x][z] = true;
 }
 
+// ---- proper bridges: each road crossing above is a ragged blob of planks. Straighten each one into a three-tile-wide
+// deck running straight across the river, the shortest way, with railings on both sides (placed at the end, "bridge
+// railings"). isBridge keeps the old shape so the island's random scenery doesn't move; what gets drawn is `deck`.
+const roadBridge: boolean[][] = isBridge.map(col => col.slice());
+const deck: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
+type Span = { alongX: boolean; a: number; b: number; lanes: number[] }; // a..b: first and last deck tile along the bridge; lanes: the three rows across it
+const spans: Span[] = [];
+{
+    const seen: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
+    for (let x = 0; x < N; x++) {
+        for (let z = 0; z < N; z++) {
+            if (!roadBridge[x][z] || seen[x][z]) continue;
+            const tiles: P[] = [];
+            const todo: P[] = [[x, z]];
+            seen[x][z] = true;
+            while (todo.length) {
+                const [tx, tz] = todo.pop()!;
+                tiles.push([tx, tz]);
+                for (let ox = -1; ox <= 1; ox++)
+                    for (let oz = -1; oz <= 1; oz++) {
+                        const nx = tx + ox;
+                        const nz = tz + oz;
+                        if (inBounds(nx, nz) && roadBridge[nx][nz] && !seen[nx][nz]) {
+                            seen[nx][nz] = true;
+                            todo.push([nx, nz]);
+                        }
+                    }
+            }
+            const cx = Math.round(tiles.reduce((t, p) => t + p[0], 0) / tiles.length);
+            const cz = Math.round(tiles.reduce((t, p) => t + p[1], 0) / tiles.length);
+            // the shortest straight crossing through the middle, along x or z, sliding a little to find it
+            let best: Span | null = null;
+            for (const alongX of [true, false]) {
+                for (let shift = -3; shift <= 3; shift++) {
+                    const mid = (alongX ? cz : cx) + shift;
+                    const at = (u: number, lane: number): P => (alongX ? [u, lane] : [lane, u]);
+                    const lanes = [mid - 1, mid, mid + 1];
+                    let a = Infinity;
+                    let b = -Infinity;
+                    let ok = true;
+                    for (const lane of lanes) {
+                        const start = alongX ? cx : cz;
+                        let lo = start;
+                        let hi = start;
+                        while (lo > start - 24 && inBounds(...at(lo - 1, lane)) && fresh[at(lo - 1, lane)[0]][at(lo - 1, lane)[1]]) lo--;
+                        while (hi < start + 24 && inBounds(...at(hi + 1, lane)) && fresh[at(hi + 1, lane)[0]][at(hi + 1, lane)[1]]) hi++;
+                        const [lx, lz] = at(lo - 1, lane);
+                        const [hx, hz] = at(hi + 1, lane);
+                        if (!inBounds(lx, lz) || !inBounds(hx, hz) || isWater(lx, lz) || isWater(hx, hz)) ok = false;
+                        a = Math.min(a, lo);
+                        b = Math.max(b, hi);
+                    }
+                    if (ok && (!best || b - a < best.b - best.a)) best = { alongX, a, b, lanes };
+                }
+            }
+            if (!best) {
+                for (const [tx, tz] of tiles) deck[tx][tz] = true; // no straight way across: keep it as it was
+                continue;
+            }
+            spans.push(best);
+            for (let u = best.a; u <= best.b; u++)
+                for (const lane of best.lanes) {
+                    const [tx, tz] = best.alongX ? [u, lane] : [lane, u];
+                    if (fresh[tx][tz]) deck[tx][tz] = true;
+                }
+        }
+    }
+}
+// what is drawn as planks: the straightened bridges, and anything else marked a bridge later (the broken bridge's stubs)
+const planked = (x: number, z: number) => deck[x][z] || (isBridge[x][z] && !roadBridge[x][z]);
+
 // ---- the coast
 //
 // How far each land tile is from the sea decides the shore. Most of the coast gets a beach: flat sand at the
@@ -944,6 +1015,8 @@ const townNpc = (dx: number, dz: number, id: number) => {
     used[C + dx][C + dz] = true;
 };
 
+// bridge scenery (worldgen/configs/projects.loc)
+const BRIDGE = { rail: 3434, post: 3435, pile: 3436 };
 const LM = {
     pillar: 1867,
     brokenPillar: 1866,
@@ -1784,7 +1857,7 @@ const shoreHeight = (x: number, z: number) => {
     return Math.round(SHORE_H + (h - SHORE_H) * ramp);
 };
 const height = (x: number, z: number) => {
-    if (isBridge[x][z]) return fresh[x][z] ? freshLevel[x][z] + 4 : 9; // level with the banks (a sea jetty sits just above the waves)
+    if (planked(x, z)) return fresh[x][z] ? freshLevel[x][z] + 4 : 9; // level with the banks (a sea jetty sits just above the waves)
     if (fresh[x][z]) return freshLevel[x][z];
     if (elev[x][z] < 0) return 1;
     return shoreHeight(x, z);
@@ -2038,14 +2111,14 @@ const footbridge: P[] = [];
             for (let a = 0; a < s; a++) for (let b = 0; b < s; b++) if (on.has(key(l.x + a, l.z + b)) && locs[i] === l) locs.splice(i, 1);
         }
         for (const [x, z] of [...best.tiles, ...best.ends]) used[x][z] = true;
-        // posts standing in the water along both sides, every few tiles: where the footbridge will go
+        // wooden piles standing in the water along both sides, every few tiles: where the footbridge will go
         const [dx, dz] = best.dir;
         const side: P = [Math.abs(dz), Math.abs(dx)];
         const lane0 = best.tiles.filter(([x, z]) => (dz !== 0 ? x : z) === (dz !== 0 ? best!.ends[0][0] : best!.ends[0][1]));
         for (let i = 1; i < lane0.length - 1; i += 4) {
             const [x, z] = lane0[i];
-            locs.push({ x: x - side[0], z: z - side[1], id: LM.brokenPillar, shape: 10, angle: 0 });
-            locs.push({ x: x + 2 * side[0], z: z + 2 * side[1], id: LM.brokenPillar, shape: 10, angle: 0 });
+            locs.push({ x: x - side[0], z: z - side[1], id: BRIDGE.pile, shape: 10, angle: 0 });
+            locs.push({ x: x + 2 * side[0], z: z + 2 * side[1], id: BRIDGE.pile, shape: 10, angle: 0 });
         }
         // a pile of timber on the main island's shore where it will start (worldgen/configs/projects.loc)
         const site: P = [best.ends[1][0] + dx * 2 - side[0] * 2, best.ends[1][1] + dz * 2 - side[1] * 2];
@@ -2093,6 +2166,41 @@ const footbridge: P[] = [];
     }
 }
 
+// ---- bridge railings: both sides of every river bridge get a wooden railing, and a tall post stands at each corner on
+// the bank. Placed last so nothing else on the island moves; anything left on the new deck (lily pads, fishing spots)
+// is cleared off it.
+{
+    for (let i = locs.length - 1; i >= 0; i--) if (deck[locs[i].x][locs[i].z]) locs.splice(i, 1);
+    for (let i = npcs.length - 1; i >= 0; i--) if (deck[npcs[i].x][npcs[i].z]) npcs.splice(i, 1);
+    let rails = 0;
+    for (const sp of spans) {
+        const at = (u: number, lane: number): P => (sp.alongX ? [u, lane] : [lane, u]);
+        const outer = [sp.lanes[0], sp.lanes[2]];
+        for (const [k, lane] of outer.entries()) {
+            // the model's rail is on its +x side: face it outwards
+            const angle = sp.alongX ? (k === 0 ? 1 : 3) : k === 0 ? 2 : 0;
+            for (let u = sp.a; u <= sp.b; u++) {
+                const [x, z] = at(u, lane);
+                if (!deck[x][z]) continue;
+                locs.push({ x, z, id: BRIDGE.rail, shape: 10, angle });
+                rails++;
+            }
+            // where this side's deck actually starts and ends (a lane can meet its bank sooner than the others)
+            const run: number[] = [];
+            for (let u = sp.a; u <= sp.b; u++) if (deck[at(u, lane)[0]][at(u, lane)[1]]) run.push(u);
+            if (!run.length) continue;
+            for (const u of [run[0] - 1, run[run.length - 1] + 1]) {
+                const [x, z] = at(u, lane);
+                if (!inBounds(x, z) || isWater(x, z)) continue;
+                for (let i = locs.length - 1; i >= 0; i--) if (locs[i].x === x && locs[i].z === z && locs[i].shape === 10) locs.splice(i, 1);
+                used[x][z] = true;
+                locs.push({ x, z, id: BRIDGE.post, shape: 10, angle: 0 });
+            }
+        }
+    }
+    console.log(`bridges: ${spans.length} straightened, ${rails} railings`);
+}
+
 const footbridgeAt = new Set(footbridge.map(([x, z]) => x * N + z));
 
 // remove any old generated squares first
@@ -2113,7 +2221,7 @@ for (let sx = 0; sx < SQUARES; sx++) {
                 // the footbridge's water isn't marked blocked, so the game client will walk it once it's built;
                 // until then the world blocks it (Island.ts)
                 const block = footbridgeAt.has(x * N + z) ? [] : ['f1'];
-                if (isBridge[x][z]) parts.push(`o${FLOOR.bridge}`);
+                if (planked(x, z)) parts.push(`o${FLOOR.bridge}`);
                 else if (isWater(x, z)) parts.push(`o${FLOOR.water}`, ...block);
                 else if (corner) {
                     const rot = DIAGONAL[corner];
@@ -2216,7 +2324,7 @@ for (let x = 0; x < N; x++) {
     for (let z = 0; z < N; z++) {
         const b = biome(x, z);
         let [r, g, bl] = BIOME_COLOUR[b];
-        if (isBridge[x][z]) [r, g, bl] = [132, 92, 52];
+        if (planked(x, z)) [r, g, bl] = [132, 92, 52];
         else if (fresh[x][z]) [r, g, bl] = [58, 118, 178];
         else if (b === 'sea' && elev[x][z] > -0.06) [r, g, bl] = [44, 92, 150];
         else if (roofed[x][z]) [r, g, bl] = roofEdge(x, z) ? [70, 44, 34] : [142, 74, 52];
@@ -2225,7 +2333,7 @@ for (let x = 0; x < N; x++) {
         else if (oreTiles.has(x * N + z)) [r, g, bl] = [226, 146, 48];
         if (b === 'mountain' && elev[x][z] > 0.75 && !oreTiles.has(x * N + z)) [r, g, bl] = [112, 110, 104];
         // the biomes show in their own colours
-        if (b !== 'sea' && b !== 'beach' && !isBridge[x][z] && !fresh[x][z]) {
+        if (b !== 'sea' && b !== 'beach' && !planked(x, z) && !fresh[x][z]) {
             const region = regionAt(x, z);
             const tree = treeTiles.has(x * N + z);
             if (region === 'redwood') [r, g, bl] = tree ? [112, 30, 26] : [150, 58, 46];
