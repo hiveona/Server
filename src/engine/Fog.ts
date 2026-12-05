@@ -3,7 +3,7 @@ import ObjType from '#/cache/config/ObjType.js';
 import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import Player from '#/engine/entity/Player.js';
 import Island from '#/engine/Island.js';
-import { FOOTBRIDGE } from '#/engine/IslandData.js';
+import { AREA_GRID, AREAS, FOOTBRIDGE } from '#/engine/IslandData.js';
 import World from '#/engine/World.js';
 import { toDisplayName } from '#/util/JString.js';
 
@@ -27,7 +27,8 @@ import { toDisplayName } from '#/util/JString.js';
 //       start: { x, z, r } the camp to show on a brand new map
 // Replies (posted as { type: 'fog', reply }):
 //   { kind: 'fog-all', data, regions, locked, locks }  everything, after a load or when a place opens
-//       locked: base64 bit-packed cells still behind a project, locks: [{ id, name, label, x, z }] those places
+//       locked: per cell, the locked area's index in base 36 ('.' = open or sea);
+//       locks: [{ i, name, label, x, z, next }] the locked areas (label: the project that opens it, next: it can be built now)
 //   { kind: 'fog', cells, party, regions? }  newly revealed cell indices since the last one, where everyone is
 //   { kind: 'fog-region', region, name, by, coins } a region was charted (region: its name in island.json)
 
@@ -41,11 +42,12 @@ const REGION_COINS = 250;
 
 type Region = { name: string; total: number; seen: number; done: boolean; lock: number };
 
-// places that open with an island project (src/engine/Island.ts): the land round `at` that the sea cuts off, and the
-// project's own tiles (the footbridge's planks)
-// (its label on the map goes a little south of `at`, so it doesn't hide the place)
-const LOCKS: { id: string; name: string; label: string; at: number[]; tiles: number[][] }[] = [
-    { id: 'footbridge', name: 'Saltwind islet', label: 'Build the footbridge', at: FOOTBRIDGE.islet, tiles: FOOTBRIDGE.tiles }
+// the island's areas (tools/worldgen: AREAS): each is a region to chart, and all but the cove are locked until the
+// project that opens them is built. Saltwind islet (the footbridge) is one more. Labels go at each area's heart
+// (the islet's a little south, so it doesn't hide the islet).
+const LOCKS: { area: number; name: string; label: string; at: number[] }[] = [
+    ...AREAS.map((a, area) => ({ area, name: a.name, label: a.project ?? '', at: a.at })),
+    { area: AREA_GRID.islet, name: 'Saltwind islet', label: 'Footbridge', at: [FOOTBRIDGE.islet[0], FOOTBRIDGE.islet[1] - 24] }
 ];
 
 class FogManager {
@@ -57,7 +59,7 @@ class FogManager {
     private areaCell = 8;
     private areas = '';
     private regionOf: Int16Array | null = null; // region index per cell, -1 for sea
-    private lockOf: Int8Array | null = null; // LOCKS index per cell, -1 for none
+    private lockOf: Int8Array | null = null; // area (LOCKS index) per cell, -1 for the sea
     private opened = ''; // which LOCKS are open, as last told to the page
     private regions: Region[] = [];
     private fresh: number[] = [];
@@ -84,11 +86,11 @@ class FogManager {
     // is this cell behind a project that isn't built yet?
     private locked(i: number): boolean {
         const l = this.lockOf?.[i] ?? -1;
-        return l !== -1 && !Island.built(LOCKS[l].id);
+        return l !== -1 && !Island.areaOpen(LOCKS[l].area);
     }
 
     private openKey(): string {
-        return LOCKS.map(l => (Island.built(l.id) ? 1 : 0)).join('');
+        return LOCKS.map(l => (Island.areaOpen(l.area) ? 1 : 0)).join('');
     }
 
     private cellAt(x: number, z: number): number {
@@ -157,93 +159,41 @@ class FogManager {
 
     private postAll(): void {
         this.opened = this.openKey();
-        const locked = new Uint8Array(this.revealed!.length);
-        for (let i = 0; i < locked.length; i++) if (this.locked(i)) locked[i] = 1;
-        const locks = LOCKS.filter(l => !Island.built(l.id)).map(l => ({ id: l.id, name: l.name, label: l.label, x: l.at[0], z: l.at[1] - 24 }));
-        this.onReply?.({ kind: 'fog-all', data: this.pack(this.revealed!), regions: this.regionList(), locked: this.pack(locked), locks });
+        // each cell's locked area as a base-36 character, '.' where it's open or sea
+        let locked = '';
+        for (let i = 0; i < this.revealed!.length; i++) locked += this.locked(i) ? this.lockOf![i].toString(36) : '.';
+        const locks = LOCKS.map((l, i) => ({ i, name: l.name, label: l.label, x: l.at[0], z: l.at[1], open: Island.areaOpen(l.area), next: !Island.areaOpen(l.area) && Island.areaOpen(AREAS[l.area]?.from ?? 1) }));
+        this.onReply?.({ kind: 'fog-all', data: this.pack(this.revealed!), regions: this.regionList(), locked, locks: locks.filter(l => !l.open) });
         this.regionsDirty = false;
     }
 
-    // which cells each locked place covers: its land (in the island's 8-tile area cells, joined to `at` and
-    // one area cell of shore round it) and the project's own tiles
+    // which area each cell is in (the island's own area grid, written by tools/worldgen)
     private buildLocks(): void {
         const lockOf = new Int8Array(this.w * this.w).fill(-1);
-        const cols = Math.floor(this.size / this.areaCell);
-        const mark = (x: number, z: number, l: number) => {
-            const i = this.cellAt(x, z);
-            if (i !== -1 && lockOf[i] === -1) lockOf[i] = l;
-        };
-        LOCKS.forEach((lock, l) => {
-            const ax = Math.floor((lock.at[0] - this.originX) / this.areaCell);
-            const az = Math.floor((lock.at[1] - this.originZ) / this.areaCell);
-            if (ax < 0 || az < 0 || ax >= cols || az >= cols) return;
-            const land = new Set<number>([az * cols + ax]);
-            const todo = [az * cols + ax];
-            while (todo.length) {
-                const a = todo.pop()!;
-                const x = a % cols;
-                const z = Math.floor(a / cols);
-                for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) {
-                    const n = nz * cols + nx;
-                    if (nx < 0 || nz < 0 || nx >= cols || nz >= cols || land.has(n) || this.areas[n] === 's' || !this.areas[n]) continue;
-                    land.add(n);
-                    todo.push(n);
-                }
+        const gw = AREA_GRID.size / AREA_GRID.cell;
+        for (let cz = 0; cz < this.w; cz++)
+            for (let cx = 0; cx < this.w; cx++) {
+                const x = this.originX + cx * FOG_CELL - AREA_GRID.originX;
+                const z = this.originZ + cz * FOG_CELL - AREA_GRID.originZ;
+                if (x < 0 || z < 0 || x >= AREA_GRID.size || z >= AREA_GRID.size) continue;
+                const c = AREA_GRID.cells[Math.floor(z / AREA_GRID.cell) * gw + Math.floor(x / AREA_GRID.cell)];
+                if (c && c !== '.') lockOf[cz * this.w + cx] = parseInt(c, 36);
             }
-            // its land and a rounded band of shore round it
-            const SHORE = 7;
-            for (const a of land) {
-                const x0 = this.originX + (a % cols) * this.areaCell;
-                const z0 = this.originZ + Math.floor(a / cols) * this.areaCell;
-                for (let z = z0 - SHORE; z < z0 + this.areaCell + SHORE; z += FOG_CELL) {
-                    for (let x = x0 - SHORE; x < x0 + this.areaCell + SHORE; x += FOG_CELL) {
-                        const dx = Math.max(0, x0 - x - 1, x + 1 - (x0 + this.areaCell));
-                        const dz = Math.max(0, z0 - z - 1, z + 1 - (z0 + this.areaCell));
-                        if (dx * dx + dz * dz <= SHORE * SHORE) mark(x, z, l);
-                    }
-                }
-            }
-            for (const [x, z] of lock.tiles) mark(x, z, l);
-        });
         this.lockOf = lockOf;
     }
 
-    // every land cell belongs to the nearest named place
-    private buildRegions(places: any[], done: Set<string>): void {
-        const list = places.filter(p => p && typeof p.name === 'string' && Number.isFinite(p.x) && Number.isFinite(p.z));
-        this.regions = list.map(p => ({ name: String(p.name), total: 0, seen: 0, done: done.has(String(p.name)), lock: -1 }));
-        // a locked place is a region of its own, listed once it opens
-        const lockRegion = LOCKS.map(l => this.regions.push({ name: l.name, total: 0, seen: 0, done: done.has(l.name), lock: LOCKS.indexOf(l) }) - 1);
+    // a region per area: charted once you've seen most of it, listed once it's open
+    private buildRegions(_places: any[], done: Set<string>): void {
+        this.regions = LOCKS.map((l, i) => ({ name: l.name, total: 0, seen: 0, done: done.has(l.name), lock: i }));
         const regionOf = new Int16Array(this.w * this.w).fill(-1);
-        for (let cz = 0; cz < this.w; cz++) {
-            for (let cx = 0; cx < this.w; cx++) {
-                const x = this.originX + cx * FOG_CELL + 1;
-                const z = this.originZ + cz * FOG_CELL + 1;
-                if (!list.length || this.areaAt(x, z) === 's') continue;
-                const i = cz * this.w + cx;
-                const l = this.lockOf?.[i] ?? -1;
-                if (l !== -1) {
-                    regionOf[i] = lockRegion[l];
-                    this.regions[lockRegion[l]].total++;
-                    if (this.revealed![i]) this.regions[lockRegion[l]].seen++;
-                    continue;
-                }
-                let best = 0;
-                let bestD = Infinity;
-                for (let r = 0; r < list.length; r++) {
-                    const d = (list[r].x - x) ** 2 + (list[r].z - z) ** 2;
-                    if (d < bestD) {
-                        bestD = d;
-                        best = r;
-                    }
-                }
-                regionOf[i] = best;
-                this.regions[best].total++;
-                if (this.revealed![i]) this.regions[best].seen++;
-            }
+        for (let i = 0; i < regionOf.length; i++) {
+            const l = this.lockOf?.[i] ?? -1;
+            if (l < 0) continue;
+            regionOf[i] = l;
+            this.regions[l].total++;
+            if (this.revealed![i]) this.regions[l].seen++;
         }
         this.regionOf = regionOf;
-        // regions that are nearly all sea (a bay) can't be charted on foot
         for (const r of this.regions) if (r.total < 40) r.done = true;
     }
 
@@ -295,7 +245,7 @@ class FogManager {
     }
 
     private regionList() {
-        return this.regions.filter(r => r.total >= 40 && (r.lock === -1 || Island.built(LOCKS[r.lock].id))).map(r => ({ name: r.name, pct: Math.min(100, Math.floor((100 * r.seen) / Math.max(1, r.total))), done: r.done }));
+        return this.regions.filter(r => r.total >= 40 && Island.areaOpen(LOCKS[r.lock].area)).map(r => ({ name: r.name, pct: Math.min(100, Math.floor((100 * r.seen) / Math.max(1, r.total))), done: r.done }));
     }
 
     // new cells and where everyone is, when either changed

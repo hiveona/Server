@@ -34,8 +34,8 @@ npm run check            # type check + lint
 npm run worldgen -- --seed 2004   # regenerate the island. ALWAYS pass --seed 2004 or the island changes
 ```
 
-Useful cheats (typed by `--cmd`, dev build only): `::tele level,mx,mz,lx,lz` (Brackenford centre `0,23,33,0,0`,
-Gullhaven `0,22,31,50,44`), `::give <obj> <n>`, `::setvar <varp> <n>`, `::~<debugproc>`.
+Useful cheats (typed by `--cmd`, dev build only): `::tele level,mx,mz,lx,lz` (hearth camp in Driftwood Cove `0,22,31,42,40`,
+Gull Bay camp `0,23,31,62,24`), `::give <obj> <n>`, `::setvar <varp> <n>`, `::~<debugproc>`.
 From the page: `window.gameClient` (the client), `window.singlePlayerBot(cmd)`, `window.singlePlayerParty(cmd)`.
 
 ## Where things live
@@ -47,9 +47,10 @@ From the page: `window.gameClient` (the client), `window.singlePlayerBot(cmd)`, 
 | Our own content (villages, town jobs, farming, skill spots, shops) | `data/src/scripts/worldgen/` |
 | Items | `*.obj` configs next to the skill/feature that uses them; icons are drawn from 3D models in `data/src/models/obj/` |
 | Name -> id tables | `data/src/pack/*.pack` (and `*.order`). **New config names must be added here by hand** or the compiler says "could not be resolved" |
-| Island generator (terrain, villages, buildings, map symbols, skill spots) | `tools/worldgen/Generate.ts` -> `data/src/maps/m2*_3*.jm2`, `worldgen.constant`, `web/worldmap/island.{png,json}` |
+| Island generator (terrain, the 10 areas and their gates, camps, map symbols, skill spots) | `tools/worldgen/Generate.ts` -> `data/src/maps/m2*_3*.jm2`, `worldgen.constant`, `web/worldmap/island.{png,json}` |
 | Model generators (logs, fish, herbs icons) | `tools/models/*.mjs` |
 | Engine (TypeScript) | `src/engine/` (`World.ts` main loop, `entity/Player.ts`, `script/` RuneScript runtime and opcodes) |
+| Areas and island projects (what opens each area, gates, the upgrade board) | `AREAS` in `tools/worldgen/Generate.ts` (layout) -> `src/engine/IslandData.ts`; `src/engine/Island.ts` (projects, blocking gates); `src/engine/Fog.ts` (greyed on the map) |
 | Bots / auto-play, Tasks list | `src/engine/AutoPlay.ts` (+ `AutoPlayRecipes.ts`, `AutoPlayKnowledge.ts`, `AutoPlayRoute.ts`); page side `web/bot.js` |
 | Party (3 characters, shared bank) | `src/engine/Party.ts`, `web/party.js` |
 | Phone HUD (bag, menu, sheets, shops, bank, dialogues, map) | `web/hud.js`, `web/hud.css` |

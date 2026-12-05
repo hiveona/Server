@@ -438,6 +438,21 @@ html.hud-on #hide-message {
     font-size: 13px;
 }
 
+#hud .hud-wm-lock.far {
+    padding: 2px 7px;
+    background: rgba(40, 42, 48, 0.6);
+    border-color: rgba(255, 255, 255, 0.18);
+}
+
+#hud .hud-wm-lock.far b {
+    font-size: 11px;
+    color: #c8c8d0;
+}
+
+#hud .hud-isl-card.later {
+    opacity: 0.6;
+}
+
 #hud .hud-wm-lock small {
     font-size: 11px;
     color: var(--accent);

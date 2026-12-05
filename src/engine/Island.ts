@@ -7,12 +7,14 @@ import { isClientConnected } from '#/engine/entity/NetworkPlayer.js';
 import type Player from '#/engine/entity/Player.js';
 import { PlayerStat } from '#/engine/entity/PlayerStat.js';
 import { changeLandCollision } from '#/engine/GameMap.js';
-import { FOOTBRIDGE } from '#/engine/IslandData.js';
+import { AREA_GRID, AREAS, CAMP, FOOTBRIDGE } from '#/engine/IslandData.js';
 import World from '#/engine/World.js';
 
 // Island projects and the upgrade board (single-player web build, Menu > Island on the phone HUD).
 // They give everything your characters gather somewhere to go, so materials get spent instead of piling up:
-//   - projects: big builds you fill up over time from storage (the shared bank) and the bag. The footbridge opens
+//   - projects: big builds you fill up over time from storage (the shared bank) and the bag. Wenmoor is ten areas in
+//     a chain (tools/worldgen: AREAS): you start in Driftwood Cove and each project opens the way into the next one,
+//     clearing what blocks its gate (a fallen tree, thorns, rocks...) or bridging the water. The footbridge opens
 //     Saltwind islet (a chest, yews, a magic tree and rich rocks) and room for a 4th character.
 //   - upgrades: levels bought with materials, each one dearer than the last (x1.5), that speed every character up.
 // Progress belongs to the whole party: it is kept in every character's save (Player.island, in the offline
@@ -28,15 +30,80 @@ export type IslandState = { rev: number; built: string[]; given: Record<string, 
 
 type Cost = Record<string, number>; // obj name -> how many
 
-export const PROJECTS: { id: string; name: string; about: string; reward: string; cost: Cost }[] = [
-    {
-        id: 'footbridge',
-        name: 'Footbridge',
-        about: 'A long plank walk on floats from the south-west shore out to Saltwind islet.',
-        reward: 'Opens Saltwind islet: yews, a magic tree, gold, mithril and adamant rocks, and a storage chest. Room for a 4th character.',
-        cost: { logs: 400, oak_logs: 200, iron_bar: 50 }
+// what it takes to open each area, from what the areas before it give
+const AREA_PROJECTS: Record<string, { name: string; about: string; reward: string; cost: Cost }> = {
+    vale: {
+        name: 'Saw through the fallen tree',
+        about: 'A giant fallen tree blocks the only way out of the cove, up into the Redwood Vale.',
+        reward: 'Opens the Redwood Vale: redwoods, iron and coal.',
+        cost: { logs: 60, bronze_bar: 10 }
+    },
+    banks: {
+        name: 'Rope bridge',
+        about: 'A rope bridge over the river east of the vale.',
+        reward: 'Opens Willow Banks: oaks, willows and river fish.',
+        cost: { wm_redwood_logs: 60, iron_bar: 15 }
+    },
+    thornwood: {
+        name: 'Burn back the thorns',
+        about: 'A wall of thorns shuts the dark pine forest off from the vale. Cut and burn a way through.',
+        reward: "Opens Thornwood: deep pine forest, with the woodcutter's lodge.",
+        cost: { logs: 150, wm_redwood_logs: 60 }
+    },
+    bay: {
+        name: 'Cliff stairs',
+        about: 'Rock-cut steps down the cliffs from Willow Banks to Gull Bay.',
+        reward: 'Opens Gull Bay: sea fishing, maples, and old Tam and the tanner.',
+        cost: { oak_logs: 100, iron_bar: 30 }
+    },
+    marsh: {
+        name: 'Marsh boardwalk',
+        about: 'Planks laid over the bog between Gull Bay and the Spore Marsh.',
+        reward: 'Opens the Spore Marsh: spores, swamp fish and the sunken chapel.',
+        cost: { maple_logs: 100, steel_bar: 20 }
+    },
+    moors: {
+        name: 'Ridge path',
+        about: 'A path cut up the rocky ridge north of Willow Banks.',
+        reward: 'Opens the Highland Moors: yews, gold and mithril, and Stonering Hill.',
+        cost: { willow_logs: 150, steel_bar: 30 }
+    },
+    greyspine: {
+        name: 'Dig through the snow',
+        about: 'Snow fills the pass up into the Greyspine mountains.',
+        reward: 'Opens the Greyspine: adamant and rune, magic trees, Cragmouth.',
+        cost: { maple_logs: 150, mithril_bar: 25 }
+    },
+    ash: {
+        name: 'Basalt causeway',
+        about: 'Cooled lava blocks the way over the ridge into the Ash Fields.',
+        reward: 'Opens the Ash Fields: rune ore and fire beasts.',
+        cost: { yew_logs: 100, mithril_bar: 40 }
+    },
+    keep: {
+        name: 'Raise the keep gate',
+        about: "The Hollow Keep's fallen gate blocks the causeway out to the headland.",
+        reward: 'Opens the Hollow Keep and the fight at its heart.',
+        cost: { yew_logs: 200, adamantite_bar: 30 }
     }
-];
+};
+
+// every project, in the order they open; `needs` is the area a project is built from
+export const PROJECTS: { id: string; name: string; about: string; reward: string; cost: Cost; needs: string; area: number }[] = [];
+AREAS.forEach((a, i) => {
+    const info = AREA_PROJECTS[a.id];
+    if (info && a.from >= 0) PROJECTS.push({ id: a.id, ...info, needs: AREAS[a.from].id, area: i });
+    if (a.id === 'vale')
+        PROJECTS.push({
+            id: 'footbridge',
+            name: 'Footbridge',
+            about: 'A long plank walk on floats from the south-west shore out to Saltwind islet.',
+            reward: 'Opens Saltwind islet: yews, a magic tree, gold, mithril and adamant rocks, and a storage chest. Room for a 4th character.',
+            cost: { logs: 400, oak_logs: 200, iron_bar: 50 },
+            needs: 'vale',
+            area: AREA_GRID.islet
+        });
+});
 
 export const UPGRADES: { id: string; name: string; effect: (level: number) => string; max: number; cost: Cost; stats?: number[]; speed?: number; xp?: number; awayHours?: number }[] = [
     { id: 'axes', name: 'Sharper axes', effect: l => `Woodcutting ${l * 5}% faster`, max: 10, cost: { bronze_bar: 8 }, stats: [PlayerStat.WOODCUTTING], speed: 0.05 },
@@ -83,6 +150,7 @@ class IslandManager {
     state: IslandState = fresh();
     private laid = false;
     private blocked = false;
+    private opened = new Set<string>(); // areas whose gate has been cleared since the world started
     private commands: any[] = [];
     onReply: ((data: any) => void) | null = null;
 
@@ -98,6 +166,24 @@ class IslandManager {
 
     built(id: string): boolean {
         return this.state.built.includes(id);
+    }
+
+    /** is this area (index into AREAS, or AREA_GRID.islet) open to walk in? */
+    areaOpen(area: number): boolean {
+        if (area <= 0) return true; // the cove, and the sea
+        if (area === AREA_GRID.islet) return this.built('footbridge');
+        const a = AREAS[area];
+        return !a || this.built(a.id);
+    }
+
+    /** which area a tile is in (-1 off the island or at sea) */
+    areaAt(x: number, z: number): number {
+        const lx = x - AREA_GRID.originX;
+        const lz = z - AREA_GRID.originZ;
+        if (lx < 0 || lz < 0 || lx >= AREA_GRID.size || lz >= AREA_GRID.size) return -1;
+        const w = AREA_GRID.size / AREA_GRID.cell;
+        const c = AREA_GRID.cells[Math.floor(lz / AREA_GRID.cell) * w + Math.floor(lx / AREA_GRID.cell)];
+        return c === '.' || c === undefined ? -1 : parseInt(c, 36);
     }
 
     /** STAT_RANDOM's success value (out of 256) after the gathering upgrades */
@@ -122,9 +208,22 @@ class IslandManager {
 
     tick(): void {
         if (!this.blocked) this.blockFootbridge();
-        if (World.currentTick % 5 === 0) this.sync();
+        if (World.currentTick % 5 === 0) {
+            this.sync();
+            this.keepOut();
+        }
         if (!this.laid && this.built('footbridge')) this.layFootbridge();
+        for (const a of AREAS) if (a.gate && !this.opened.has(a.id) && this.built(a.id)) this.openGate(a);
         while (this.commands.length) this.run(this.commands.shift());
+    }
+
+    // nobody stands in an area that isn't open (an old save from before the areas, or a teleport): back to camp
+    private keepOut(): void {
+        for (const p of World.players) {
+            if (!p.isActive || p.level !== 0 || this.areaOpen(this.areaAt(p.x, p.z))) continue;
+            p.teleJump(CAMP[0], CAMP[1], 0);
+            p.messageGame("That part of the island isn't open yet. Build the way in from Menu > Island.");
+        }
     }
 
     // the newest progress any character has wins; then every character carries it in its save
@@ -180,6 +279,7 @@ class IslandManager {
         const project = PROJECTS.find(x => x.id === id);
         if (!project) return 'There is no such project.';
         if (this.built(id)) return `The ${project.name.toLowerCase()} is already built.`;
+        if (!this.built(project.needs) && project.needs !== 'cove') return `Open ${AREAS.find(a => a.id === project.needs)?.name ?? 'the way there'} first.`;
         const given = (this.state.given[id] ??= {});
         const put: string[] = [];
         for (const [name, need] of Object.entries(project.cost)) {
@@ -196,8 +296,8 @@ class IslandManager {
         if (Object.entries(project.cost).every(([name, need]) => (given[name] ?? 0) >= need)) {
             this.state.built.push(id);
             delete this.state.given[id];
-            for (const pl of World.players) pl.messageGame(`The ${project.name.toLowerCase()} is built! ${project.reward}`);
-            return `The ${project.name.toLowerCase()} is built!`;
+            for (const pl of World.players) pl.messageGame(`${project.name}: done! ${project.reward}`);
+            return `${project.name}: done!`;
         }
         return `Put in ${put.join(', ')}.`;
     }
@@ -233,6 +333,8 @@ class IslandManager {
                 about: x.about,
                 reward: x.reward,
                 built: this.built(x.id),
+                ready: x.needs === 'cove' || this.built(x.needs), // its way in is open, so it can be worked on
+                needs: AREAS.find(a => a.id === x.needs)?.name ?? null,
                 cost: Object.entries(x.cost).map(([name, need]) => this.item(p, name, need, this.state.given[x.id]?.[name] ?? 0))
             })),
             upgrades: UPGRADES.map(u => {
@@ -255,8 +357,29 @@ class IslandManager {
     // the map leaves the footbridge's water unblocked (so the client walks it once it's built): block it until then
     private blockFootbridge(): void {
         this.blocked = true;
-        if (this.laid) return;
-        for (const [x, z] of FOOTBRIDGE.tiles) changeLandCollision(x, z, 0, true);
+        if (!this.laid) for (const [x, z] of FOOTBRIDGE.tiles) changeLandCollision(x, z, 0, true);
+        // every area's gate, too, until its project is built
+        for (const a of AREAS) if (a.gate && !this.opened.has(a.id)) for (const [x, z] of a.gate.tiles) changeLandCollision(x, z, 0, true);
+    }
+
+    // a project is built: take away what blocks its gate, or lay planks over the water
+    private openGate(a: (typeof AREAS)[number]): void {
+        this.opened.add(a.id);
+        const gate = a.gate!;
+        for (const b of gate.blockers) {
+            const loc = World.getLoc(b.x, b.z, 0, b.id);
+            if (loc) World.removeLoc(loc, 1 << 30);
+        }
+        const deck = a.obstacle === 'bridge' || a.obstacle === 'boardwalk' ? LocType.getId('wm_footbridge') : -1;
+        const xs = gate.tiles.map(([x, z]) => (gate.alongX ? z : x));
+        const outer = Math.max(...xs);
+        for (const [x, z] of gate.tiles) {
+            changeLandCollision(x, z, 0, false);
+            if (deck === -1) continue;
+            const side = gate.alongX ? z : x;
+            const angle = gate.alongX ? (side === outer ? 3 : 1) : side === outer ? 0 : 2;
+            World.addLoc(new Loc(0, x, z, 1, 1, EntityLifeCycle.DESPAWN, deck, 10, angle), 1 << 30);
+        }
     }
 
     private layFootbridge(): void {
