@@ -50,3 +50,23 @@ desc=A plank counter under a striped awning.
 model=model_camp_stall
 width=2
 length=1
+
+// bits of camp life round the hearth (tools/models/camp-models.mjs)
+[wm_camp_leanto]
+name=Lean-to
+desc=A shelter of branches and bracken. Somebody sleeps here.
+model=model_camp_leanto
+width=2
+length=1
+
+[wm_camp_rack]
+name=Drying rack
+desc=Fish split and hung up to dry in the sea wind.
+model=model_camp_rack
+width=2
+length=1
+
+[wm_camp_block]
+name=Chopping block
+desc=A stump for splitting firewood. The axe is stuck fast.
+model=model_camp_block

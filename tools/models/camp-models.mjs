@@ -99,6 +99,10 @@ const WATER = hsl(60, 130, 170);
 const CLOTH = [hsl(176, 70, 58), hsl(192, 172, 130)];
 const SACK = hsl(170, 144, 100);
 const ROPE = hsl(178, 150, 98);
+const BRACKEN = [hsl(96, 122, 44), hsl(82, 104, 36), hsl(118, 130, 52)];
+const BEDROLL = { bark: hsl(140, 60, 48), bark2: hsl(120, 50, 40), sap: hsl(170, 140, 100), heart: hsl(150, 70, 56) };
+const FISH = [hsl(176, 184, 186), hsl(150, 160, 168), hsl(214, 150, 120)];
+const HIDE = [hsl(168, 128, 86), hsl(150, 110, 72)];
 
 // four stakes at +-r with a rope round them, and a little heap of building stones and planks in the middle
 function plot(m, r) {
@@ -207,6 +211,67 @@ const models = {
         box(m, [24, -64, -28], [44, -58, -12], IRON, IRONTOP);
         box(m, [42, -62, -22], [74, -58, -18], PLANK);
         lathe(m, 82, -18, [[-58, 18], [-66, 18]], 8, ROPE, hsl(80, 60, 40));
+    },
+    // ---- things lying about the camp that tell you someone lives here (Driftwood Cove)
+    // a lean-to shelter (2 wide, 1 deep): a ridge pole on two forked uprights, a roof of branches and bracken sloping
+    // down to the ground at the back, and a bedroll inside. It opens to the south (-z)
+    camp_leanto(m) {
+        for (const x of [-104, 104]) {
+            log(m, [[x, 0, -50], [x, -150, -50]], [7, 6], 6, WOOD, 0, { flatBark: true });
+            log(m, [[x, -138, -46], [x + (x < 0 ? -12 : 12), -164, -46]], [5, 4], 5, WOOD, 0, { flatBark: true }); // the fork
+        }
+        log(m, [[-130, -144, -46], [130, -144, -46]], [7, 7], 6, WOOD, 0.3, { flatBark: true });
+        // the roof: bracken thatch laid in bands from the ridge down to the ground, with three branch rafters on top
+        const bands = 5;
+        const at = t => [-150 + 148 * t, -54 + 130 * t];
+        for (let i = 0; i < bands; i++) {
+            const [y0, z0] = at(i / bands), [y1, z1] = at((i + 1) / bands);
+            const col = BRACKEN[i % 3];
+            const a = m.v([-128, y0, z0]), b = m.v([128, y0, z0]), c = m.v([132, y1 + 6, z1]), d = m.v([-132, y1 + 6, z1]);
+            m.two(a, b, c, col);
+            m.two(a, c, d, col);
+        }
+        for (const x of [-96, 0, 96]) log(m, [[x, -156, -60], [x + 6, 0, 80]], [5, 4], 5, WOOD, 0, { flatBark: true });
+        // the gable ends: a few branches leant in
+        for (const s of [-1, 1]) for (const [dz, h] of [[-20, 118], [16, 80], [46, 40]]) log(m, [[s * 128, 0, dz + 10], [s * 112, -h, dz]], [4, 3], 4, WOOD, 0, { flatBark: true });
+        // a bedroll and a bundle inside
+        log(m, [[-70, -14, 10], [50, -14, 10]], [16, 16], 8, BEDROLL, 0, { flatBark: true });
+        lathe(m, 84, 22, [[0, 18], [-18, 20], [-32, 14], [-38, 4]], 7, SACK, SACK);
+    },
+    // a drying rack (2 wide): a pole on two crossed legs with fish split and hung to dry, and a stretched hide
+    camp_rack(m) {
+        for (const x of [-96, 96]) {
+            log(m, [[x - 30, 0, -10], [x + 10, -128, 0]], [5, 4], 5, WOOD, 0, { flatBark: true });
+            log(m, [[x + 30, 0, 10], [x - 10, -128, 0]], [5, 4], 5, WOOD, 0, { flatBark: true });
+        }
+        log(m, [[-124, -116, 0], [124, -116, 0]], [5, 5], 6, WOOD, 0.2, { flatBark: true });
+        // fish: a flat split body hanging by the tail from the pole
+        for (const [i, x] of [-70, -40, -12, 16].entries()) {
+            const len = 44 + (i % 2) * 8;
+            box(m, [x - 1, -116, -1], [x + 1, -106, 1], ROPE);
+            const t = m.v([x, -106, 0]);
+            const l = m.v([x - 12, -106 + len * 0.45, 0]), r = m.v([x + 12, -106 + len * 0.45, 0]);
+            const h = m.v([x, -106 + len, 0]);
+            const col = i % 2 ? FISH[0] : FISH[1];
+            m.two(t, l, h, col);
+            m.two(t, h, r, i % 2 ? FISH[1] : FISH[2]);
+        }
+        // a hide stretched on a little frame, leant against the east end
+        const a = m.v([44, -110, -2]), b = m.v([92, -108, -2]), c = m.v([94, -40, -8]), d = m.v([46, -44, -8]);
+        m.two(a, b, c, HIDE[0]);
+        m.two(a, c, d, HIDE[1]);
+    },
+    // a chopping block: a sawn stump with an axe left in it, and split firewood lying round
+    camp_block(m) {
+        log(m, [[0, 2, 0], [0, -34, 0]], [30, 28], 8, WOOD, 0.3, { rough: 0.08, flatBark: true });
+        // the axe: head sunk in the top, handle leaning up and away
+        box(m, [-4, -44, -14], [4, -28, 10], IRON, IRONTOP);
+        log(m, [[0, -40, 4], [0, -70, 40], [0, -88, 66]], [4, 4, 3], 5, { bark: PLANK, bark2: PLANK, sap: PLANK, heart: PLANK }, 0, { flatBark: true });
+        // split logs: halves lying in a loose heap
+        for (const [x, z, a] of [[52, -20, 0.3], [60, 12, 1.2], [-48, 30, 2.4], [-40, -44, 0.9], [44, -2, 0.6]]) {
+            const dx = Math.cos(a) * 26, dz = Math.sin(a) * 26;
+            log(m, [[x - dx, -6, z - dz], [x + dx, -6, z + dz]], [8, 8], 4, WOOD, 0.8, { flatBark: true });
+        }
     },
     // ---- landmarks around the island (they replaced old town pieces: marble pillars, the rune altars, the
     // rune essence rock, a town fountain and the spiky tree stump)

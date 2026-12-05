@@ -30,7 +30,7 @@ const argSeed = process.argv.indexOf('--seed');
 const SEED = argSeed > -1 ? Number(process.argv[argSeed + 1]) : Math.floor(Math.random() * 1e9);
 
 // floors (map files store floor id + 1)
-const FLOOR = { water: 6, road: 22, pebbles: 12, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27 };
+const FLOOR = { water: 6, road: 22, pebbles: 12, bridge: 35, wood: 5, marble: 20, brick: 28, oldbrick: 27, track: 102 };
 const UNDER = {
     grass: 48,
     muddygrass: 49,
@@ -1270,6 +1270,7 @@ const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n:
 };
 // trodden earth under the hearth camp, tile -> underlay (read by under() below)
 const campFloor = new Map<number, number>();
+const pathFloor = new Map<number, number>(); // worn tracks out of the hearth camp (Driftwood Cove, below)
 const campLocs = new Set<object>(); // the camp's own things; anything else on its floor is cleared away before writing
 // The camp before its rework drew from the island's random stream (stump turns, flowers round the fire). Make the
 // same draws, against the old layout, so the rest of the island comes out exactly as before.
@@ -2059,11 +2060,32 @@ for (let i = 0; i < 950; i++) {
 objs.push({ x: C + BRACKENFORD[0] - 5, z: C + BRACKENFORD[1] - 6, id: 1351, count: 1 }); // bronze axe
 objs.push({ x: C + BRACKENFORD[0] - 12, z: C + BRACKENFORD[1] - 1, id: 1265, count: 1 }); // bronze pickaxe
 
+// ---- Driftwood Cove, where you start: the ground rolls in low knolls and dips instead of lying dead flat. The
+// clearing round the hearth stays level; the relief fades out towards the sea, the rivers and the cove's border.
+const COVE = AREAS.findIndex(a => a.id === 'cove');
+const HEARTH: P = [C + BRACKENFORD[0], C + BRACKENFORD[1]];
+// distance from the hearth in "clearing" units (1 = the edge of the trodden earth)
+const clearingD = (x: number, z: number) => Math.hypot((x - HEARTH[0]) / 9, (z - HEARTH[1] - 0.5) / 5.5);
+const relief: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
+{
+    const knolls = fbm(SEED + 601, 3, 12);
+    const inside = (x: number, z: number) => (inBounds(x, z) && areaOf[x][z] === COVE && !isWater(x, z) && !borderKind[x][z] ? 1 : 0);
+    const R = 5;
+    for (let x = 0; x < N; x++)
+        for (let z = 0; z < N; z++) {
+            if (!inside(x, z)) continue;
+            let sum = 0;
+            for (let dx = -R; dx <= R; dx++) for (let dz = -R; dz <= R; dz++) sum += inside(x + dx, z + dz);
+            const w = smoothstep(0.6, 0.95, sum / (2 * R + 1) ** 2) * smoothstep(1, 1.7, clearingD(x, z)) * smoothstep(2, 9, coastD[x][z]);
+            relief[x][z] = Math.round((knolls(x, z) - 0.45) * 2 * 24 * w);
+        }
+}
+
 // ---------------------------------------------------------------- tiles
 const TOWN_H = Math.round(8 + 0.22 * 70);
 const rawHeight = (x: number, z: number) => Math.max(4, Math.round(8 + elev[x][z] * 70 + (bumpNoise(x, z) - 0.5) * 7));
 const landHeight = (x: number, z: number) => {
-    if (biome(x, z) === 'town') return TOWN_H; // dead flat, so buildings sit level
+    if (biome(x, z) === 'town') return TOWN_H + relief[x][z]; // flat round the hearth, so the camp sits level
     // landmark sites are levelled to their middle, blending back into the land at the edge
     for (const s of flatSites) {
         const d = Math.hypot(x - s.x, z - s.z);
@@ -2072,7 +2094,7 @@ const landHeight = (x: number, z: number) => {
             return Math.round(rawHeight(s.x, s.z) * k + rawHeight(x, z) * (1 - k));
         }
     }
-    return rawHeight(x, z);
+    return rawHeight(x, z) + relief[x][z];
 };
 // fresh water sits a little below its own banks (not at sea level), so rivers don't cut canyons
 const freshLevel: number[][] = Array.from({ length: N }, () => Array(N).fill(1));
@@ -2120,7 +2142,7 @@ const slope: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
     }
 }
 const under = (x: number, z: number) => {
-    const camp = campFloor.get(x * N + z);
+    const camp = campFloor.get(x * N + z) ?? pathFloor.get(x * N + z);
     if (camp !== undefined) return camp;
     const b = biome(x, z);
     const p = patchNoise(x, z);
@@ -2709,6 +2731,257 @@ for (let i = locs.length - 1; i >= 0; i--) {
     let onFloor = false;
     for (let dx = 0; dx < size; dx++) for (let dz = 0; dz < size; dz++) if (campFloor.has((l.x + dx) * N + l.z + dz)) onFloor = true;
     if (onFloor) locs.splice(i, 1);
+}
+
+// ---- Driftwood Cove made to look lived in and grown over, rather than evenly sprinkled: worn tracks out of the
+// camp, a little pond, plants in clumps round the trees, flower patches, rocky knolls, and bits of camp life.
+// Done last with its own random stream, so the rest of the island stays exactly as it was.
+{
+    const crand = rng(SEED + 602);
+    const cint = (n: number) => Math.floor(crand() * n);
+    const cpick = <T>(list: T[]) => list[cint(list.length)];
+    const inCove = (x: number, z: number) => inBounds(x, z) && areaOf[x][z] === COVE && !borderKind[x][z];
+    const key = (x: number, z: number) => x * N + z;
+    const around = (x: number, z: number, r: number, test: (x: number, z: number) => boolean) => {
+        for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (test(x + dx, z + dz)) return true;
+        return false;
+    };
+    // what stands on each tile now (the camp clearing above already took its trees away)
+    const blocked = new Set<number>();
+    for (const l of locs) {
+        if ((l.level ?? 0) !== 0 || l.shape === 22) continue;
+        const size = SIZE[l.id] ?? 1;
+        for (let dx = 0; dx < size; dx++) for (let dz = 0; dz < size; dz++) blocked.add(key(l.x + dx, l.z + dz));
+    }
+    for (const n of npcs) blocked.add(key(n.x, n.z));
+    const open = (x: number, z: number) => inCove(x, z) && !isWater(x, z) && !blocked.has(key(x, z)) && !campFloor.has(key(x, z)) && !overlay[x][z];
+    const clearTile = (x: number, z: number) => {
+        for (let i = locs.length - 1; i >= 0; i--) if (locs[i].x === x && locs[i].z === z && (locs[i].level ?? 0) === 0 && (locs[i].shape === 22 || DECOR.grass.includes(locs[i].id) || DECOR.flowers.includes(locs[i].id) || DECOR.ferns.includes(locs[i].id))) locs.splice(i, 1);
+    };
+    const add = (x: number, z: number, id: number, angle = cint(4), shape = 10) => {
+        const size = shape === 22 ? 1 : (SIZE[id] ?? 1);
+        for (let dx = 0; dx < size; dx++) for (let dz = 0; dz < size; dz++) if (!open(x + dx, z + dz) || pathFloor.has(key(x + dx, z + dz))) return false;
+        if (shape === 22) clearTile(x, z);
+        locs.push({ x, z, id, shape, angle });
+        if (shape !== 22) for (let dx = 0; dx < size; dx++) for (let dz = 0; dz < size; dz++) blocked.add(key(x + dx, z + dz));
+        return true;
+    };
+
+    // worn tracks: the cheapest walk from the hearth to the places you go every day, wandering a little, round trees
+    const wander = fbm(SEED + 603, 2, 5);
+    const trackAt = new Set<number>();
+    const corners: P[] = [];
+    const track = (to: P) => {
+        const dist = new Map<number, number>();
+        const prev = new Map<number, number>();
+        const start = key(HEARTH[0], HEARTH[1]);
+        const goal = key(to[0], to[1]);
+        dist.set(start, 0);
+        const queue: [number, number][] = [[0, start]];
+        while (queue.length) {
+            queue.sort((a, b) => a[0] - b[0]);
+            const [d, k] = queue.shift()!;
+            if (k === goal) break;
+            if (d > (dist.get(k) ?? Infinity)) continue;
+            const x = Math.floor(k / N);
+            const z = k % N;
+            for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+                const nx = x + ox;
+                const nz = z + oz;
+                const nk = key(nx, nz);
+                if (nk !== goal && (!inCove(nx, nz) || isWater(nx, nz) || (blocked.has(nk) && !campFloor.has(nk)))) continue;
+                const step = (ox && oz ? 1.45 : 1) * (1 + wander(nx, nz) * 2.5) + Math.abs(height(nx, nz) - height(x, z)) * 0.15;
+                if (d + step < (dist.get(nk) ?? Infinity)) {
+                    dist.set(nk, d + step);
+                    prev.set(nk, k);
+                    queue.push([d + step, nk]);
+                }
+            }
+        }
+        if (!prev.has(goal)) return 0;
+        let n = 0;
+        const line: P[] = [];
+        for (let k = prev.get(goal)!; k !== start; k = prev.get(k)!) line.push([Math.floor(k / N), k % N]);
+        for (const [x, z] of line) {
+            const k = key(x, z);
+            if (clearingD(x, z) < 0.75) continue; // the track runs on into the edge of the trodden clearing
+            n++;
+            // the trodden middle is an overlay, so it stays crisp; worn grass round it (underlays blend over a few tiles)
+            trackAt.add(k);
+            for (let ox = -1; ox <= 1; ox++)
+                for (let oz = -1; oz <= 1; oz++) {
+                    const ek = key(x + ox, z + oz);
+                    if (inCove(x + ox, z + oz) && !isWater(x + ox, z + oz) && !campFloor.has(ek)) {
+                        pathFloor.set(ek, Math.abs(ox) + Math.abs(oz) <= 1 || wander(x * 3, z * 3) > 0.5 ? UNDER.mud : UNDER.muddygrass);
+                        clearTile(x + ox, z + oz);
+                    }
+                }
+        }
+        // where the track steps diagonally, half tiles on the corners so its edge runs smooth instead of in steps
+        for (let i = 0; i + 1 < line.length; i++) {
+            const [ax, az] = line[i];
+            const [bx, bz] = line[i + 1];
+            if (ax === bx || az === bz) continue;
+            for (const [cx, cz] of [[bx, az], [ax, bz]]) corners.push([cx, cz]);
+        }
+        return n;
+    };
+    const nearest = (list: P[]) => list.sort((a, b) => Math.hypot(a[0] - HEARTH[0], a[1] - HEARTH[1]) - Math.hypot(b[0] - HEARTH[0], b[1] - HEARTH[1]))[0];
+    const walkSide = (x: number, z: number): P | undefined => {
+        for (const [ox, oz] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) if (inCove(x + ox, z + oz) && !isWater(x + ox, z + oz) && !blocked.has(key(x + ox, z + oz))) return [x + ox, z + oz];
+        return undefined;
+    };
+    const gate = gates.find(g => g.area === AREAS.findIndex(a => a.id === 'vale'));
+    const targets: [string, P | undefined][] = [
+        ['gate', gate ? nearest(gate.tiles.map(([x, z]) => walkSide(x, z)).filter((p): p is P => !!p)) : undefined],
+        ['fishing', nearest(npcs.filter(n => FISH.includes(n.id) && Math.hypot(n.x - HEARTH[0], n.z - HEARTH[1]) < 45).map(n => walkSide(n.x, n.z)).filter((p): p is P => !!p))],
+        ['copper', nearest(locs.filter(l => l.id === LOC.copper && inCove(l.x, l.z)).map(l => walkSide(l.x, l.z)).filter((p): p is P => !!p))],
+        ['tin', nearest(locs.filter(l => l.id === LOC.tin && inCove(l.x, l.z)).map(l => walkSide(l.x, l.z)).filter((p): p is P => !!p))]
+    ];
+    const made = targets.map(([name, to]) => `${name} ${to ? track(to) : '-'}`);
+    const onTrack = (x: number, z: number) => trackAt.has(key(x, z));
+    for (const k of trackAt) overlay[Math.floor(k / N)][k % N] = `o${FLOOR.track}`;
+    for (const [x, z] of corners) {
+        if (onTrack(x, z) || overlay[x][z]) continue;
+        const n = onTrack(x, z + 1);
+        const e = onTrack(x + 1, z);
+        const s = onTrack(x, z - 1);
+        const w = onTrack(x - 1, z);
+        const corner = n && e ? 'NE' : e && s ? 'ES' : s && w ? 'SW' : n && w ? 'NW' : null;
+        if (corner) overlay[x][z] = `o${FLOOR.track};1;${DIAGONAL[corner]}`;
+    }
+
+    // the camp's own life: a lean-to behind the fire, fish drying on the side towards the sea, a chopping block by the
+    // woodpile, and stumps where the clearing's trees were felled
+    const vk = (dx: number, dz: number) => [HEARTH[0] + dx, HEARTH[1] + dz] as P;
+    const camp = (dx: number, dz: number, id: number, angle = 0) => {
+        const [x, z] = vk(dx, dz);
+        const size = id === LEANTO || id === RACK ? 2 : 1;
+        for (let i = 0; i < size; i++) clearTile(x + i, z);
+        locs.push({ x, z, id, shape: 10, angle });
+        for (let i = 0; i < size; i++) blocked.add(key(x + i, z));
+    };
+    const LEANTO = 3456; // wm_camp_leanto (worldgen/configs/camps.loc)
+    const RACK = 3457; // wm_camp_rack
+    const BLOCK = 3458; // wm_camp_block
+    camp(2, 6, LEANTO, 0);
+    camp(6, -4, RACK, 0);
+    camp(3, 4, BLOCK, 0);
+    for (const [dx, dz] of [[-9, 4], [8, 5], [-6, -6], [10, -2], [-11, 0]]) {
+        const [x, z] = vk(dx, dz);
+        if (!blocked.has(key(x, z)) && !pathFloor.has(key(x, z))) {
+            locs.push({ x, z, id: 3448, shape: 10, angle: cint(4) }); // wm_stump_normal
+            blocked.add(key(x, z));
+        }
+    }
+
+    // a small pond in a dip, with lily pads and reeds: the first spot clear of the camp, the tracks and anything standing
+    const pondAt = (() => {
+        for (let tries = 0; tries < 400; tries++) {
+            const a = crand() * Math.PI * 2;
+            const r = 13 + crand() * 9;
+            const cx = Math.round(HEARTH[0] + Math.cos(a) * r);
+            const cz = Math.round(HEARTH[1] + Math.sin(a) * r);
+            if (around(cx, cz, 4, (x, z) => !open(x, z) || pathFloor.has(key(x, z)) || borderKind[x]?.[z] !== null || clearingD(x, z) < 1.3)) continue;
+            return [cx, cz] as P;
+        }
+        return undefined;
+    })();
+    let pondTiles = 0;
+    if (pondAt) {
+        const [cx, cz] = pondAt;
+        const lip = fbm(SEED + 604, 2, 3);
+        const tiles: P[] = [];
+        for (let dx = -4; dx <= 4; dx++)
+            for (let dz = -4; dz <= 4; dz++) if (Math.hypot(dx / 3, dz / 2.3) * (0.8 + lip(cx + dx, cz + dz) * 0.4) < 1) tiles.push([cx + dx, cz + dz]);
+        let low = Infinity;
+        for (const [x, z] of tiles) for (const [ox, oz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) low = Math.min(low, height(x + ox, z + oz));
+        for (const [x, z] of tiles) {
+            elev[x][z] = -0.05;
+            fresh[x][z] = true;
+            freshLevel[x][z] = Math.max(1, low - 3);
+            for (let i = locs.length - 1; i >= 0; i--) if (locs[i].x === x && locs[i].z === z && (locs[i].level ?? 0) === 0) locs.splice(i, 1);
+            ground[x][z] = true;
+        }
+        pondTiles = tiles.length;
+        for (const [x, z] of tiles) {
+            for (let ox = -1; ox <= 1; ox++)
+                for (let oz = -1; oz <= 1; oz++) {
+                    const h: number[] = [];
+                    for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!isWater(x + ox + a, z + oz + b)) h.push(Math.abs(height(x + ox + a, z + oz + b) - height(x + ox, z + oz)));
+                    if (!isWater(x + ox, z + oz)) slope[x + ox][z + oz] = Math.max(0, ...h);
+                }
+            if (isWater(x + 1, z) && isWater(x - 1, z) && isWater(x, z + 1) && isWater(x, z - 1) && crand() < 0.4) locs.push({ x, z, id: cpick(DECOR.lilies), shape: 10, angle: cint(4) });
+        }
+        for (let dx = -6; dx <= 6; dx++)
+            for (let dz = -6; dz <= 6; dz++) {
+                const x = cx + dx;
+                const z = cz + dz;
+                if (!open(x, z) || !nearWater(x, z, 1, true)) continue;
+                if (crand() < 0.45) add(x, z, DECOR.bullrushes);
+                else if (crand() < 0.3) add(x, z, cpick(DECOR.ferns));
+            }
+    }
+
+    // plants grow in clumps: ferns and bushes round the foot of the trees, a fallen trunk or two among them
+    const trees = locs.filter(l => TREES.includes(l.id) && inCove(l.x, l.z) && (l.level ?? 0) === 0).map(l => [l.x, l.z, SIZE[l.id] ?? 1] as const);
+    let clumps = 0;
+    for (const [tx, tz, size] of trees) {
+        if (crand() < 0.25) continue;
+        clumps++;
+        const n = 2 + cint(4);
+        for (let i = 0; i < n; i++) {
+            const a = crand() * Math.PI * 2;
+            const r = size / 2 + 1 + crand() * 1.6;
+            const x = Math.round(tx + size / 2 - 0.5 + Math.cos(a) * r);
+            const z = Math.round(tz + size / 2 - 0.5 + Math.sin(a) * r);
+            const q = crand();
+            add(x, z, q < 0.45 ? cpick(DECOR.ferns) : q < 0.75 ? cpick(DECOR.bushes) : q < 0.9 ? cpick(DECOR.mushrooms) : cpick(DECOR.flowers));
+        }
+        if (crand() < 0.12) add(tx + size + 1, tz + cint(3) - 1, DECOR.fallenTree);
+    }
+    // flower patches: drifts of one or two kinds together, thick in the middle and thinning out
+    const patchSeeds: P[] = [];
+    for (let tries = 0; tries < 200 && patchSeeds.length < 7; tries++) {
+        const x = HEARTH[0] + cint(60) - 30;
+        const z = HEARTH[1] + cint(50) - 25;
+        if (open(x, z) && clearingD(x, z) > 1.4 && !pathFloor.has(key(x, z))) patchSeeds.push([x, z]);
+    }
+    for (const [px, pz] of patchSeeds) {
+        const kinds = [cpick(DECOR.flowers), cpick(DECOR.flowers)];
+        const r = 2 + crand() * 2;
+        for (let dx = -4; dx <= 4; dx++)
+            for (let dz = -4; dz <= 4; dz++) {
+                const d = Math.hypot(dx, dz) / r;
+                if (d < 1 && crand() < 0.75 - d * 0.5) add(px + dx, pz + dz, cpick(kinds));
+                else if (d < 1.6 && crand() < 0.35) add(px + dx, pz + dz, cpick(DECOR.grass), cint(4), 22);
+            }
+    }
+    // rocky knolls: on the highest ground, boulders breaking through with loose stones and a fern or two
+    const peaks: P[] = [];
+    for (let x = HEARTH[0] - 40; x <= HEARTH[0] + 40; x++)
+        for (let z = HEARTH[1] - 35; z <= HEARTH[1] + 35; z++) {
+            if (!open(x, z) || relief[x][z] < 9) continue;
+            let top = true;
+            for (let dx = -3; dx <= 3 && top; dx++) for (let dz = -3; dz <= 3 && top; dz++) if (inBounds(x + dx, z + dz) && relief[x + dx][z + dz] > relief[x][z]) top = false;
+            if (top && peaks.every(([a, b]) => Math.hypot(a - x, b - z) > 8)) peaks.push([x, z]);
+        }
+    for (const [px, pz] of peaks.slice(0, 4)) {
+        add(px, pz, cpick(DECOR.boulders));
+        for (let i = 0; i < 9; i++) {
+            const x = px + cint(5) - 2;
+            const z = pz + cint(5) - 2;
+            const q = crand();
+            if (q < 0.25) add(x, z, cpick(DECOR.boulders));
+            else if (q < 0.7) add(x, z, cpick(DECOR.stones), cint(4), 22);
+            else add(x, z, cpick(DECOR.ferns));
+        }
+    }
+    // the open ground between gets thicker grass in drifts, so it isn't one even carpet
+    const drift = fbm(SEED + 605, 2, 7);
+    for (let x = HEARTH[0] - 40; x <= HEARTH[0] + 40; x++)
+        for (let z = HEARTH[1] - 35; z <= HEARTH[1] + 35; z++) if (open(x, z) && !ground[x][z] && !pathFloor.has(key(x, z)) && clearingD(x, z) > 1.1 && drift(x, z) > 0.58 && crand() < 0.45) add(x, z, cpick(DECOR.grass), cint(4), 22);
+    console.log(`cove: tracks ${made.join(', ')}; pond ${pondTiles} tiles at ${pondAt ? [pondAt[0] - HEARTH[0], pondAt[1] - HEARTH[1]] : '-'}; ${clumps} tree clumps, ${patchSeeds.length} flower patches, ${peaks.length} knolls`);
 }
 
 for (let sx = 0; sx < SQUARES; sx++) {

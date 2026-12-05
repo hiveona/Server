@@ -198,3 +198,8 @@ colour=0xC4AC4E
 [duel_arena]
 overlay=yes
 colour=0xB79767
+
+// a worn earth track out of the hearth camp (tools/worldgen/Generate.ts): an overlay, so it stays crisp
+[wn_track]
+overlay=yes
+colour=0x6B5A30
