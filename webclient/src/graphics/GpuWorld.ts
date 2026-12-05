@@ -263,6 +263,63 @@ export default class GpuWorld {
         this.terrainCount++;
     }
 
+    // custom: smooth ground. Hue, saturation, lightness (0..1) to the client's colours, as Pix3D.setBrightness
+    // builds its palette, but without rounding to the palette's steps.
+    private static hsl(h: number, s: number, l: number): number {
+        let r: number = l;
+        let g: number = l;
+        let b: number = l;
+        if (s !== 0) {
+            const q: number = l < 0.5 ? l * (s + 1) : l + s - l * s;
+            const p: number = l * 2 - q;
+            const ch = (t: number): number => {
+                if (t < 0) t += 1;
+                if (t > 1) t -= 1;
+                if (t * 6 < 1) return p + (q - p) * 6 * t;
+                if (t * 2 < 1) return q;
+                if (t * 3 < 2) return p + (q - p) * (2 / 3 - t) * 6;
+                return p;
+            };
+            r = ch(h + 1 / 3);
+            g = ch(h);
+            b = ch(h - 1 / 3);
+        }
+        const gamma: number = Pix3D.gamma;
+        const k = (c: number): number => Math.min(255, (Math.pow(c, gamma) * 256) | 0);
+        return 0xff000000 | (k(b) << 16) | (k(g) << 8) | k(r);
+    }
+
+    // the four corner colours (SW, SE, NE, NW) of a smooth tile, cached until the brightness changes
+    private static smoothCache: WeakMap<Float32Array, { gamma: number; rgb: Uint32Array }> = new WeakMap();
+
+    private static smoothCorners(smooth: Float32Array): Uint32Array {
+        let c = this.smoothCache.get(smooth);
+        if (!c || c.gamma !== Pix3D.gamma) {
+            const rgb: Uint32Array = new Uint32Array(4);
+            for (let i: number = 0; i < 4; i++) {
+                rgb[i] = this.hsl(smooth[i * 3], smooth[i * 3 + 1], smooth[i * 3 + 2]);
+            }
+            c = { gamma: Pix3D.gamma, rgb };
+            this.smoothCache.set(smooth, c);
+        }
+        return c.rgb;
+    }
+
+    // blends the four corner colours at a point in the tile (fx, fz from 0 to 1, west to east, south to north)
+    private static bilerp(rgb: Uint32Array, fx: number, fz: number): number {
+        let out: number = 0xff000000;
+        for (let shift: number = 0; shift < 24; shift += 8) {
+            const sw: number = (rgb[0] >>> shift) & 0xff;
+            const se: number = (rgb[1] >>> shift) & 0xff;
+            const ne: number = (rgb[2] >>> shift) & 0xff;
+            const nw: number = (rgb[3] >>> shift) & 0xff;
+            const s: number = sw + (se - sw) * fx;
+            const n: number = nw + (ne - nw) * fx;
+            out |= Math.round(s + (n - s) * fz) << shift;
+        }
+        return out >>> 0;
+    }
+
     static addUnderlay(underlay: TileUnderlay, heights: Int32Array[], tileX: number, tileZ: number): void {
         const x0: number = tileX << 7;
         const z0: number = tileZ << 7;
@@ -275,6 +332,29 @@ export default class GpuWorld {
         const tex: number = underlay.textureId;
         const col = (c: number): number => (tex === -1 ? this.rgb(c) : this.textured(tex, c));
         const layer: number = this.hasTexture(tex) ? tex : -1;
+
+        if (tex === -1 && underlay.smooth && underlay.northeastColor !== 12345678) {
+            const c: Uint32Array = this.smoothCorners(underlay.smooth);
+            // split the square along whichever diagonal has the closer colours, so it doesn't show as a diamond
+            const d1: number = this.diff(c[0], c[2]);
+            const d2: number = this.diff(c[1], c[3]);
+            if (d1 <= d2) {
+                this.vertex(x0, ySW, z0, c[0]);
+                this.vertex(x1, ySE, z0, c[1]);
+                this.vertex(x1, yNE, z1, c[2]);
+                this.vertex(x0, ySW, z0, c[0]);
+                this.vertex(x1, yNE, z1, c[2]);
+                this.vertex(x0, yNW, z1, c[3]);
+            } else {
+                this.vertex(x1, yNE, z1, c[2]);
+                this.vertex(x0, yNW, z1, c[3]);
+                this.vertex(x1, ySE, z0, c[1]);
+                this.vertex(x0, ySW, z0, c[0]);
+                this.vertex(x1, ySE, z0, c[1]);
+                this.vertex(x0, yNW, z1, c[3]);
+            }
+            return;
+        }
 
         // one texture repeat per tile
         if (tex !== -1 || underlay.northeastColor !== 12345678) {
@@ -304,7 +384,14 @@ export default class GpuWorld {
         for (let t: number = 0; t < count; t++) {
             const tex: number = ids ? ids[t] : -1;
             let ca: number, cb: number, cc: number;
-            if (tex === -1) {
+            if (tex === -1 && overlay.smooth && overlay.triangleUnderlay[t] && overlay.triangleColorA[t] !== 12345678) {
+                // the ground showing around the overlay: blend it like the plain tiles next to it
+                const c: Uint32Array = this.smoothCorners(overlay.smooth);
+                const at = (v: number): number => this.bilerp(c, (overlay.vertexX[v] - overlay.sceneX) / 128, (overlay.vertexZ[v] - overlay.sceneZ) / 128);
+                ca = at(overlay.triangleVertexA[t]);
+                cb = at(overlay.triangleVertexB[t]);
+                cc = at(overlay.triangleVertexC[t]);
+            } else if (tex === -1) {
                 if (overlay.triangleColorA[t] === 12345678) {
                     continue;
                 }
@@ -324,6 +411,10 @@ export default class GpuWorld {
                 this.vertex(vx, overlay.vertexY[v], vz, color, (vx - baseX) / 128, (topZ - vz) / 128, layer);
             }
         }
+    }
+
+    private static diff(a: number, b: number): number {
+        return Math.abs((a & 0xff) - (b & 0xff)) + Math.abs(((a >> 8) & 0xff) - ((b >> 8) & 0xff)) + Math.abs(((a >> 16) & 0xff) - ((b >> 16) & 0xff));
     }
 
     private static checksum(model: Model): number {
