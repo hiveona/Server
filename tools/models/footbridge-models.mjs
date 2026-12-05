@@ -68,6 +68,14 @@ const models = {
     }
 };
 
+// a river bridge's railing with a pile under it, reaching down from the deck into the water: one per height
+for (const [i, h] of [32, 48, 64, 80, 96].entries()) {
+    models[`bridge_railpile_${i + 1}`] = m => {
+        railing(m);
+        box(m, [44, -2, -12], [64, h + 24, 12], POST, EDGE);
+    };
+}
+
 for (const [name, fn] of Object.entries(models)) {
     const m = new Mesh();
     fn(m);
