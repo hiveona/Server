@@ -14,3 +14,24 @@ name=Footbridge site
 desc=Timber piled up for a footbridge out to the islet.
 model=model_loc_309
 op1=Inspect
+
+// ---- river bridges (placed by tools/worldgen/Generate.ts, "bridge railings"): the deck is the map's plank floor
+[wm_bridge_rail]
+name=Railing
+desc=A wooden railing. Better than falling in.
+model=model_bridge_rail
+blockwalk=no
+blockrange=no
+
+[wm_bridge_post]
+name=Bridge post
+desc=A stout post where the bridge meets the bank.
+model=model_bridge_post
+blockwalk=no
+blockrange=no
+
+// the wooden piles standing in the water where the footbridge will go
+[wm_bridge_pile]
+name=Pile
+desc=A wooden pile driven into the seabed.
+model=model_bridge_pile
