@@ -36,6 +36,8 @@ type Entry = {
 type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number };
 
 const NEAR = 50;
+const DETAIL_TILES = 4; // the ground detail texture repeats every 4 tiles
+const GROUND = -2; // texture layer marking smooth ground, which gets the detail texture
 const FAR = 14000; // covers the software far plane at the longest view distance and zoom (Pix3D.farZ)
 
 const VERT = `#version 300 es
@@ -70,6 +72,7 @@ in vec4 v_col;
 in vec3 v_uvt;
 in float v_dist;
 uniform sampler2DArray u_tex;
+uniform sampler2D u_detail;
 uniform vec3 u_fog;
 uniform vec2 u_fogRange;
 uniform float u_night;
@@ -90,6 +93,11 @@ void main() {
         vec4 t = texture(u_tex, v_uvt);
         if (t.a < 0.5) discard; // see-through texels (fences, leaves)
         c *= t.rgb;
+    } else if (v_uvt.z < -1.5) {
+        // ground: an original grass/soil detail texture over the smooth colour, fading out with distance
+        vec2 d = texture(u_detail, v_uvt.xy).rg;
+        float k = 1.0 - smoothstep(1400.0, 3600.0, v_dist);
+        c *= mix(vec3(1.0), vec3(0.62 + 0.76 * d.r) * vec3(1.0 + 0.12 * (d.g - 0.5), 1.0, 1.0 - 0.2 * (d.g - 0.5)), k);
     }
     c = grade(c, u_grade);
     float lum = dot(c, vec3(0.299, 0.587, 0.114));
@@ -335,23 +343,28 @@ export default class GpuWorld {
 
         if (tex === -1 && underlay.smooth && underlay.northeastColor !== 12345678) {
             const c: Uint32Array = this.smoothCorners(underlay.smooth);
+            // detail texture coordinates: one repeat every DETAIL_TILES tiles
+            const u0: number = (tileX % DETAIL_TILES) / DETAIL_TILES;
+            const v0: number = (tileZ % DETAIL_TILES) / DETAIL_TILES;
+            const u1: number = u0 + 1 / DETAIL_TILES;
+            const v1: number = v0 + 1 / DETAIL_TILES;
             // split the square along whichever diagonal has the closer colours, so it doesn't show as a diamond
             const d1: number = this.diff(c[0], c[2]);
             const d2: number = this.diff(c[1], c[3]);
             if (d1 <= d2) {
-                this.vertex(x0, ySW, z0, c[0]);
-                this.vertex(x1, ySE, z0, c[1]);
-                this.vertex(x1, yNE, z1, c[2]);
-                this.vertex(x0, ySW, z0, c[0]);
-                this.vertex(x1, yNE, z1, c[2]);
-                this.vertex(x0, yNW, z1, c[3]);
+                this.vertex(x0, ySW, z0, c[0], u0, v0, GROUND);
+                this.vertex(x1, ySE, z0, c[1], u1, v0, GROUND);
+                this.vertex(x1, yNE, z1, c[2], u1, v1, GROUND);
+                this.vertex(x0, ySW, z0, c[0], u0, v0, GROUND);
+                this.vertex(x1, yNE, z1, c[2], u1, v1, GROUND);
+                this.vertex(x0, yNW, z1, c[3], u0, v1, GROUND);
             } else {
-                this.vertex(x1, yNE, z1, c[2]);
-                this.vertex(x0, yNW, z1, c[3]);
-                this.vertex(x1, ySE, z0, c[1]);
-                this.vertex(x0, ySW, z0, c[0]);
-                this.vertex(x1, ySE, z0, c[1]);
-                this.vertex(x0, yNW, z1, c[3]);
+                this.vertex(x1, yNE, z1, c[2], u1, v1, GROUND);
+                this.vertex(x0, yNW, z1, c[3], u0, v1, GROUND);
+                this.vertex(x1, ySE, z0, c[1], u1, v0, GROUND);
+                this.vertex(x0, ySW, z0, c[0], u0, v0, GROUND);
+                this.vertex(x1, ySE, z0, c[1], u1, v0, GROUND);
+                this.vertex(x0, yNW, z1, c[3], u0, v1, GROUND);
             }
             return;
         }
@@ -388,9 +401,14 @@ export default class GpuWorld {
                 // the ground showing around the overlay: blend it like the plain tiles next to it
                 const c: Uint32Array = this.smoothCorners(overlay.smooth);
                 const at = (v: number): number => this.bilerp(c, (overlay.vertexX[v] - overlay.sceneX) / 128, (overlay.vertexZ[v] - overlay.sceneZ) / 128);
-                ca = at(overlay.triangleVertexA[t]);
-                cb = at(overlay.triangleVertexB[t]);
-                cc = at(overlay.triangleVertexC[t]);
+                const du: number = ((overlay.sceneX >> 7) % DETAIL_TILES) / DETAIL_TILES;
+                const dv: number = ((overlay.sceneZ >> 7) % DETAIL_TILES) / DETAIL_TILES;
+                for (const v of [overlay.triangleVertexA[t], overlay.triangleVertexB[t], overlay.triangleVertexC[t]]) {
+                    const fx: number = (overlay.vertexX[v] - overlay.sceneX) / 128;
+                    const fz: number = (overlay.vertexZ[v] - overlay.sceneZ) / 128;
+                    this.vertex(overlay.vertexX[v], overlay.vertexY[v], overlay.vertexZ[v], at(v), du + fx / DETAIL_TILES, dv + fz / DETAIL_TILES, GROUND);
+                }
+                continue;
             } else if (tex === -1) {
                 if (overlay.triangleColorA[t] === 12345678) {
                     continue;
@@ -707,6 +725,92 @@ export default class GpuWorld {
         this.texArray = t;
     }
 
+    private static detailTex: WebGLTexture | null = null;
+
+    // custom: the ground detail texture, made here so it's our own art. One repeat covers DETAIL_TILES
+    // tiles. Red is brightness (0.5 = unchanged): soft clumps, then many short grass blades and specks.
+    // Green tints a little warmer or cooler. It tiles seamlessly.
+    private static makeDetail(gl: WebGL2RenderingContext): WebGLTexture {
+        const N: number = 256;
+        let seed: number = 2009;
+        const rand = (): number => {
+            seed = (Math.imul(seed, 1103515245) + 12345) | 0;
+            return ((seed >>> 8) & 0xffff) / 0x10000;
+        };
+        // seamless value noise with the given number of cells across the texture
+        const noise = (cells: number): Float32Array => {
+            const g: Float32Array = new Float32Array(cells * cells);
+            for (let i: number = 0; i < g.length; i++) {
+                g[i] = rand();
+            }
+            const out: Float32Array = new Float32Array(N * N);
+            for (let y: number = 0; y < N; y++) {
+                for (let x: number = 0; x < N; x++) {
+                    const fx: number = (x * cells) / N;
+                    const fy: number = (y * cells) / N;
+                    const x0: number = fx | 0;
+                    const y0: number = fy | 0;
+                    let tx: number = fx - x0;
+                    let ty: number = fy - y0;
+                    tx = tx * tx * (3 - 2 * tx);
+                    ty = ty * ty * (3 - 2 * ty);
+                    const x1: number = (x0 + 1) % cells;
+                    const y1: number = (y0 + 1) % cells;
+                    const a: number = g[y0 * cells + x0] + (g[y0 * cells + x1] - g[y0 * cells + x0]) * tx;
+                    const b: number = g[y1 * cells + x0] + (g[y1 * cells + x1] - g[y1 * cells + x0]) * tx;
+                    out[y * N + x] = a + (b - a) * ty;
+                }
+            }
+            return out;
+        };
+        const lum: Float32Array = new Float32Array(N * N);
+        const clumps: Float32Array = noise(8);
+        const mid: Float32Array = noise(32);
+        const fine: Float32Array = noise(128);
+        const tint: Float32Array = noise(16);
+        for (let i: number = 0; i < N * N; i++) {
+            lum[i] = 0.5 + (clumps[i] - 0.5) * 0.35 + (mid[i] - 0.5) * 0.2 + (fine[i] - 0.5) * 0.16;
+        }
+        // blades: short strokes leaning one way or another, a bright tip and a dark base
+        for (let n: number = 0; n < 5200; n++) {
+            const x: number = rand() * N;
+            const y: number = rand() * N;
+            const len: number = 2 + rand() * 5;
+            const lean: number = (rand() - 0.5) * 1.2;
+            const light: boolean = rand() < 0.55;
+            const amount: number = 0.1 + rand() * 0.12;
+            for (let t: number = 0; t <= len; t += 0.5) {
+                const px: number = Math.round(x + lean * t) & (N - 1);
+                const py: number = Math.round(y - t) & (N - 1);
+                const f: number = t / len;
+                lum[py * N + px] += light ? amount * f : -amount * (1 - f);
+            }
+        }
+        // specks: little pebbles and dark soil
+        for (let n: number = 0; n < 700; n++) {
+            const px: number = (rand() * N) | 0;
+            const py: number = (rand() * N) | 0;
+            lum[py * N + px] += rand() < 0.5 ? -0.14 : 0.1;
+        }
+        const data: Uint8Array = new Uint8Array(N * N * 4);
+        for (let i: number = 0; i < N * N; i++) {
+            data[i * 4] = Math.max(0, Math.min(255, Math.round(lum[i] * 255)));
+            data[i * 4 + 1] = Math.round(tint[i] * 255);
+            data[i * 4 + 2] = 0;
+            data[i * 4 + 3] = 255;
+        }
+        const t: WebGLTexture = gl.createTexture()!;
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, N, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        return t;
+    }
+
     // ---- drawing (called by the page)
 
     private static compile(gl: WebGL2RenderingContext): void {
@@ -727,7 +831,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -775,6 +879,12 @@ export default class GpuWorld {
         gl.uniform1i(u.u_tex, 1);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
+        if (!this.detailTex) {
+            this.detailTex = this.makeDetail(gl);
+        }
+        gl.uniform1i(u.u_detail, 2);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.detailTex);
         gl.activeTexture(gl.TEXTURE0);
 
         // terrain
@@ -830,6 +940,8 @@ export default class GpuWorld {
         gl.useProgram(null);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, null);
         gl.activeTexture(gl.TEXTURE0);
         return true;
     }
