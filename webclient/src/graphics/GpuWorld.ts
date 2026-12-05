@@ -97,7 +97,7 @@ void main() {
         // ground: an original grass/soil detail texture over the smooth colour, fading out with distance
         vec2 d = texture(u_detail, v_uvt.xy).rg;
         float k = 1.0 - smoothstep(1400.0, 3600.0, v_dist);
-        c *= mix(vec3(1.0), vec3(0.62 + 0.76 * d.r) * vec3(1.0 + 0.12 * (d.g - 0.5), 1.0, 1.0 - 0.2 * (d.g - 0.5)), k);
+        c *= mix(vec3(1.0), vec3(0.8 + 0.4 * d.r) * vec3(1.0 + 0.12 * (d.g - 0.5), 1.0, 1.0 - 0.2 * (d.g - 0.5)), k);
     }
     c = grade(c, u_grade);
     float lum = dot(c, vec3(0.299, 0.587, 0.114));
@@ -728,10 +728,11 @@ export default class GpuWorld {
     private static detailTex: WebGLTexture | null = null;
 
     // custom: the ground detail texture, made here so it's our own art. One repeat covers DETAIL_TILES
-    // tiles. Red is brightness (0.5 = unchanged): soft clumps, then many short grass blades and specks.
+    // tiles. Kept coarse (16 texels a tile) and faint to suit the low-poly models.
+    // Red is brightness (0.5 = unchanged): soft patches, a few short blades and specks.
     // Green tints a little warmer or cooler. It tiles seamlessly.
     private static makeDetail(gl: WebGL2RenderingContext): WebGLTexture {
-        const N: number = 256;
+        const N: number = 64;
         let seed: number = 2009;
         const rand = (): number => {
             seed = (Math.imul(seed, 1103515245) + 12345) | 0;
@@ -764,21 +765,20 @@ export default class GpuWorld {
             return out;
         };
         const lum: Float32Array = new Float32Array(N * N);
-        const clumps: Float32Array = noise(8);
-        const mid: Float32Array = noise(32);
-        const fine: Float32Array = noise(128);
-        const tint: Float32Array = noise(16);
+        const clumps: Float32Array = noise(4);
+        const mid: Float32Array = noise(16);
+        const tint: Float32Array = noise(4);
         for (let i: number = 0; i < N * N; i++) {
-            lum[i] = 0.5 + (clumps[i] - 0.5) * 0.35 + (mid[i] - 0.5) * 0.2 + (fine[i] - 0.5) * 0.16;
+            lum[i] = 0.5 + (clumps[i] - 0.5) * 0.45 + (mid[i] - 0.5) * 0.3;
         }
         // blades: short strokes leaning one way or another, a bright tip and a dark base
-        for (let n: number = 0; n < 5200; n++) {
+        for (let n: number = 0; n < 220; n++) {
             const x: number = rand() * N;
             const y: number = rand() * N;
-            const len: number = 2 + rand() * 5;
+            const len: number = 1 + rand() * 1.5;
             const lean: number = (rand() - 0.5) * 1.2;
             const light: boolean = rand() < 0.55;
-            const amount: number = 0.1 + rand() * 0.12;
+            const amount: number = 0.08 + rand() * 0.08;
             for (let t: number = 0; t <= len; t += 0.5) {
                 const px: number = Math.round(x + lean * t) & (N - 1);
                 const py: number = Math.round(y - t) & (N - 1);
@@ -787,7 +787,7 @@ export default class GpuWorld {
             }
         }
         // specks: little pebbles and dark soil
-        for (let n: number = 0; n < 700; n++) {
+        for (let n: number = 0; n < 40; n++) {
             const px: number = (rand() * N) | 0;
             const py: number = (rand() * N) | 0;
             lum[py * N + px] += rand() < 0.5 ? -0.14 : 0.1;
