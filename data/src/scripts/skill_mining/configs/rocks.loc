@@ -94,7 +94,7 @@ param=macro_gas,macro_copperrock2
 [ironrock1]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock1
+model=model_ore_iron1
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -109,7 +109,7 @@ param=macro_gas,macro_ironrock1
 [ironrock2]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock2
+model=model_ore_iron2
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -154,7 +154,7 @@ param=macro_gas,macro_tinrock2
 [coalrock1]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock1
+model=model_ore_coal1
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -169,7 +169,7 @@ param=macro_gas,macro_coalrock1
 [coalrock2]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock2
+model=model_ore_coal2
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -184,7 +184,7 @@ param=macro_gas,macro_coalrock2
 [goldrock1]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock1
+model=model_ore_gold1
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -199,7 +199,7 @@ param=macro_gas,macro_goldrock1
 [goldrock2]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock2
+model=model_ore_gold2
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -214,7 +214,7 @@ param=macro_gas,macro_goldrock2
 [silverrock1]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock1
+model=model_ore_silver1
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -229,7 +229,7 @@ param=macro_gas,macro_silverrock1
 [silverrock2]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock2
+model=model_ore_silver2
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -244,7 +244,7 @@ param=macro_gas,macro_silverrock2
 [mithrilrock1]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock1
+model=model_ore_mithril1
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -259,7 +259,7 @@ param=macro_gas,macro_mithrilrock1
 [mithrilrock2]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock2
+model=model_ore_mithril2
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -274,7 +274,7 @@ param=macro_gas,macro_mithrilrock2
 [adamantiterock1]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock1
+model=model_ore_adamant1
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -289,7 +289,7 @@ param=macro_gas,macro_adamantiterock1
 [adamantiterock2]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock2
+model=model_ore_adamant2
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -304,7 +304,7 @@ param=macro_gas,macro_adamantiterock2
 [runiterock1]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock1
+model=model_ore_rune1
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -319,7 +319,7 @@ param=macro_gas,macro_runiterock1
 [runiterock2]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock2
+model=model_ore_rune2
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -334,7 +334,7 @@ param=macro_gas,macro_runiterock2
 [clayrock1]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock1
+model=model_ore_clay1
 op1=Mine
 op2=Prospect
 op3=hidden
@@ -349,7 +349,7 @@ param=macro_gas,macro_clayrock1
 [clayrock2]
 name=Rocks
 desc=A rocky outcrop.
-model=plainrock2
+model=model_ore_clay2
 op1=Mine
 op2=Prospect
 op3=hidden
