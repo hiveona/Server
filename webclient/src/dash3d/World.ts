@@ -345,7 +345,8 @@ export default class World {
         };
         for (let x: number = 1; x < this.maxTileX - 1; x++) {
             for (let z: number = 1; z < maxZ - 1; z++) {
-                if (tileHsl[(x * maxZ + z) * 3] < 0) {
+                // a tile under a whole-tile overlay (a track, a floor) keeps the overlay's own flat colour
+                if (tileHsl[(x * maxZ + z) * 3] < 0 || this.levelTileOverlayIds[level][x][z] > 0) {
                     continue;
                 }
                 const ground = scene.getGround(level, x, z);
