@@ -27,7 +27,7 @@ if ($random < 9) {
 } else if ($random < 105) {
     obj_add(npc_coord, ruby_ring, 1, ^lootdrop_duration);
 } else if ($random < 106) {
-    obj_add(npc_coord, mithril_mace, 1, ^lootdrop_duration);
+    obj_add(npc_coord, mithril_sword, 1, ^lootdrop_duration);
 } else if ($random < 107) {
     obj_add(npc_coord, mackerel, 1, ^lootdrop_duration);
 } else if ($random < 110) {

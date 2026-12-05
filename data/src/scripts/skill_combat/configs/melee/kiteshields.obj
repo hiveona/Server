@@ -1,5 +1,5 @@
 [bronze_kiteshield]
-name=Bronze kiteshield
+name=Bronze shield
 desc=A large metal shield.
 model=model_2339_obj
 recol1s=15855
@@ -27,7 +27,7 @@ param=magicdefence,-1
 param=rangedefence,6
 
 [iron_kiteshield]
-name=Iron kiteshield
+name=Iron shield
 desc=A large metal shield.
 model=model_2339_obj
 recol1s=15855
@@ -55,7 +55,7 @@ param=magicdefence,-1
 param=rangedefence,9
 
 [steel_kiteshield]
-name=Steel kiteshield
+name=Steel shield
 desc=A large metal shield.
 model=model_2339_obj
 recol1s=14798
@@ -109,7 +109,7 @@ param=magicdefence,-1
 param=rangedefence,18
 
 [mithril_kiteshield]
-name=Mithril kiteshield
+name=Mithril shield
 desc=A large metal shield.
 model=model_2339_obj
 recol1s=15855
@@ -137,7 +137,7 @@ param=magicdefence,-1
 param=rangedefence,20
 
 [adamant_kiteshield]
-name=Adamant kiteshield
+name=Adamant shield
 desc=A large metal shield.
 model=model_2339_obj
 recol1s=15855
@@ -165,7 +165,7 @@ param=magicdefence,-1
 param=rangedefence,29
 
 [rune_kiteshield]
-name=Rune kiteshield
+name=Rune shield
 desc=A large metal shield.
 model=model_2339_obj
 recol1s=15855

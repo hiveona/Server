@@ -4,7 +4,7 @@
 [opheld2,adamant_axe] @levelrequire_attack(30, last_slot);
 [opheld2,adamant_pickaxe] @levelrequire_attack(30, last_slot);
 [opheld2,adamant_mace] @levelrequire_attack(30, last_slot);
-[opheld2,adamant_sword] @levelrequire_attack(30, last_slot);
+[opheld2,adamant_sword] @levelrequire_attack(40, last_slot);
 [opheld2,adamant_scimitar] @levelrequire_attack(30, last_slot);
 [opheld2,adamant_longsword] @levelrequire_attack(30, last_slot);
 [opheld2,adamnt_warhammer] @levelrequire_attack(30, last_slot);
@@ -14,13 +14,13 @@
 [opheld2,adamant_2h_sword] @levelrequire_attack(30, last_slot);
 
 [opheld2,adamant_med_helm] @levelrequire_defence(30, last_slot);
-[opheld2,adamant_full_helm] @levelrequire_defence(30, last_slot);
+[opheld2,adamant_full_helm] @levelrequire_defence(40, last_slot);
 [opheld2,adamant_sq_shield] @levelrequire_defence(30, last_slot);
-[opheld2,adamant_kiteshield] @levelrequire_defence(30, last_slot);
-[opheld2,adamant_platelegs] @levelrequire_defence(30, last_slot);
+[opheld2,adamant_kiteshield] @levelrequire_defence(40, last_slot);
+[opheld2,adamant_platelegs] @levelrequire_defence(40, last_slot);
 [opheld2,adamant_plateskirt] @levelrequire_defence(30, last_slot);
 [opheld2,adamant_chainbody] @levelrequire_defence(30, last_slot);
-[opheld2,adamant_platebody] @levelrequire_defence(30, last_slot);
+[opheld2,adamant_platebody] @levelrequire_defence(40, last_slot);
 
 [opheld2,adamant_platebody_trim] @levelrequire_defence(30, last_slot);
 [opheld2,adamant_platelegs_trim] @levelrequire_defence(30, last_slot);

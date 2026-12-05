@@ -107,6 +107,7 @@ import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
 import Fog from '#/engine/Fog.js';
 import RareSpots from '#/engine/RareSpots.js';
+import { convertRetiredGear } from '#/engine/GearConvert.js';
 import NullClientSocket from '#/server/NullClientSocket.js';
 
 const priv = forge.pki.privateKeyFromPem(Environment.STANDALONE_BUNDLE ? await (await fetch('data/config/private.pem')).text() : fs.readFileSync('data/config/private.pem', 'ascii'));
@@ -994,6 +995,8 @@ class World {
             player.moveClickRequest = false;
 
             this.gameMap.getZone(player.x, player.z, player.level).enter(player);
+            // old saves: swap gear retired by the "one of each" rework for its kept match
+            convertRetiredGear(player);
             player.onLogin();
             Party.onLogin(player);
 

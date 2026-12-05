@@ -37,7 +37,7 @@ if ($random < 7)  {
 } else if ($random < 87) {
     obj_add(npc_coord, vial_water, 1, ^lootdrop_duration);
 } else if ($random < 88) {
-    obj_add(npc_coord, bronze_longsword, 1, ^lootdrop_duration);
+    obj_add(npc_coord, bronze_sword, 1, ^lootdrop_duration);
 } else if ($random < 89) {
     obj_add(npc_coord, snape_grass, 1, ^lootdrop_duration);
 } else if ($random < 90 & %itgronigen >= ^itgronigen_complete) {
