@@ -182,6 +182,20 @@ function fuller(m, { scale = 0.84, turn = 0.6, lift = 0 } = {}) {
     return added;
 }
 
+// make a tree taller: scale it all by `a`, then lift everything above the foot of the trunk by `lift`, so the
+// trunk grows long and bare under the crown (closer to a real tree next to a person)
+function grow(m, a, lift, cut = -50, thick = 1.25) {
+    // trunk vertices (not used by any leaf face) also get thicker, so the taller trunk doesn't look spindly
+    const leaf = new Set();
+    m.F.forEach((f, i) => isLeaf(m, i) && f.slice(0, 3).forEach(v => leaf.add(v)));
+    m.V = m.V.map(([x, y, z], i) => {
+        const t = leaf.has(i) ? 1 : thick;
+        const v = [x * a * t, y * a, z * a * t];
+        if (v[1] < cut) v[1] -= lift;
+        return v.map(Math.round);
+    });
+}
+
 // the trunk's colour, centre and radius at the ground
 function foot(m) {
     const cols = new Map();
@@ -213,21 +227,22 @@ const hsl16 = (h, s, l) => (h << 10) | (s << 7) | Math.max(0, Math.min(127, l));
 
 const SRC = 'data/src/models/loc';
 const TREES = [
-    // [old model, new name, roots, root length]
-    ['model_loc_1276_8', 'treefix_normal', 4, 26],
-    ['model_loc_1278_8', 'treefix_normal2', 4, 26],
-    ['model_loc_1281_8', 'treefix_oak', 6, 44],
-    ['model_loc_1307_8', 'treefix_maple', 4, 28],
-    ['model_loc_1308_8', 'treefix_willow', 5, 30],
-    ['model_loc_1309_8', 'treefix_yew', 6, 44],
-    ['model_loc_1306_8', 'treefix_magic', 5, 30],
-    ['model_loc_1315_8', 'treefix_pine', 4, 24],
-    ['model_loc_1316_8', 'treefix_pine_large', 5, 34]
+    // [old model, new name, roots, root length, scale, trunk lift]
+    ['model_loc_1276_8', 'treefix_normal', 4, 32, 1.3, 260],
+    ['model_loc_1278_8', 'treefix_normal2', 4, 32, 1.3, 240],
+    ['model_loc_1281_8', 'treefix_oak', 6, 56, 1.35, 260],
+    ['model_loc_1307_8', 'treefix_maple', 4, 36, 1.3, 320],
+    ['model_loc_1308_8', 'treefix_willow', 5, 38, 1.3, 180],
+    ['model_loc_1309_8', 'treefix_yew', 6, 56, 1.35, 220],
+    ['model_loc_1306_8', 'treefix_magic', 5, 38, 1.3, 280],
+    ['model_loc_1315_8', 'treefix_pine', 4, 30, 1.35, 300],
+    ['model_loc_1316_8', 'treefix_pine_large', 5, 44, 1.35, 380]
 ];
 let seed = 2004;
 const barks = {};
-for (const [src, name, n, len] of TREES) {
+for (const [src, name, n, len, a, lift] of TREES) {
     let m = load(SRC, src);
+    grow(m, a, lift);
     const before = m.F.length;
     const added = fuller(m);
     barks[name] = foot(m).bark;
@@ -253,7 +268,7 @@ for (const [name, tree, rad, h, n, len] of STUMPS) {
     const ring = [hsl16(6, 4, 74), hsl16(5, 4, 60), hsl16(5, 4, 48)];
     const m = new TreeMesh();
     const r = rng(seed++);
-    stump(m, rad, h, bark, ring, r, n, len);
+    stump(m, rad * 1.3, h * 1.2, bark, ring, r, n, len * 1.3);
     if (name === 'magic') mote(m, [0, -50, 0], 5, hsl16(32, 4, 120));
     m.save('stump_' + name);
 }
