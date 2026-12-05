@@ -106,6 +106,7 @@ import Island from '#/engine/Island.js';
 import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
 import Fog from '#/engine/Fog.js';
+import Stations from '#/engine/Stations.js';
 import RareSpots from '#/engine/RareSpots.js';
 import { convertRetiredGear } from '#/engine/GearConvert.js';
 import NullClientSocket from '#/server/NullClientSocket.js';
@@ -406,6 +407,7 @@ class World {
             Fog.tick();
             RareSpots.tick(); // the wild island's moving rare spots
             Island.tick(); // island projects and the upgrade board
+            Stations.tick(); // tap a crafting station: its make menu, then making
 
             // Spawn triggers, despawn triggers
             this.processNpcEventQueue();

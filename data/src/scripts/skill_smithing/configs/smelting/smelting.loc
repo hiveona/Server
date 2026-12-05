@@ -1,5 +1,6 @@
 [furnace1]
 name=Furnace
+op1=Smelt
 desc=A squat clay furnace, hot enough to melt ore.
 model=model_camp_furnace
 width=2

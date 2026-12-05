@@ -2504,6 +2504,105 @@
             talk.onclick = cont && !options.length && !objs.length ? () => (press(44, cont.id), navigator.vibrate?.(6)) : null;
         };
 
+        // ---------- crafting stations: tap a furnace, anvil, wheel, kiln or fire for its make menu ----------
+        // The world (src/engine/Stations.ts) sends what the station makes once you get there, greyed out where a
+        // level, tool or materials are missing; a tap on a tile makes 1, 5 or as many as the bag allows.
+        const station = el('section', { class: 'hud-station hud-glass', 'aria-label': 'Make', hidden: '' });
+        hud.append(station);
+        let stationCount = localStorage.getItem('hud.makeCount') || 'all';
+        let stationMenu = null;
+        const stationOpenGroups = new Set();
+        const sendStation = cmd => window.singlePlayerStation?.(cmd);
+        const renderStation = () => {
+            const m = stationMenu;
+            station.hidden = !m;
+            hud.classList.toggle('station-open', !!m);
+            if (!m) return;
+            const scroll = station.querySelector('.hud-station-list')?.scrollTop ?? 0;
+            const seg = el(
+                'div',
+                { class: 'hud-seg hud-station-seg', role: 'radiogroup', 'aria-label': 'How many' },
+                ...[
+                    ['1', '1'],
+                    ['5', '5'],
+                    ['all', 'All']
+                ].map(([k, label]) =>
+                    el(
+                        'button',
+                        {
+                            role: 'radio',
+                            'aria-checked': String(stationCount === k),
+                            class: stationCount === k ? 'on' : '',
+                            onclick: () => {
+                                stationCount = k;
+                                localStorage.setItem('hud.makeCount', k);
+                                renderStation();
+                            }
+                        },
+                        label
+                    )
+                )
+            );
+            const head = el('div', { class: 'hud-panel-head' }, el('h2', {}, m.title), seg, el('button', { class: 'hud-sheet-x', 'aria-label': 'Close', onclick: () => sendStation({ type: 'close' }) }, icon('close')));
+            const list = el('div', { class: 'hud-station-list' });
+            let grid = null;
+            let group = null;
+            // a metal you can't work yet and have no bars of folds into one line (tap it to look anyway)
+            const later = new Map();
+            for (const r of m.rows) {
+                if (!r.group) continue;
+                const g = later.get(r.group) ?? { locked: true, level: Infinity, skill: r.skill };
+                g.locked &&= /^Needs .* \d+$/.test(r.why) && r.inputs.every(i => i.have === 0);
+                g.level = Math.min(g.level, r.level);
+                later.set(r.group, g);
+            }
+            for (const r of m.rows) {
+                if (!grid || r.group !== group) {
+                    group = r.group;
+                    grid = el('div', { class: 'hud-station-grid' });
+                    const g = later.get(group);
+                    if (g?.locked && !stationOpenGroups.has(group)) {
+                        const name = group;
+                        list.append(el('button', { class: 'hud-station-later', onclick: () => (stationOpenGroups.add(name), renderStation()) }, el('b', {}, group), el('small', {}, `from ${g.skill} ${g.level}`)));
+                        grid.hidden = true;
+                    } else if (group) list.append(el('h3', {}, group));
+                    list.append(grid);
+                }
+                if (grid.hidden) continue;
+                const needs = r.inputs.map(i => el('span', { class: 'hud-station-need' + (i.have >= i.count ? ' ok' : '') }, itemIcon(i.obj, 1), `${i.have}/${i.count}`));
+                const tile = el(
+                    'button',
+                    { class: 'hud-station-tile' + (r.ok ? '' : ' off'), 'aria-disabled': String(!r.ok), title: r.inputs.map(i => `${i.count} ${i.name}`).join(' + ') },
+                    itemIcon(r.obj, r.amount),
+                    el('b', {}, r.name),
+                    r.ok ? (r.max ? el('small', {}, `can make ${r.max}`) : el('small', {}, r.skill)) : el('small', { class: 'why' }, r.why),
+                    needs.length ? el('span', { class: 'hud-station-needs' }, ...needs) : ''
+                );
+                tile.addEventListener('click', () => {
+                    if (!r.ok) {
+                        navigator.vibrate?.([10, 40, 10]);
+                        return;
+                    }
+                    navigator.vibrate?.(8);
+                    sendStation({ type: 'make', id: r.id, count: stationCount === 'all' ? 0 : Number(stationCount) });
+                });
+                grid.append(tile);
+            }
+            station.replaceChildren(head, list);
+            list.scrollTop = scroll;
+        };
+        window.addEventListener('sp-station', e => {
+            const reply = e.detail;
+            if (reply?.kind === 'menu' && stationMenu?.title !== reply.title) stationOpenGroups.clear();
+            stationMenu = reply?.kind === 'menu' ? reply : null;
+            if (stationMenu) {
+                toggleMore(false);
+                showPanel(null);
+                if (tasksOpen) setTasks(false);
+            }
+            renderStation();
+        });
+
         // chat (single-player): no chat button or message box. Recent game messages float at the bottom,
         // and the panel only pops up for NPC dialogues and amount prompts
         const recent = el('div', { class: 'hud-recent hud-glass', 'aria-live': 'polite' });
@@ -2541,7 +2640,7 @@
         // edge (or on a message box, which lets taps through), and the browser's "ghost" mouse click that follows a
         // touch, which lands on the game when the HUD element under the finger closed itself on touch.
         const GUARD_PX = 14;
-        const GUARDED = '.hud-talk, #hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, .party-bar, .party-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
+        const GUARDED = '.hud-talk, .hud-station, #hud .hud-status, #hud .hud-map, #hud .hud-strip, .bot-paint, .bot-sheet, .party-bar, .party-sheet, #hud .hud-dock, .hud-panel, .hud-tasks, .hud-more, .hud-chat, .hud-worldmap, .hud-recent.show, .hud-area, .hud-level.show';
         function nearHud(x, y, selector = GUARDED) {
             for (const n of document.querySelectorAll(selector)) {
                 if (!n.getClientRects().length || n.closest('[hidden]')) continue; // (fixed elements have no offsetParent)

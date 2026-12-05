@@ -1,11 +1,13 @@
 [potters_wheel]
 name=Potter's Wheel
+op1=Craft
 desc=Used for fashioning clay items.
 model=model_camp_wheel
 forceapproach=east
 
 [pottery_oven]
 name=Clay kiln
+op1=Fire
 desc=Bake your clay pots in here.
 model=model_camp_kiln
 forceapproach=east

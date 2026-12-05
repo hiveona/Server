@@ -3687,3 +3687,138 @@ p.hud-skill-info {
     color: var(--muted);
     box-shadow: var(--sunk);
 }
+
+/* ---------- station make menu: tap a furnace, anvil, wheel, kiln or fire ---------- */
+.hud-station {
+    position: absolute;
+    left: var(--l);
+    right: var(--r);
+    bottom: calc(var(--b) + var(--dock-h));
+    max-height: 62%;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px 12px;
+    box-sizing: border-box;
+    font-variant-ligatures: none; /* the pixel font draws "fi" as a broken ligature */
+}
+
+#hud:not(.portrait) .hud-station {
+    left: 50%;
+    right: auto;
+    bottom: var(--b);
+    width: min(600px, calc(100% - var(--rail) - 2 * var(--l)));
+    max-height: 80%;
+    transform: translateX(-50%);
+}
+
+.hud-station .hud-panel-head {
+    gap: 8px;
+}
+
+.hud-station .hud-panel-head h2 {
+    flex: 1;
+}
+
+.hud-station-seg button {
+    min-width: 40px;
+}
+
+.hud-station-list {
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.hud-station-list h3 {
+    margin: 10px 0 4px;
+    font-size: 14px;
+    color: var(--accent);
+}
+
+.hud-station-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 8px;
+    margin-top: 6px;
+}
+
+#hud .hud-station-tile {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: 3px;
+    padding: 8px 4px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--ink);
+    font-size: 13px;
+    text-align: center;
+}
+
+#hud .hud-station-tile > .hud-item-icon {
+    width: 44px;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+.hud-station-tile b {
+    font-weight: 600;
+    line-height: 1.15;
+}
+
+.hud-station-tile small {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.hud-station-tile small.why {
+    color: #e0736a;
+}
+
+#hud .hud-station-tile.off > .hud-item-icon,
+#hud .hud-station-tile.off b {
+    opacity: 0.45;
+    filter: grayscale(1);
+}
+
+.hud-station-needs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 2px 6px;
+}
+
+.hud-station-need {
+    display: inline-flex;
+    align-items: center;
+    font-size: 11px;
+    color: #e0736a;
+}
+
+.hud-station-need.ok {
+    color: var(--muted);
+}
+
+#hud .hud-station-need .hud-item-icon {
+    width: 20px;
+    height: auto;
+    image-rendering: pixelated;
+}
+
+#hud.station-open .hud-chatbar {
+    display: none;
+}
+
+#hud .hud-station-later {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: none;
+    background: var(--stone-raised);
+    box-shadow: var(--bevel);
+    color: var(--muted);
+    font-size: 14px;
+}
