@@ -350,8 +350,8 @@ const heathNoise = fbm(SEED + 71, 2, 12);
 //   The Hollow Keep on a rocky headland in the north-east, reached by a causeway
 type P = [number, number];
 // three small villages instead of one big town (tiles from the island centre)
-const BRACKENFORD: P = [0, 22]; // where you start, just south of the Bracken ford
-const GULLHAVEN: P = [-14, -84]; // on Gullhaven bay
+const BRACKENFORD: P = [-22, -88]; // the hearth camp where you start, in Driftwood Cove above Gullhaven bay
+const GULLHAVEN: P = [62, -104]; // the shore camp on the east side of the bay
 const THORNBY: P = [-82, 6]; // at the edge of Thornwood
 const VILLAGES: P[] = [BRACKENFORD, GULLHAVEN, THORNBY];
 // The island is wild: no towns, roads or banks. The three places below are small camps, each with a storage chest.
@@ -494,37 +494,19 @@ const ROADS: P[][] = [
         [-3, -42],
         [-26, -46],
         [-46, -46]
-    ] // the farm lane
+    ], // the farm lane
+    [
+        [96, -20],
+        [150, -4]
+    ], // over the Fen in the Spore marsh
+    [
+        [56, 92],
+        [112, 92]
+    ] // over the Fen in the Ash fields
 ];
 // places: the regions' hearts, how dangerous each is (0 safe .. 1 deadly) and how far it reaches
-const PLACES: { name: string; at: P; danger: number }[] = [
-    { name: 'Brackenford', at: [0, 22], danger: 0 },
-    { name: 'the crossroads', at: [0, -20], danger: 0.06 },
-    { name: 'Thornby', at: [-82, 6], danger: 0.1 },
-    { name: 'Bracken farms', at: [-44, -48], danger: 0.12 },
-    { name: 'Stonering Hill', at: [-58, 24], danger: 0.22 },
-    { name: 'Gullhaven', at: [-14, -84], danger: 0.12 },
-    { name: 'Gullhaven bay', at: [10, -120], danger: 0.3 },
-    { name: 'Thornwood', at: [-112, 12], danger: 0.42 },
-    { name: 'Deep Thornwood', at: [-152, 40], danger: 0.58 },
-    { name: 'Fenmarsh', at: [112, -28], danger: 0.6 },
-    { name: 'Cragmouth', at: [6, 138], danger: 0.62 },
-    { name: 'Greyspine West', at: [-92, 124], danger: 0.82 },
-    { name: 'Greyspine East', at: [60, 124], danger: 0.86 },
-    { name: 'The Hollow Keep', at: [160, 142], danger: 0.97 }
-];
-// danger at a tile: a smooth blend of the nearby places (this sets trees, ores and monsters)
-const dangerAt = (dx: number, dz: number) => {
-    let sum = 0;
-    let weight = 0;
-    for (const p of PLACES) {
-        const w = 1 / ((dx - p.at[0]) ** 2 + (dz - p.at[1]) ** 2 + 400) ** 1.5;
-        sum += w * p.danger;
-        weight += w;
-    }
-    return sum / weight;
-};
-const dangerGrid: number[][] = Array.from({ length: N }, (_, x) => Array.from({ length: N }, (_, z) => dangerAt(x - C, z - C)));
+// how dangerous (and rich) each tile is, 0 safe .. 1 deadly: set from the areas (below). It picks trees, ores and monsters.
+const dangerGrid: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
 const dist = (x: number, z: number) => dangerGrid[Math.max(0, Math.min(N - 1, x))][Math.max(0, Math.min(N - 1, z))];
 // how much a tile belongs to a region, 0..1
 const near = (dx: number, dz: number, [cx, cz]: P, r: number) => smoothstep(r, r * 0.4, Math.hypot(dx - cx, dz - cz));
@@ -634,6 +616,201 @@ for (const r of RIVERS) {
     });
 }
 
+// ---- areas: Wenmoor opens a piece at a time.
+// The island is cut into ten areas in a chain, starting from a small cove. Every border is something you can see:
+// a ridge of rock, a river, a bog or a thorn hedge. Each area has one way in from an earlier one (its gate), shut by
+// something in the way (a fallen tree, rocks, snow, a gate...) or missing its bridge, until its island project is
+// built (src/engine/Island.ts). Deeper areas are richer (better trees, ores, fish and monsters: PLACES below).
+type Barrier = 'ridge' | 'river' | 'bog' | 'thorns';
+type Obstacle = 'tree' | 'thorns' | 'rocks' | 'snow' | 'lava' | 'gate' | 'bridge' | 'boardwalk';
+const AREAS: { id: string; name: string; at: P; weight: number; danger: number; from?: number; border?: Barrier; obstacle?: Obstacle; project?: string }[] = [
+    { id: 'cove', name: 'Driftwood Cove', at: [-24, -86], weight: 2.1, danger: 0 },
+    { id: 'vale', name: 'Redwood Vale', at: [-78, -46], weight: 1.1, danger: 0.18, from: 0, border: 'ridge', obstacle: 'tree', project: 'Saw through the fallen tree' },
+    { id: 'banks', name: 'Willow Banks', at: [24, -40], weight: 1.15, danger: 0.3, from: 1, border: 'river', obstacle: 'bridge', project: 'Rope bridge' },
+    { id: 'thornwood', name: 'Thornwood', at: [-132, 22], weight: 1, danger: 0.42, from: 1, border: 'thorns', obstacle: 'thorns', project: 'Burn back the thorns' },
+    { id: 'bay', name: 'Gull Bay', at: [72, -100], weight: 1.1, danger: 0.5, from: 2, border: 'ridge', obstacle: 'rocks', project: 'Cliff stairs' },
+    { id: 'marsh', name: 'Spore Marsh', at: [128, -24], weight: 1, danger: 0.6, from: 4, border: 'bog', obstacle: 'boardwalk', project: 'Marsh boardwalk' },
+    { id: 'moors', name: 'Highland Moors', at: [4, 48], weight: 1, danger: 0.66, from: 2, border: 'ridge', obstacle: 'rocks', project: 'Ridge path' },
+    { id: 'greyspine', name: 'Greyspine', at: [-70, 122], weight: 1, danger: 0.8, from: 6, border: 'ridge', obstacle: 'snow', project: 'Dig through the snow' },
+    { id: 'ash', name: 'Ash Fields', at: [84, 112], weight: 1, danger: 0.88, from: 6, border: 'ridge', obstacle: 'lava', project: 'Basalt causeway' },
+    { id: 'keep', name: 'The Hollow Keep', at: [160, 142], weight: 0.9, danger: 0.97, from: 8, border: 'ridge', obstacle: 'gate', project: 'Raise the keep gate' }
+];
+const PLACES = AREAS.map(a => ({ name: a.name, at: a.at, danger: a.danger })); // the regions to chart on the map (src/engine/Fog.ts)
+const ISLET = AREAS.length; // Saltwind islet: its own area, reached by the footbridge (below)
+const AREA_NONE = -1;
+// which area each tile is in: the nearest area's heart, measured on a wobbly grid so the borders wander
+const areaOf: number[][] = Array.from({ length: N }, () => Array(N).fill(AREA_NONE));
+{
+    const wa = fbm(SEED + 101, 3, 40);
+    const wb = fbm(SEED + 103, 3, 40);
+    for (let x = 0; x < N; x++) {
+        for (let z = 0; z < N; z++) {
+            const dx = x - C;
+            const dz = z - C;
+            if (Math.hypot(dx - LOBES[6][0], dz - LOBES[6][1]) < 34) {
+                if (elev[x][z] >= 0 || fresh[x][z]) areaOf[x][z] = ISLET;
+                dangerGrid[x][z] = 0.85; // yews, a magic tree and rich rocks
+                continue;
+            }
+            const wx = dx + (wa(x, z) - 0.5) * 50;
+            const wz = dz + (wb(x, z) - 0.5) * 50;
+            let best = 0;
+            let bd = Infinity;
+            AREAS.forEach((a, i) => {
+                const d = Math.hypot(wx - a.at[0], wz - a.at[1]) * a.weight;
+                if (d < bd) {
+                    bd = d;
+                    best = i;
+                }
+            });
+            // a little richer away from the area's heart, but never the next area's tier
+            dangerGrid[x][z] = Math.min(0.99, AREAS[best].danger + Math.min(0.07, bd / 1200));
+            if (elev[x][z] < 0 && !fresh[x][z]) continue;
+            areaOf[x][z] = best;
+        }
+    }
+}
+// the borders: a band about four tiles wide wherever two areas meet
+const borderOf: number[][] = Array.from({ length: N }, () => Array(N).fill(-1)); // the area on the far side
+const borderKind: (Barrier | null)[][] = Array.from({ length: N }, () => Array(N).fill(null));
+const pairKind = (a: number, b: number): Barrier => {
+    const [lo, hi] = a < b ? [a, b] : [b, a];
+    return AREAS[hi].from === lo ? AREAS[hi].border! : 'ridge';
+};
+{
+    const edge: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
+    for (let x = 1; x < N - 1; x++) {
+        for (let z = 1; z < N - 1; z++) {
+            const a = areaOf[x][z];
+            if (a < 0 || a === ISLET) continue;
+            for (let ox = -1; ox <= 1; ox++)
+                for (let oz = -1; oz <= 1; oz++) {
+                    const b = areaOf[x + ox][z + oz];
+                    if (b >= 0 && b !== ISLET && b !== a && b < a) {
+                        edge[x][z] = true;
+                        borderOf[x][z] = b;
+                    }
+                }
+        }
+    }
+    for (let x = 2; x < N - 2; x++) {
+        for (let z = 2; z < N - 2; z++) {
+            if (!edge[x][z]) continue;
+            const kind = pairKind(areaOf[x][z], borderOf[x][z]);
+            const r = 1.5;
+            for (let ox = -2; ox <= 2; ox++)
+                for (let oz = -2; oz <= 2; oz++) {
+                    const tx = x + ox;
+                    const tz = z + oz;
+                    if (Math.hypot(ox, oz) > r || areaOf[tx][tz] < 0 || areaOf[tx][tz] === ISLET) continue;
+                    if (borderKind[tx][tz] && borderKind[tx][tz] !== 'ridge') continue; // water wins where kinds meet
+                    borderKind[tx][tz] = kind;
+                    if (borderOf[tx][tz] < 0) borderOf[tx][tz] = areaOf[tx][tz] === areaOf[x][z] ? borderOf[x][z] : areaOf[x][z];
+                }
+        }
+    }
+}
+// each gate: the spot on its border nearest the line between the two areas' hearts, on dry, low ground away from the sea
+type Gate = { area: number; x: number; z: number; tiles: P[] };
+const gates: Gate[] = [];
+AREAS.forEach((a, k) => {
+    if (a.from === undefined) return;
+    const p = AREAS[a.from];
+    const mx = C + (p.at[0] + a.at[0]) / 2;
+    const mz = C + (p.at[1] + a.at[1]) / 2;
+    let best: P | null = null;
+    let bd = Infinity;
+    for (const clear of [7, 0]) {
+        for (let x = 4; x < N - 4; x++) {
+            for (let z = 4; z < N - 4; z++) {
+                if (!borderKind[x][z]) continue;
+                const pair = [areaOf[x][z], borderOf[x][z]];
+                if (!(pair.includes(k) && pair.includes(a.from))) continue;
+                // away from the sea if it can be (the Keep's only way in is its causeway)
+                let bad = false;
+                for (let ox = -clear; ox <= clear && !bad; ox++) for (let oz = -clear; oz <= clear && !bad; oz++) if (elev[x + ox]?.[z + oz] < 0 && !fresh[x + ox][z + oz]) bad = true;
+                if (bad) continue;
+                const d = Math.hypot(x - mx, z - mz) + Math.max(0, elev[x][z] - 0.3) * 200;
+                if (d < bd) {
+                    bd = d;
+                    best = [x, z];
+                }
+            }
+        }
+        if (best) break;
+    }
+    if (!best) {
+        console.log(`area ${a.name}: no gate found!`);
+        return;
+    }
+    // the gate: a gap about three tiles wide straight through the border, from the nearest open ground on one side
+    // to the nearest on the other
+    const nearestIn = (area: number): P => {
+        let pt: P = best!;
+        let pd = Infinity;
+        for (let ox = -12; ox <= 12; ox++)
+            for (let oz = -12; oz <= 12; oz++) {
+                const x = best![0] + ox;
+                const z = best![1] + oz;
+                if (!inBounds(x, z) || areaOf[x][z] !== area || borderKind[x][z] || (elev[x][z] < 0 && !fresh[x][z])) continue;
+                const d = Math.hypot(ox, oz);
+                if (d < pd) {
+                    pd = d;
+                    pt = [x, z];
+                }
+            }
+        return pt;
+    };
+    const [ax, az] = nearestIn(a.from);
+    const [bx, bz] = nearestIn(k);
+    const tiles: P[] = [];
+    for (let x = Math.min(ax, bx) - 3; x <= Math.max(ax, bx) + 3; x++)
+        for (let z = Math.min(az, bz) - 3; z <= Math.max(az, bz) + 3; z++)
+            if (inBounds(x, z) && borderKind[x][z] && segDist(x, z, [ax, az], [bx, bz]) <= 1.6) tiles.push([x, z]);
+    gates.push({ area: k, x: best[0], z: best[1], tiles });
+});
+const gateAt = new Map<number, number>(); // tile -> area the gate opens
+for (const g of gates) for (const [x, z] of g.tiles) gateAt.set(x * N + z, g.area);
+// shape the land along the borders: ridges rise into rocky walls, rivers and bogs are water
+{
+    const ridgeNoise = fbm(SEED + 107, 2, 8);
+    const ridgeD: number[][] = Array.from({ length: N }, () => Array(N).fill(99)); // distance to the nearest ridge tile
+    let queue: P[] = [];
+    for (let x = 0; x < N; x++)
+        for (let z = 0; z < N; z++)
+            if (borderKind[x][z] === 'ridge' && !gateAt.has(x * N + z)) {
+                ridgeD[x][z] = 0;
+                queue.push([x, z]);
+            }
+    for (let d = 1; d < 6 && queue.length; d++) {
+        const next: P[] = [];
+        for (const [x, z] of queue)
+            for (const [ox, oz] of [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1]
+            ] as P[])
+                if (inBounds(x + ox, z + oz) && ridgeD[x + ox][z + oz] > d) {
+                    ridgeD[x + ox][z + oz] = d;
+                    next.push([x + ox, z + oz]);
+                }
+        queue = next;
+    }
+    for (let x = 0; x < N; x++) {
+        for (let z = 0; z < N; z++) {
+            const kind = borderKind[x][z];
+            if (kind === 'river' || kind === 'bog') {
+                if (elev[x][z] >= 0) fresh[x][z] = true;
+                elev[x][z] = Math.min(elev[x][z], kind === 'bog' ? -0.01 : -0.03);
+            } else if (ridgeD[x][z] < 6 && elev[x][z] >= 0) {
+                // a rocky ridge, steepest in the middle
+                elev[x][z] += 0.3 * smoothstep(6, 0, ridgeD[x][z]) * (0.7 + ridgeNoise(x, z) * 0.5);
+            }
+        }
+    }
+}
+
 const isWater = (x: number, z: number) => !inBounds(x, z) || elev[x][z] < 0;
 // roads: three tiles wide; where one crosses a river it becomes a plank bridge
 const isBridge: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
@@ -648,7 +825,7 @@ for (const road of ROADS) {
             for (let oz = -1; oz <= 1; oz++) {
                 const x = cx + ox;
                 const z = cz + oz;
-                if (!inBounds(x, z) || onRoad[x][z] || townDist(x, z) < TOWN_R + 4) continue;
+                if (!inBounds(x, z) || onRoad[x][z] || townDist(x, z) < TOWN_R + 4 || borderKind[x][z]) continue; // no way over a border but its gate
                 if (fresh[x][z]) isBridge[x][z] = true;
                 else if (!isWater(x, z)) {
                     onRoad[x][z] = true;
@@ -814,24 +991,14 @@ const isBeach = (x: number, z: number) => elev[x][z] >= 0 && shoreTile(x, z) && 
 //   the Ash fields on the way to the Keep: charred trees and grey ground
 // (Fenmarsh is the Spore marsh now: violet willows, giant mushrooms and glowing fungus.)
 type Region = 'thornwood' | 'fen' | 'greyspine' | 'redwood' | 'birch' | 'ash' | 'coast' | 'heart';
-const REDWOOD: P = [-42, -46];
-const BIRCH: P = [58, 40];
-const ASH: P = [118, 104];
-const regionWarp = fbm(SEED + 91, 2, 28);
+// each area has its own look (see AREAS): the Redwood Vale is red, Thornwood dark pine, the Moors open heather...
+const AREA_REGION: Record<string, Region> = { cove: 'heart', vale: 'redwood', banks: 'heart', thornwood: 'thornwood', bay: 'heart', marsh: 'fen', moors: 'coast', greyspine: 'greyspine', ash: 'ash', keep: 'ash' };
 const regionAt = (x: number, z: number): Region => {
-    const dx = x - C;
-    const dz = z - C;
-    // ragged edges, so the biomes don't read as circles
-    const wx = dx + (regionWarp(x, z) - 0.5) * 60;
-    const wz = dz + (regionWarp(z + 97, x + 31) - 0.5) * 60;
-    if (near(wx, wz, FEN, 70) > 0.3) return 'fen';
-    if (near(wx, wz, ASH, 46) > 0.3) return 'ash';
-    if (lineDist(dx, dz, GREYSPINE) < 30 || elev[x][z] > 0.47) return 'greyspine';
-    if (near(dx, dz, THORNWOOD, 100) > 0.3) return 'thornwood';
-    if (near(wx, wz, REDWOOD, 62) > 0.3) return 'redwood';
-    if (near(wx, wz, BIRCH, 50) > 0.3) return 'birch';
-    if (coastD[x][z] <= 18) return 'coast';
-    return 'heart';
+    if (elev[x][z] > 0.47) return 'greyspine'; // snow on every high top
+    const a = areaOf[x][z];
+    const region = a >= 0 && a < AREAS.length ? AREA_REGION[AREAS[a].id] : 'coast';
+    if (region === 'heart' && coastD[x][z] <= 18) return 'coast';
+    return region;
 };
 const nearWater = (x: number, z: number, r: number, freshOnly = false) => {
     for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) if (isWater(x + dx, z + dz) && (!freshOnly || (inBounds(x + dx, z + dz) && fresh[x + dx][z + dz]))) return true;
@@ -859,6 +1026,7 @@ const locs: Loc[] = [];
 const npcs: { x: number; z: number; id: number }[] = [];
 const objs: { x: number; z: number; id: number; count: number }[] = [];
 const used: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
+for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) if (borderKind[x][z]) used[x][z] = true; // the borders get their own scenery (below)
 const ground: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false)); // ground decoration taken
 const overlay: (string | null)[][] = Array.from({ length: N }, () => Array(N).fill(null));
 
@@ -1228,10 +1396,8 @@ const ring = (v: P, cx: number, cz: number, r: number, id: number | number[], n:
 const landmarkLabels: { x: number; z: number; name: string }[] = [];
 const label = (dx: number, dz: number, name: string) => landmarkLabels.push({ x: C + dx, z: C + dz, name });
 label(-58, 30, 'Stonering Hill');
-label(REDWOOD[0], REDWOOD[1] + 6, 'Redwood grove');
-label(BIRCH[0], BIRCH[1] + 6, 'Birch woods');
-label(FEN[0] - 6, FEN[1] + 14, 'Spore marsh');
-label(ASH[0] - 10, ASH[1] - 14, 'Ash fields');
+// each area's name on the map, at its heart (the Keep has its own label)
+for (const a of AREAS) if (a.id !== 'keep' && a.id !== 'cove') label(a.at[0], a.at[1] + 6, a.name);
 label(121, -22, 'Sunken chapel');
 label(160, 156, 'The Hollow Keep');
 // the nearest spot (tiles from the centre) within r where every tile of a w x l footprint is dry, free and off the roads
@@ -2057,6 +2223,7 @@ const plotAt: P[] = [];
 // later); building it lays plank decking on these tiles and makes them walkable. The islet gets a storage chest, yews and rich rocks. Placed last, with its own random numbers, so
 // nothing else on the island moves.
 const footbridge: P[] = [];
+let footbridgeData: object = { tiles: [], islet: [0, 0], landing: [0, 0], alongX: false };
 {
     const frand = rng(SEED ^ 0xb21d);
     const fint = (n: number) => Math.floor(frand() * n);
@@ -2156,10 +2323,7 @@ const footbridge: P[] = [];
         poi('trees', ix - C, iz - C + 2, 'Trees: yew, magic');
         poi('mine', ix - C + 3, iz - C - 2, 'Rocks: coal, gold, mithril, adamant');
         landmarkLabels.push({ x: ix, z: iz + 14, name: 'Saltwind islet' });
-        fs.writeFileSync(
-            'src/engine/IslandData.ts',
-            `/* eslint-disable quotes */\n// written by tools/worldgen/Generate.ts (seed ${SEED}): the footbridge's tiles (absolute coords), the islet's centre and which way the planks run\nexport const FOOTBRIDGE = ${JSON.stringify({ tiles: best.tiles.map(([x, z]) => [ORIGIN_MX * 64 + x, ORIGIN_MZ * 64 + z]), islet: [ORIGIN_MX * 64 + ix, ORIGIN_MZ * 64 + iz], landing: [ORIGIN_MX * 64 + best.ends[1][0], ORIGIN_MZ * 64 + best.ends[1][1]], alongX: dx !== 0 })};\n`
-        );
+        footbridgeData = { tiles: best.tiles.map(([x, z]) => [ORIGIN_MX * 64 + x, ORIGIN_MZ * 64 + z]), islet: [ORIGIN_MX * 64 + ix, ORIGIN_MZ * 64 + iz], landing: [ORIGIN_MX * 64 + best.ends[1][0], ORIGIN_MZ * 64 + best.ends[1][1]], alongX: dx !== 0 };
         console.log(`footbridge: ${best.tiles.length} tiles, islet ${islet.size} tiles, ${placed} spots`);
     } else {
         console.log('footbridge: no straight line found');
@@ -2203,6 +2367,199 @@ const footbridge: P[] = [];
 
 const footbridgeAt = new Set(footbridge.map(([x, z]) => x * N + z));
 
+// ---- every area gets a storage chest you can reach (not one stuck in a border), and the cove has fish to net
+{
+    for (let i = locs.length - 1; i >= 0; i--) {
+        const l = locs[i];
+        if (l.id !== CHEST || !borderKind[l.x][l.z]) continue;
+        locs.splice(i, 1);
+        const at = pois.findIndex(q => q.x === l.x && q.z === l.z);
+        if (at >= 0) pois.splice(at, 1);
+    }
+    AREAS.forEach((a, i) => {
+        if (pois.some(q => (q.kind === 'bank' || q.kind === 'chest') && areaOf[q.x]?.[q.z] === i)) return;
+        const spot = findSpot(a.at[0], a.at[1], 40, 1, 1, (x, z) => areaOf[x][z] === i && !borderKind[x][z] && !fresh[x][z]);
+        if (!spot) return console.log(`no chest spot in ${a.name}`);
+        scatter(spot[0], spot[1], CHEST, 0);
+        poi('chest', spot[0], spot[1], 'Storage chest');
+    });
+    const cove = AREAS.findIndex(a => a.id === 'cove');
+    const shore: P[] = [];
+    for (let x = 1; x < N - 1; x++)
+        for (let z = 1; z < N - 1; z++)
+            if (sea(x, z) && !footbridgeAt.has(x * N + z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ox, oz]) => areaOf[x + ox][z + oz] === cove && !isWater(x + ox, z + oz) && !borderKind[x + ox][z + oz] && !used[x + ox][z + oz]))
+                shore.push([x, z]);
+    const camp: P = [C + BRACKENFORD[0], C + BRACKENFORD[1]];
+    shore.sort((p, q) => Math.hypot(p[0] - camp[0], p[1] - camp[1]) - Math.hypot(q[0] - camp[0], q[1] - camp[1]));
+    const netSpots: P[] = [];
+    for (const t of shore) {
+        if (netSpots.length >= 3) break;
+        if (netSpots.some(o => Math.hypot(o[0] - t[0], o[1] - t[1]) < 5) || npcs.some(n => n.x === t[0] && n.z === t[1])) continue;
+        netSpots.push(t);
+        npcs.push({ x: t[0], z: t[1], id: NPC.saltfish });
+    }
+}
+
+// ---- the borders' own scenery, and what blocks each gate until its project is built
+// Ridges are boulders and stones on raised rock, thorn hedges are thick bushes. The map marks every border tile
+// blocked except the gates: the world blocks those until they're built (Island.ts), then takes the obstacle away
+// (or lays a bridge over the water), so the game client can walk them.
+type Blocker = { id: number; x: number; z: number; shape: number; angle: number };
+const gateData: { area: number; obstacle: Obstacle; tiles: P[]; blockers: Blocker[]; deck: P[]; alongX: boolean }[] = [];
+{
+    const brand = rng(SEED ^ 0x9a7e);
+    const bpick = <T>(list: T[]) => list[Math.floor(brand() * list.length)];
+    const ang = () => Math.floor(brand() * 4);
+    for (let x = 1; x < N - 1; x++) {
+        for (let z = 1; z < N - 1; z++) {
+            const kind = borderKind[x][z];
+            if (!kind || gateAt.has(x * N + z) || isWater(x, z) || footbridgeAt.has(x * N + z)) continue;
+            const r = brand();
+            if (kind === 'thorns') {
+                if (r < 0.75) locs.push({ x, z, id: bpick(DECOR.bushes), shape: 10, angle: ang() });
+                else locs.push({ x, z, id: pick(DECOR.ferns), shape: 10, angle: ang() });
+            } else if (kind === 'ridge') {
+                if (r < 0.22) locs.push({ x, z, id: bpick(DECOR.boulders), shape: 10, angle: ang() });
+                else if (r < 0.5) locs.push({ x, z, id: bpick(DECOR.stones), shape: 22, angle: ang() });
+            }
+        }
+    }
+    for (const g of gates) {
+        const a = AREAS[g.area];
+        const obstacle = a.obstacle!;
+        const blockers: Blocker[] = [];
+        let deck: P[] = [];
+        let alongX = false;
+        if (obstacle === 'bridge' || obstacle === 'boardwalk') {
+            // a straight two-tile-wide crossing over the water, the shortest way
+            let best: { tiles: P[]; alongX: boolean } | null = null;
+            for (const [dx, dz] of [
+                [1, 0],
+                [0, 1]
+            ] as P[]) {
+                for (let off = -2; off <= 2; off++) {
+                    const tiles: P[] = [];
+                    let ok = true;
+                    for (const lane of [off, off + 1]) {
+                        const sx = g.x + (dz ? lane : 0);
+                        const sz = g.z + (dx ? lane : 0);
+                        let lo = 0;
+                        let hi = 0;
+                        while (lo > -12 && isWater(sx + dx * (lo - 1), sz + dz * (lo - 1))) lo--;
+                        while (hi < 12 && isWater(sx + dx * (hi + 1), sz + dz * (hi + 1))) hi++;
+                        if (!isWater(sx, sz) || isWater(sx + dx * (lo - 1), sz + dz * (lo - 1)) || isWater(sx + dx * (hi + 1), sz + dz * (hi + 1))) ok = false;
+                        for (let u = lo; u <= hi; u++) tiles.push([sx + dx * u, sz + dz * u]);
+                    }
+                    if (ok && (!best || tiles.length < best.tiles.length)) best = { tiles, alongX: dx !== 0 };
+                }
+            }
+            if (best) {
+                deck = best.tiles;
+                alongX = best.alongX;
+            } else console.log(`gate ${a.name}: no straight way over the water`);
+            g.tiles = deck;
+        } else {
+            // the obstacle fills the gap
+            const mid = g.tiles.reduce((m, t) => (Math.hypot(t[0] - g.x, t[1] - g.z) < Math.hypot(m[0] - g.x, m[1] - g.z) ? t : m), g.tiles[0]);
+            for (const [x, z] of g.tiles) {
+                for (let i = locs.length - 1; i >= 0; i--) if (locs[i].x === x && locs[i].z === z) locs.splice(i, 1);
+                used[x][z] = true;
+                let id: number;
+                let shape = 10;
+                if (obstacle === 'tree') id = x === mid[0] && z === mid[1] ? DECOR.fallenTree : bpick([LM.hollowlog, LM.logpile, LM.stump]);
+                else if (obstacle === 'thorns') id = bpick(DECOR.bushes);
+                else if (obstacle === 'gate') id = bpick([LM.pillar, LM.brokenPillar, ...LM.rubble]);
+                else id = bpick(DECOR.boulders); // rockfall, snowdrift, cooled lava
+                if (id === DECOR.fallenTree && !(x === mid[0] && z === mid[1])) continue;
+                const b = { id, x, z, shape, angle: ang() };
+                if (LM.rubble.includes(id)) b.shape = shape = 22;
+                locs.push(b);
+                blockers.push(b);
+                if (obstacle === 'snow') {
+                    const snow = { id: bpick(DECOR.snow), x, z, shape: 22, angle: ang() };
+                    locs.push(snow);
+                    blockers.push(snow);
+                }
+            }
+        }
+        gateData.push({ area: g.area, obstacle, tiles: g.tiles, blockers, deck, alongX });
+    }
+    // gate water isn't marked blocked either (the world blocks it until the bridge is laid)
+    for (const g of gateData) for (const [x, z] of g.deck) gateAt.set(x * N + z, g.area);
+}
+
+// ---- check: walking from the camp, how much of each area can you reach with only its own gates open?
+{
+    const walk = (x: number, z: number, open: Set<number>) => {
+        if (!inBounds(x, z)) return false;
+        const gate = gateAt.get(x * N + z);
+        if (gate !== undefined) return open.has(gate);
+        if (footbridgeAt.has(x * N + z)) return open.has(ISLET);
+        if (isWater(x, z)) return planked(x, z);
+        return !borderKind[x][z];
+    };
+    const open = new Set<number>();
+    const report: string[] = [];
+    for (let step = 0; step <= AREAS.length; step++) {
+        const seen = new Uint8Array(N * N);
+        const sx = C + BRACKENFORD[0];
+        const sz = C + BRACKENFORD[1];
+        const todo: P[] = [[sx, sz]];
+        seen[sx * N + sz] = 1;
+        while (todo.length) {
+            const [x, z] = todo.pop()!;
+            for (const [ox, oz] of [
+                [1, 0],
+                [-1, 0],
+                [0, 1],
+                [0, -1]
+            ] as P[]) {
+                const a = x + ox;
+                const b = z + oz;
+                if (inBounds(a, b) && !seen[a * N + b] && walk(a, b, open)) {
+                    seen[a * N + b] = 1;
+                    todo.push([a, b]);
+                }
+            }
+        }
+        const reach = [...AREAS, null].map((_, i) => {
+            let all = 0;
+            let got = 0;
+            for (let x = 0; x < N; x++)
+                for (let z = 0; z < N; z++)
+                    if (areaOf[x][z] === i && !isWater(x, z) && !borderKind[x][z]) {
+                        all++;
+                        if (seen[x * N + z]) got++;
+                    }
+            return all ? Math.round((100 * got) / all) : 0;
+        });
+        report.push(`  open ${[...open].map(i => AREAS[i]?.id ?? 'islet').join(',') || '(none)'}: ` + reach.map((r, i) => `${AREAS[i]?.id ?? 'islet'} ${r}%`).join(' '));
+        // leaks: an area you can reach before its gate is open
+        for (let i = 1; i <= AREAS.length; i++) if (!open.has(i) && reach[i] > 1) report.push(`  LEAK into ${AREAS[i]?.name ?? 'Saltwind islet'} (${reach[i]}%)`);
+        if (step < AREAS.length) open.add(step + 1);
+        else break;
+    }
+    console.log('areas:\n' + report.join('\n'));
+    if (process.env.WG_AREAS) {
+        // a picture of the areas, borders and gates, for checking the layout
+        const px = new Uint8Array(N * N * 3);
+        const COL = [[214, 196, 140], [150, 70, 50], [96, 160, 110], [40, 90, 50], [200, 190, 150], [120, 90, 140], [160, 150, 90], [230, 230, 235], [90, 80, 78], [110, 100, 130], [170, 175, 150]];
+        for (let x = 0; x < N; x++)
+            for (let z = 0; z < N; z++) {
+                const a = areaOf[x][z];
+                let c = a < 0 ? [30, 62, 112] : COL[a];
+                if (isWater(x, z) && a >= 0) c = [58, 118, 178];
+                if (borderKind[x][z] === 'ridge') c = [70, 60, 50];
+                if (borderKind[x][z] === 'thorns') c = [20, 50, 20];
+                if (gateAt.has(x * N + z)) c = [255, 220, 0];
+                if (planked(x, z)) c = [132, 92, 52];
+                const i = ((N - 1 - z) * N + x) * 3;
+                px.set(c, i);
+            }
+        writePng(process.env.WG_AREAS, N, N, px);
+    }
+}
+
 // remove any old generated squares first
 for (const f of fs.readdirSync(MAPS_DIR)) {
     const m = /^m(\d+)_(\d+)\.jm2$/.exec(f);
@@ -2220,7 +2577,8 @@ for (let sx = 0; sx < SQUARES; sx++) {
                 const corner = shoreShape(x, z);
                 // the footbridge's water isn't marked blocked, so the game client will walk it once it's built;
                 // until then the world blocks it (Island.ts)
-                const block = footbridgeAt.has(x * N + z) ? [] : ['f1'];
+                const gate = footbridgeAt.has(x * N + z) || gateAt.has(x * N + z);
+                const block = gate ? [] : ['f1'];
                 if (planked(x, z)) parts.push(`o${FLOOR.bridge}`);
                 else if (isWater(x, z)) parts.push(`o${FLOOR.water}`, ...block);
                 else if (corner) {
@@ -2228,6 +2586,7 @@ for (let sx = 0; sx < SQUARES; sx++) {
                     parts[0] = `h${Math.min(height(x, z), 5)}`;
                     parts.push(rot ? `o${FLOOR.water};1;${rot}` : `o${FLOOR.water};1`, ...block);
                 } else if (overlay[x][z]) parts.push(overlay[x][z]!);
+                if (borderKind[x][z] && !gate && !isWater(x, z)) parts.push('f1'); // a border: only its gate gets through
                 if (roofed[x][z]) parts.push('f4'); // indoors: the roof hides while you stand here
                 parts.push(`u${under(x, z)}`);
                 lines.push(`0 ${lx} ${lz}: ${parts.join(' ')}`);
@@ -2332,6 +2691,9 @@ for (let x = 0; x < N; x++) {
         else if (treeTiles.has(x * N + z)) [r, g, bl] = [38, 84, 34];
         else if (oreTiles.has(x * N + z)) [r, g, bl] = [226, 146, 48];
         if (b === 'mountain' && elev[x][z] > 0.75 && !oreTiles.has(x * N + z)) [r, g, bl] = [112, 110, 104];
+        // the borders between areas: rocky ridges and thorn hedges
+        if (borderKind[x][z] === 'ridge' && !isWater(x, z)) [r, g, bl] = [124, 112, 96];
+        else if (borderKind[x][z] === 'thorns' && !isWater(x, z)) [r, g, bl] = [40, 66, 34];
         // the biomes show in their own colours
         if (b !== 'sea' && b !== 'beach' && !planked(x, z) && !fresh[x][z]) {
             const region = regionAt(x, z);
@@ -2447,6 +2809,68 @@ fs.writeFileSync(
         pois: pois.map(p => ({ kind: p.kind, x: ORIGIN_MX * 64 + p.x, z: ORIGIN_MZ * 64 + p.z, name: p.name }))
     }) + '\n'
 );
+
+// the areas for the engine (src/engine/Island.ts locks them, src/engine/Fog.ts greys them on the map): one character
+// per 2x2 tiles, the area's index in base 36 ('.' for the sea), and each gate's tiles and what blocks it
+{
+    const AREA_CELL = 2;
+    let grid = '';
+    for (let cz = 0; cz < N / AREA_CELL; cz++) {
+        for (let cx = 0; cx < N / AREA_CELL; cx++) {
+            const counts = new Map<number, number>();
+            for (let dx = 0; dx < AREA_CELL; dx++)
+                for (let dz = 0; dz < AREA_CELL; dz++) {
+                    const a = areaOf[cx * AREA_CELL + dx][cz * AREA_CELL + dz];
+                    if (a >= 0) counts.set(a, (counts.get(a) ?? 0) + 1);
+                }
+            const top = [...counts].sort((p, q) => q[1] - p[1])[0];
+            grid += top ? top[0].toString(36) : '.';
+        }
+    }
+    const abs = ([x, z]: P) => [ORIGIN_MX * 64 + x, ORIGIN_MZ * 64 + z];
+    const areas = AREAS.map((a, i) => {
+        const g = gateData.find(d => d.area === i);
+        return {
+            id: a.id,
+            name: a.name,
+            at: abs([C + a.at[0], C + a.at[1]]),
+            from: a.from ?? -1,
+            project: a.project ?? null,
+            obstacle: a.obstacle ?? null,
+            gate: g ? { tiles: g.tiles.map(abs), blockers: g.blockers.map(b => ({ ...b, x: ORIGIN_MX * 64 + b.x, z: ORIGIN_MZ * 64 + b.z })), alongX: g.alongX } : null
+        };
+    });
+    fs.writeFileSync(
+        'src/engine/IslandData.ts',
+        [
+            '/* eslint-disable quotes */',
+            `// written by tools/worldgen/Generate.ts (seed ${SEED}). Coordinates are absolute tiles.`,
+            "// the footbridge's tiles, the islet's centre and which way the planks run",
+            `export const FOOTBRIDGE = ${JSON.stringify(footbridgeData)};`,
+            '// the areas in the order they open: where each is, the project that opens it and its gate (tiles, and the scenery blocking it)',
+            `export const AREAS: { id: string; name: string; at: number[]; from: number; project: string | null; obstacle: string | null; gate: { tiles: number[][]; blockers: { id: number; x: number; z: number; shape: number; angle: number }[]; alongX: boolean } | null }[] = ${JSON.stringify(areas)};`,
+            `// which area each 2x2 tiles of the island is in (base 36 index into AREAS, ${ISLET.toString(36)} = Saltwind islet, '.' = sea), rows from the south`,
+            "// where you start, and where anyone found in an area that isn't open yet is sent back to",
+            `export const CAMP = ${JSON.stringify(abs([C + BRACKENFORD[0] - 4, C + BRACKENFORD[1] - 3]))};`,
+            `export const AREA_GRID = { originX: ${ORIGIN_MX * 64}, originZ: ${ORIGIN_MZ * 64}, size: ${N}, cell: ${AREA_CELL}, islet: ${ISLET}, cells: '${grid}' };`,
+            ''
+        ].join('\n')
+    );
+}
+
+// what each area holds, to check every area has a chest and the start has the basics
+{
+    const inArea = (x: number, z: number) => areaOf[x]?.[z] ?? -1;
+    const rows = [...AREAS.map(a => a.id), 'islet'].map((id, i) => {
+        const p = pois.filter(q => inArea(q.x, q.z) === i);
+        const onBorder = pois.filter(q => inArea(q.x, q.z) === i && borderKind[q.x][q.z]).map(q => q.name);
+        const ores = new Set(locs.filter(l => ORES.includes(l.id) && inArea(l.x, l.z) === i).map(l => ORE_NAME[l.id]));
+        const trees = new Set(locs.filter(l => TREES.includes(l.id) && inArea(l.x, l.z) === i).map(l => TREE_NAME[l.id] ?? 'plain'));
+        const fish = npcs.filter(n => FISH.includes(n.id) && (inArea(n.x, n.z) === i || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ox, oz]) => inArea(n.x + ox, n.z + oz) === i))).length;
+        return `  ${id}: chests ${p.filter(q => q.kind === 'bank' || q.kind === 'chest').length}, fish ${fish}, ores ${[...ores].join('/')}, trees ${[...trees].join('/')}${onBorder.length ? ', ON BORDER: ' + onBorder.join(', ') : ''}`;
+    });
+    console.log('area contents:\n' + rows.join('\n'));
+}
 
 const count = (ids: number[]) => locs.filter(l => ids.includes(l.id)).length;
 if (process.env.WG_SITES) for (const t of skillSites) console.log(`${t.name}: ${t.x},${t.z}  ::tele ${coord(C + t.x, C + t.z).replace(/_/g, ',')}`);

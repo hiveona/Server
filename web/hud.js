@@ -617,8 +617,9 @@
         // ---------- fog of war: the maps only show what your characters have seen (src/engine/Fog.ts) ----------
         // The world keeps the truth (bots only go where someone has been); the page keeps a copy in
         // localStorage and hands it back to the world each time the game opens.
-        const FOG_KEY = 'singleplayer.fog';
-        const FOG_DONE_KEY = 'singleplayer.fog.done';
+        // (v2: the island was redrawn into areas, December 2026, so the old explored map no longer fits)
+        const FOG_KEY = 'singleplayer.fog2';
+        const FOG_DONE_KEY = 'singleplayer.fog2.done';
         const FOG_CELL = 2; // tiles per fog cell
         const FOG_COLOUR = [20, 16, 11];
         const LOCK_COLOUR = [70, 72, 78, 120]; // a grey veil over places an island project still has to open
@@ -632,7 +633,7 @@
             const lz = z - island.originZ;
             if (lx < 0 || lz < 0 || lx >= island.size || lz >= island.size) return true;
             const i = Math.floor(lz / FOG_CELL) * fog.w + Math.floor(lx / FOG_CELL);
-            return fog.cells[i] === 1 && !fog.locked?.[i];
+            return fog.cells[i] === 1 && !(fog.locked && fog.locked[i] >= 0);
         };
         // is this island tile behind a project that isn't built yet? (the lock, or null)
         const fogLock = (x, z) => {
@@ -640,10 +641,8 @@
             const lx = x - island.originX;
             const lz = z - island.originZ;
             if (lx < 0 || lz < 0 || lx >= island.size || lz >= island.size) return null;
-            if (!fog.locked[Math.floor(lz / FOG_CELL) * fog.w + Math.floor(lx / FOG_CELL)]) return null;
-            let best = null;
-            for (const l of fog.locks) if (!best || Math.hypot(l.x - x, l.z - z) < Math.hypot(best.x - x, best.z - z)) best = l;
-            return best;
+            const i = fog.locked[Math.floor(lz / FOG_CELL) * fog.w + Math.floor(lx / FOG_CELL)];
+            return i >= 0 ? (fog.locks.find(l => l.i === i) ?? null) : null;
         };
         const fogStart = () => {
             if (typeof window.singlePlayerFog !== 'function' || !island) return;
@@ -678,11 +677,12 @@
                 for (let cx = 0; cx < w; cx++) {
                     const o = ((w - 1 - cz) * w + cx) * 4;
                     const i = cz * w + cx;
-                    const c = fog.locked?.[i] ? LOCK_COLOUR : FOG_COLOUR;
+                    const lock = fog.locked && fog.locked[i] >= 0;
+                    const c = lock ? LOCK_COLOUR : FOG_COLOUR;
                     img.data[o] = c[0];
                     img.data[o + 1] = c[1];
                     img.data[o + 2] = c[2];
-                    img.data[o + 3] = fog.locked?.[i] ? LOCK_COLOUR[3] : fog.cells[i] ? 0 : 255;
+                    img.data[o + 3] = lock ? LOCK_COLOUR[3] : fog.cells[i] ? 0 : 255;
                 }
             }
             fogCtx.putImageData(img, 0, 0);
@@ -736,7 +736,12 @@
             if (m.kind === 'fog-all') {
                 fog.w = Math.ceil(island.size / FOG_CELL);
                 fog.cells = unpackCells(m.data);
-                fog.locked = m.locked ? unpackCells(m.locked) : null;
+                // each cell's locked area ('.' = open): a number per cell, -1 where it's open
+                fog.locked = null;
+                if (typeof m.locked === 'string' && m.locked.length === fog.cells.length) {
+                    fog.locked = new Int8Array(fog.cells.length).fill(-1);
+                    for (let i = 0; i < m.locked.length; i++) if (m.locked[i] !== '.') fog.locked[i] = parseInt(m.locked[i], 36);
+                }
                 fog.locks = Array.isArray(m.locks) ? m.locks : [];
                 buildLockLabels();
                 paintFog();
@@ -874,7 +879,8 @@
             wmLocks.length = 0;
             if (!island) return;
             for (const l of fog.locks) {
-                const node = el('button', { class: 'hud-wm-lock', type: 'button' }, el('b', {}, '🔒 ' + l.name), el('small', {}, l.label));
+                // the ones you can build now say what opens them; the ones further on only their name
+                const node = el('button', { class: 'hud-wm-lock' + (l.next ? '' : ' far'), type: 'button' }, el('b', {}, '🔒 ' + l.name), l.next ? el('small', {}, l.label) : '');
                 node.addEventListener('click', e => {
                     e.stopPropagation();
                     setWorldMap(false);
@@ -922,7 +928,7 @@
         const openTip = at => {
             tipAt = at;
             const lock = fogLock(Math.floor(at.x) + island.originX, Math.floor(at.z) + island.originZ);
-            wmTipName.textContent = lock && !at.name.includes('(locked)') ? `${at.name} · ${lock.label.toLowerCase()} first` : at.name;
+            wmTipName.textContent = lock && !at.name.includes('(locked)') ? `${at.name} · opens with: ${lock.label}` : at.name;
             wmWalk.hidden = !canWalk() || !fogKnown(Math.floor(at.x) + island.originX, Math.floor(at.z) + island.originZ);
             wmTip.hidden = false;
             wmPin.hidden = !at.pin;
@@ -2105,12 +2111,15 @@
                 return;
             }
             if (islandSaid) body.push(el('p', { class: 'hud-isl-said', role: 'status' }, islandSaid));
-            body.push(el('h3', {}, 'Projects'));
-            for (const pr of board.projects) {
-                const card = el('div', { class: 'hud-isl-card' + (pr.built ? ' done' : '') });
-                card.append(el('div', { class: 'hud-isl-title' }, icon('build'), el('b', {}, pr.name), el('span', { class: 'hud-isl-lv' }, pr.built ? 'Built' : '')));
-                card.append(el('small', {}, pr.built ? pr.reward : pr.about));
-                if (!pr.built) {
+            body.push(el('h3', {}, 'Projects: open the island'));
+            // the ones you can work on now first, then the ones further on, then what's built
+            const order = pr => (pr.built ? 2 : pr.ready === false ? 1 : 0);
+            for (const pr of [...board.projects].sort((a, b) => order(a) - order(b))) {
+                const later = !pr.built && pr.ready === false;
+                const card = el('div', { class: 'hud-isl-card' + (pr.built ? ' done' : '') + (later ? ' later' : '') });
+                card.append(el('div', { class: 'hud-isl-title' }, icon('build'), el('b', {}, pr.name), el('span', { class: 'hud-isl-lv' }, pr.built ? 'Built' : later ? 'Locked' : '')));
+                card.append(el('small', {}, pr.built ? pr.reward : later ? `${pr.about} Open ${pr.needs} first.` : pr.about));
+                if (!pr.built && !later) {
                     const need = pr.cost.reduce((t, c) => t + c.need, 0);
                     const given = pr.cost.reduce((t, c) => t + c.given, 0);
                     const fill = el('i');
