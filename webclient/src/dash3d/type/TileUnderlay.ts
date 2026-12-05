@@ -6,6 +6,7 @@ export default class TileUnderlay {
     readonly textureId: number;
     readonly colour: number;
     readonly flat: boolean;
+    ground: Int32Array | null = null; // custom: for a water tile, the ground colours under it (sw, se, ne, nw), for the GPU renderer's shorelines
 
     constructor(southwestColor: number, southeastColor: number, northeastColor: number, northwestColor: number, textureId: number, color: number, flat: boolean) {
         this.southwestColor = southwestColor;

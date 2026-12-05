@@ -1,3 +1,5 @@
+import FloType from '#/config/FloType.js';
+
 import Pix3D from '#/graphics/Pix3D.js';
 
 import type Model from '#/graphics/Model.js';
@@ -35,6 +37,7 @@ type Entry = {
 
 type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number };
 
+const WATER = 1; // the water texture (texture.pack); tiles drawn with it get the animated water below
 const NEAR = 50;
 const FAR = 14000; // covers the software far plane at the longest view distance and zoom (Pix3D.farZ)
 
@@ -46,9 +49,12 @@ uniform vec2 u_yaw;   // model yaw: sin, cos
 uniform vec3 u_off;   // model position relative to the camera
 uniform vec4 u_cam;   // camera: sin yaw, cos yaw, sin pitch, cos pitch
 uniform vec2 u_proj;  // focal length over half the view size
+uniform vec3 u_eye;   // camera position in the scene (terrain only, for the water)
 out vec4 v_col;
 out vec3 v_uvt;
 out float v_dist;
+out vec2 v_tile; // position in tiles from the scene's corner
+out float v_y;   // height (y down)
 void main() {
     vec3 p = vec3(a_pos.z * u_yaw.x + a_pos.x * u_yaw.y, a_pos.y, a_pos.z * u_yaw.y - a_pos.x * u_yaw.x) + u_off;
     float xv = p.z * u_cam.x + p.x * u_cam.y;
@@ -61,15 +67,24 @@ void main() {
     v_col = a_col;
     v_uvt = a_uvt;
     v_dist = length(p.xz); // the software draw distance is counted from the camera's tile, along the ground
+    v_tile = (p.xz + u_eye.xz) / 128.0;
+    v_y = p.y + u_eye.y;
 }`;
 
 const FRAG = `#version 300 es
-precision mediump float;
+precision highp float;
 precision mediump sampler2DArray;
+precision highp sampler2D;
 in vec4 v_col;
 in vec3 v_uvt;
 in float v_dist;
+in vec2 v_tile;
+in float v_y;
 uniform sampler2DArray u_tex;
+uniform sampler2D u_water; // per tile: signed distance to the shoreline in tiles (+ out at sea), water height
+uniform float u_terrain;   // 1 while drawing the ground
+uniform float u_time;      // seconds
+uniform float u_sea;       // sea level (rivers and lakes sit higher)
 uniform vec3 u_fog;
 uniform vec2 u_fogRange;
 uniform float u_night;
@@ -84,9 +99,72 @@ vec3 grade(vec3 c, float k) {
     return c * mix(vec3(1.0), vec3(1.03, 1.0, 0.95), k);
 }
 
+float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+// distance to the shore (tiles, smooth between tile centres) and the water height there
+vec2 waterAt(vec2 t) {
+    ivec2 m = textureSize(u_water, 0) - 1;
+    vec2 q = t - 0.5;
+    ivec2 i = ivec2(floor(q));
+    vec2 f = fract(q);
+    vec2 a = texelFetch(u_water, clamp(i, ivec2(0), m), 0).rg;
+    vec2 b = texelFetch(u_water, clamp(i + ivec2(1, 0), ivec2(0), m), 0).rg;
+    vec2 c = texelFetch(u_water, clamp(i + ivec2(0, 1), ivec2(0), m), 0).rg;
+    vec2 d = texelFetch(u_water, clamp(i + ivec2(1, 1), ivec2(0), m), 0).rg;
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Water: lighter in the shallows, slow ripples, a few glints of sun, foam along the shore and
+// small waves rolling in. 'd' is the distance out from the shore, 'edge' the same with the
+// waterline's wobble.
+vec3 water(float d, float edge, float fresh) {
+    vec2 p = v_tile;
+    float t = u_time;
+    vec3 shallow = mix(vec3(0.34, 0.62, 0.6), vec3(0.3, 0.52, 0.5), fresh);
+    vec3 deep = mix(vec3(0.13, 0.31, 0.47), vec3(0.15, 0.32, 0.38), fresh);
+    vec3 col = mix(shallow, deep, smoothstep(0.2, 5.0, d));
+    float n1 = noise(p * 1.3 + vec2(t * 0.16, t * 0.06));
+    float n2 = noise(p * 2.6 + vec2(-t * 0.10, t * 0.14));
+    float n = (n1 + n2) * 0.5;
+    col *= 0.9 + 0.2 * n;
+    float glint = smoothstep(0.78, 0.86, noise(p * 7.0 + vec2(t * 0.35, -t * 0.25)) * n2 * 1.25);
+    col += vec3(0.3, 0.3, 0.26) * glint * (1.0 - u_night);
+    float wave = smoothstep(0.75, 0.97, sin(d * 3.2 + t * 1.4 + n1 * 2.5)) * (1.0 - smoothstep(0.3, 2.0, d)) * smoothstep(0.35, 0.65, n2);
+    float foam = max(1.0 - smoothstep(0.0, 0.22, edge), wave * 0.7);
+    return mix(col, vec3(0.9, 0.95, 0.93), foam * 0.85);
+}
+
 void main() {
     vec3 c = v_col.rgb;
-    if (v_uvt.z >= 0.0) {
+    bool wet = false; // drawn as water or shore ground here, not with its texture
+    if (u_terrain > 0.5) {
+        bool isWater = abs(v_uvt.z - ${WATER}.0) < 0.5;
+        vec2 w = waterAt(v_tile);
+        // the waterline sits a little up the bank, wobbles, and laps in and out
+        float lap = (noise(v_tile * 1.7 + u_time * 0.05) - 0.5) * 0.3 + sin(u_time * 1.2 + noise(v_tile * 0.6) * 6.28) * 0.07;
+        float rise = max(w.y - v_y, 0.0);
+        float edge = w.x + 0.3 + lap - rise / 150.0;
+        // water that knows the ground under it (u = 2) is drawn as ground landward of the waterline
+        bool ground = !isWater || v_uvt.x > 1.5;
+        if (edge > 0.0 || !ground) {
+            // foam along the waterline (or right at the water's edge, for water that can't move it)
+            float foamAt = ground ? edge : min(edge, w.x + 0.1 + lap * 0.5);
+            c = water(max(w.x, 0.0), foamAt, smoothstep(20.0, 36.0, u_sea - w.y));
+        } else {
+            c *= mix(1.0, 0.8, smoothstep(-0.5, 0.0, edge)); // wet ground just above the waterline
+        }
+        wet = isWater || edge > 0.0;
+    }
+    if (!wet && v_uvt.z >= 0.0) {
         vec4 t = texture(u_tex, v_uvt);
         if (t.a < 0.5) discard; // see-through texels (fences, leaves)
         c *= t.rgb;
@@ -276,6 +354,20 @@ export default class GpuWorld {
         const col = (c: number): number => (tex === -1 ? this.rgb(c) : this.textured(tex, c));
         const layer: number = this.hasTexture(tex) ? tex : -1;
 
+        // Water carries the ground colour under it instead (u = 2 says so), so the shader can draw
+        // ground wherever its smooth waterline says the shore is.
+        const ground: Int32Array | null = underlay.ground;
+        if (tex === WATER && ground) {
+            const [sw, se, ne, nw] = [this.rgb(ground[0]), this.rgb(ground[1]), this.rgb(ground[2]), this.rgb(ground[3])];
+            this.vertex(x1, yNE, z1, ne, 2, 0, layer);
+            this.vertex(x0, yNW, z1, nw, 2, 0, layer);
+            this.vertex(x1, ySE, z0, se, 2, 0, layer);
+            this.vertex(x0, ySW, z0, sw, 2, 0, layer);
+            this.vertex(x1, ySE, z0, se, 2, 0, layer);
+            this.vertex(x0, yNW, z1, nw, 2, 0, layer);
+            return;
+        }
+
         // one texture repeat per tile
         if (tex !== -1 || underlay.northeastColor !== 12345678) {
             this.vertex(x1, yNE, z1, col(underlay.northeastColor), 1, 0, layer);
@@ -317,9 +409,17 @@ export default class GpuWorld {
                 cc = this.textured(tex, overlay.triangleColorC[t]);
             }
             const layer: number = this.hasTexture(tex) ? tex : -1;
+            // Water on a shore tile carries the ground colour under it instead (u = 2 says so), so the
+            // shader can draw ground where its smooth waterline says the shore is, not the tile's jagged shape.
+            const ground: Int32Array = overlay.vertexUnderlayColor;
+            const shore: boolean = tex === WATER && ground[overlay.triangleVertexA[t]] !== 12345678 && ground[overlay.triangleVertexB[t]] !== 12345678 && ground[overlay.triangleVertexC[t]] !== 12345678;
             for (const v of [overlay.triangleVertexA[t], overlay.triangleVertexB[t], overlay.triangleVertexC[t]]) {
                 const vx: number = overlay.vertexX[v];
                 const vz: number = overlay.vertexZ[v];
+                if (shore) {
+                    this.vertex(vx, overlay.vertexY[v], vz, this.rgb(ground[v]), 2, 0, layer);
+                    continue;
+                }
                 const color: number = v === overlay.triangleVertexA[t] ? ca : v === overlay.triangleVertexB[t] ? cb : cc;
                 this.vertex(vx, overlay.vertexY[v], vz, color, (vx - baseX) / 128, (topZ - vz) / 128, layer);
             }
@@ -616,6 +716,110 @@ export default class GpuWorld {
         this.texArray = t;
     }
 
+    // ---- water
+
+    // per tile, two floats: signed distance from the shoreline in tiles (+ in the water) and the water's height
+    private static water: Float32Array = new Float32Array([-99, 0]);
+    private static waterW: number = 1;
+    private static waterH: number = 1;
+    private static waterTex: WebGLTexture | null = null;
+    private static waterDirty: boolean = true;
+    private static seaLevel: number = 0;
+
+    // Called when the scene is built (World.build) with level 0's overlays and heights.
+    static setWater(overlayIds: Uint8Array[], shapes: Uint8Array[], heights: Int32Array[], w: number, h: number): void {
+        // 2 = open water, 1 = a tile only partly water (a shaped shore tile), 0 = land
+        const kind: Uint8Array = new Uint8Array(w * h);
+        let any: boolean = false;
+        for (let x: number = 0; x < w; x++) {
+            for (let z: number = 0; z < h; z++) {
+                const id: number = overlayIds[x][z] & 0xff;
+                if (id > 0 && FloType.instances[id - 1]?.overlayTexture === WATER) {
+                    kind[z * w + x] = shapes[x][z] === 0 ? 2 : 1;
+                    any = true;
+                }
+            }
+        }
+        const data: Float32Array = new Float32Array(w * h * 2);
+        if (!any) {
+            data.fill(-99);
+        } else {
+            // two chamfer passes: distance to the nearest tile of the other side, and the height of the nearest water
+            const BIG: number = 1e6;
+            const dWater: Float32Array = new Float32Array(w * h); // land: how far to water
+            const dLand: Float32Array = new Float32Array(w * h); // water: how far to land
+            const level: Float32Array = new Float32Array(w * h);
+            for (let x: number = 0; x < w; x++) {
+                for (let z: number = 0; z < h; z++) {
+                    const i: number = z * w + x;
+                    dWater[i] = kind[i] > 0 ? 0 : BIG;
+                    dLand[i] = kind[i] === 2 ? BIG : 0;
+                    // the water's surface: the lowest corner (y grows downwards)
+                    level[i] = Math.max(heights[x][z], heights[x + 1]?.[z] ?? heights[x][z], heights[x][z + 1] ?? heights[x][z], heights[x + 1]?.[z + 1] ?? heights[x][z]);
+                }
+            }
+            const steps: [number, number, number][] = [
+                [-1, 0, 1],
+                [0, -1, 1],
+                [-1, -1, Math.SQRT2],
+                [1, -1, Math.SQRT2]
+            ];
+            for (const pass of [1, -1]) {
+                const x0: number = pass > 0 ? 0 : w - 1;
+                const z0: number = pass > 0 ? 0 : h - 1;
+                for (let z: number = z0; z >= 0 && z < h; z += pass) {
+                    for (let x: number = x0; x >= 0 && x < w; x += pass) {
+                        const i: number = z * w + x;
+                        for (const [dx, dz, cost] of steps) {
+                            const nx: number = x + dx * pass;
+                            const nz: number = z + dz * pass;
+                            if (nx < 0 || nz < 0 || nx >= w || nz >= h) {
+                                continue;
+                            }
+                            const j: number = nz * w + nx;
+                            if (dWater[j] + cost < dWater[i]) {
+                                dWater[i] = dWater[j] + cost;
+                                level[i] = level[j];
+                            }
+                            dLand[i] = Math.min(dLand[i], dLand[j] + cost);
+                        }
+                    }
+                }
+            }
+            for (let i: number = 0; i < w * h; i++) {
+                const d: number = kind[i] === 2 ? dLand[i] - 0.5 : kind[i] === 1 ? 0 : -(dWater[i] - 0.5);
+                data[i * 2] = Math.max(-20, Math.min(20, d));
+                data[i * 2 + 1] = level[i];
+            }
+        }
+        // the sea is the lowest water there is (heights grow downwards)
+        let sea: number = -1e9;
+        for (let i: number = 0; i < w * h; i++) {
+            if (kind[i] === 2) {
+                sea = Math.max(sea, data[i * 2 + 1]);
+            }
+        }
+        this.seaLevel = sea;
+        this.water = data;
+        this.waterW = w;
+        this.waterH = h;
+        this.waterDirty = true;
+    }
+
+    private static uploadWater(gl: WebGL2RenderingContext): void {
+        if (!this.waterTex) {
+            this.waterTex = gl.createTexture()!;
+        }
+        gl.bindTexture(gl.TEXTURE_2D, this.waterTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, this.waterW, this.waterH, 0, gl.RG, gl.FLOAT, this.water);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        this.waterDirty = false;
+    }
+
     // ---- drawing (called by the page)
 
     private static compile(gl: WebGL2RenderingContext): void {
@@ -636,7 +840,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -653,6 +857,9 @@ export default class GpuWorld {
         }
         if (!this.texArray && Pix3D.texPal[0]) {
             this.uploadTextures(gl);
+        }
+        if (this.waterDirty) {
+            this.uploadWater(gl);
         }
 
         const fog: [number, number, number] = [0.62 - 0.45 * night + 0.12 * dusk, 0.72 - 0.5 * night, 0.86 - 0.45 * night - 0.1 * dusk];
@@ -684,7 +891,14 @@ export default class GpuWorld {
         gl.uniform1i(u.u_tex, 1);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
+        gl.uniform1i(u.u_water, 2);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.waterTex);
         gl.activeTexture(gl.TEXTURE0);
+        gl.uniform3f(u.u_eye, this.eyeX, this.eyeY, this.eyeZ);
+        gl.uniform1f(u.u_time, (performance.now() / 1000) % 3600);
+        gl.uniform1f(u.u_terrain, 0);
+        gl.uniform1f(u.u_sea, this.seaLevel);
 
         // terrain
         if (this.terrainCount > 0) {
@@ -698,7 +912,9 @@ export default class GpuWorld {
             gl.uniform2f(u.u_yaw, 0, 1);
             gl.uniform3f(u.u_off, 0, 0, 0);
             gl.disable(gl.CULL_FACE);
+            gl.uniform1f(u.u_terrain, 1);
             gl.drawArrays(gl.TRIANGLES, 0, this.terrainCount);
+            gl.uniform1f(u.u_terrain, 0);
             gl.enable(gl.CULL_FACE);
         }
 
@@ -739,6 +955,8 @@ export default class GpuWorld {
         gl.useProgram(null);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, null);
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, null);
         gl.activeTexture(gl.TEXTURE0);
         return true;
     }

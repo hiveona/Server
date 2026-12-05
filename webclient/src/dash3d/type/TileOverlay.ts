@@ -57,6 +57,7 @@ export default class TileOverlay {
     readonly triangleVertexB: Int32Array;
     readonly triangleVertexC: Int32Array;
     readonly triangleTextureIds: Int32Array | null;
+    readonly vertexUnderlayColor: Int32Array; // custom: the ground colour under each vertex, for the GPU renderer's soft shorelines
     readonly flat: boolean;
     readonly shape: number;
     readonly shapeAngle: number;
@@ -226,6 +227,7 @@ export default class TileOverlay {
             primaryColors[v] = color1;
             secondaryColors[v] = color2;
         }
+        this.vertexUnderlayColor = primaryColors;
 
         const paths: Int8Array = TileOverlay.SHAPE_PATHS[shape];
         const triangleCount: number = (paths.length / 4) | 0;

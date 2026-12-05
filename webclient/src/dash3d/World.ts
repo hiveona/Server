@@ -14,6 +14,7 @@ import LocEntity from '#/dash3d/entity/LocEntity.js';
 import { TileOverlayShape } from '#/dash3d/type/TileOverlayShape.js';
 
 import { Colors } from '#/graphics/Colors.js';
+import GpuWorld from '#/graphics/GpuWorld.js';
 import Pix3D from '#/graphics/Pix3D.js';
 import Model from '#/graphics/Model.js';
 
@@ -318,6 +319,9 @@ export default class World {
             }
         }
 
+        // custom: GPU renderer water (where the shore is, for foam, shallows and soft edges)
+        GpuWorld.setWater(this.levelTileOverlayIds[0], this.levelTileOverlayShape[0], this.levelHeightmap[0], this.maxTileX, this.maxTileZ);
+
         World.randomHueOffset += ((Math.random() * 5.0) | 0) - 2;
         if (World.randomHueOffset < -8) {
             World.randomHueOffset = -8;
@@ -367,7 +371,6 @@ export default class World {
             for (let x0: number = -5; x0 < this.maxTileX + 5; x0++) {
                 for (let z0: number = 0; z0 < this.maxTileZ; z0++) {
                     const x1: number = x0 + 5;
-                    let debugMag: number;
 
                     if (x1 >= 0 && x1 < this.maxTileX) {
                         const underlayId: number = this.levelTileUnderlayIds[level][x1][z0] & 0xff;
@@ -378,7 +381,7 @@ export default class World {
                             this.blendSaturation[z0] += flu.saturation;
                             this.blendLightness[z0] += flu.lightness;
                             this.blendLuminance[z0] += flu.luminance;
-                            debugMag = this.blendMagnitude[z0]++;
+                            this.blendMagnitude[z0]++;
                         }
                     }
 
@@ -392,7 +395,7 @@ export default class World {
                             this.blendSaturation[z0] -= flu.saturation;
                             this.blendLightness[z0] -= flu.lightness;
                             this.blendLuminance[z0] -= flu.luminance;
-                            debugMag = this.blendMagnitude[z0]--;
+                            this.blendMagnitude[z0]--;
                         }
                     }
                 }
