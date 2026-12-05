@@ -166,6 +166,38 @@ vec3 water(float d, float edge, float fresh) {
         float foam = max(1.0 - smoothstep(0.0, 0.1, edge), classicSpots(p, t));
         return mix(col, vec3(0.88, 0.92, 0.95), foam * 0.8);
     }
+    if (u_style > 3.5) {
+        // classic, polished. Two layers of the old texture drifting across each other so it shimmers,
+        // lighter in the shallows, a soft white line at the shore
+        vec3 a = classicTexture(p, t, 0.0);
+        vec3 b = classicTexture(p * 0.8 + vec2(0.37, 0.61), -t * 0.8, 0.0);
+        vec3 tex = (a + b) * 0.5;
+        float lum = dot(tex, vec3(0.299, 0.587, 0.114));
+        float shallow = 1.0 - smoothstep(0.3, 3.0, d);
+        vec3 col;
+        float foam;
+        if (u_style < 4.5) {
+            // 4: true to the old colours, just livelier
+            col = tex * mix(0.82, 1.08, shallow);
+            foam = 1.0 - smoothstep(0.0, 0.14, edge);
+        } else if (u_style < 5.5) {
+            // 5: bluer sea, a green-blue lagoon in the shallows
+            vec3 deep = vec3(0.22, 0.38, 0.62);
+            vec3 lagoon = vec3(0.36, 0.62, 0.7);
+            col = mix(deep, lagoon, shallow) * (0.7 + 0.6 * lum);
+            foam = 1.0 - smoothstep(0.0, 0.14, edge);
+        } else {
+            // 6: old colours, a light band hugging the shore, a few twinkles
+            col = tex * mix(0.85, 1.0, shallow);
+            col = mix(col, col * 1.18 + 0.04, step(edge, 0.55) * step(d, 1.2));
+            float tw = step(0.985, hash(floor(p * 8.0) + floor(t * 2.0)));
+            col += vec3(0.25) * tw * step(1.0, d) * (1.0 - u_night);
+            foam = step(edge, 0.1);
+        }
+        col *= mix(vec3(1.0), vec3(0.92, 1.0, 0.95), fresh);
+        foam = max(foam, classicSpots(p, t));
+        return mix(col, vec3(0.9, 0.94, 0.96), foam * 0.85);
+    }
     if (u_style > 1.5 && u_style < 2.5) {
         // 2: flat painted. Two flat blues with a hard step at the shallows, a white edge, slow wave dashes
         vec3 col = d < 1.2 ? vec3(0.36, 0.56, 0.72) : vec3(0.2, 0.38, 0.6);
