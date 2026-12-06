@@ -47,6 +47,7 @@ import { canvas2d } from '#/graphics/Canvas.js';
 import { Colors } from '#/graphics/Colors.js';
 import Pix2D from '#/graphics/Pix2D.js';
 import Pix3D from '#/graphics/Pix3D.js';
+import GpuFx, { LocKind } from '#/graphics/GpuFx.js';
 import GpuWorld from '#/graphics/GpuWorld.js';
 import Model from '#/graphics/Model.js';
 import Pix8 from '#/graphics/Pix8.js';
@@ -4455,6 +4456,13 @@ export class Client extends GameShell {
                 continue;
             }
 
+            // custom: action effects (chips, sparks, splashes) land on the swing of the gathering animations
+            if (GpuWorld.enabled) {
+                GpuFx.locName ??= (locId: number): string | null => LocType.get(locId).name;
+                const seq: SeqType | undefined = player.primarySeqId >= 0 && player.primarySeqDelay === 0 ? SeqType.instances[player.primarySeqId] : undefined;
+                GpuFx.actor(i, player.x, player.y, player.z, seq ? player.primarySeqId : -1, player.primarySeqFrame, seq?.seqFrameCount ?? 0);
+            }
+
             player.lowMemory = ((Client.lowMemory && this.playerCount > 50) || this.playerCount > 200) && i !== -1 && player.secondarySeqId === player.seqStandId;
             const stx: number = player.x >> 7;
             const stz: number = player.z >> 7;
@@ -5118,11 +5126,13 @@ export class Client extends GameShell {
             if (this.projectX < 0) {
                 continue;
             }
-            // ease out: fast at first, then slow down
-            const rise: number = (1 - (1 - t) * (1 - t)) * (f.xp ? 24 : 22);
+            // ease out: fast at first, then slow down; xp pops up past its spot and settles back (custom: juice)
+            const back: number = 1.70158;
+            const pop: number = 1 + (back + 1) * Math.pow(Math.min(1, t * 2.5) - 1, 3) + back * Math.pow(Math.min(1, t * 2.5) - 1, 2);
+            const rise: number = f.xp ? pop * 30 + t * 14 : (1 - (1 - t) * (1 - t)) * 22;
             const x: number = this.projectX + (f.xp ? 0 : (slot % 2 === 0 ? 1 : -1) * Math.min(slot, 3) * 8);
             const y: number = (this.projectY - rise - slot * 12) | 0;
-            const font: PixFont | null = f.xp ? this.fontPlain12 : this.fontBold12;
+            const font: PixFont | null = this.fontBold12;
             if (!font) {
                 continue;
             }
@@ -7186,6 +7196,7 @@ export class Client extends GameShell {
                 const xp: number = this.in.g4();
                 const level: number = this.in.g1();
                 const lastXp: number | undefined = this.skillExperience[stat];
+                const lastLevel: number = this.skillBaseLevel[stat];
                 if (lastXp !== undefined && xp > lastXp && this.localPlayer) {
                     this.addXpFloater(stat, xp - lastXp);
                 }
@@ -7196,6 +7207,9 @@ export class Client extends GameShell {
                     if (xp >= Client.levelExperience[i]) {
                         this.skillBaseLevel[stat] = i + 2;
                     }
+                }
+                if (lastXp !== undefined && this.skillBaseLevel[stat] > lastLevel && GpuWorld.enabled) {
+                    GpuFx.levelUp(); // custom: gold stars round you
                 }
                 this.inPacketType = -1;
                 return true;
@@ -7584,6 +7598,10 @@ export class Client extends GameShell {
             } else if (layer === LocLayer.WALL_DECOR) {
                 this.scene?.removeWallDecoration(level, x, z);
             } else if (layer === LocLayer.GROUND) {
+                // custom: a tree turning into a stump falls over (GPU renderer)
+                if (GpuWorld.enabled && level === this.currentLevel && GpuFx.kindOf(typecode) === LocKind.TREE && (id === -1 || LocType.get(id).name !== LocType.get(otherId).name)) {
+                    GpuWorld.treeFell(typecode);
+                }
                 this.scene.removeLoc(level, x, z);
 
                 const type: LocType = LocType.get(otherId);

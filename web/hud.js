@@ -1285,7 +1285,43 @@
         const lootColumn = el('div', { class: 'hud-loot', 'aria-live': 'polite' });
         hud.append(lootColumn);
         const lootPills = new Map();
+        // the item pops out of the world near you and arcs into the bag button, which bumps (a few at a time at most)
+        let flying = 0;
+        const flyToBag = (id, count) => {
+            const bag = hud.querySelector('.hud-tab[data-group="bag"]');
+            if (!bag || !bag.getClientRects().length || flying >= 3 || document.hidden) return;
+            // you are always in the middle of the screen (the canvas itself can be wider than the screen)
+            const b = bag.getBoundingClientRect();
+            const sx = window.innerWidth / 2 + (Math.random() - 0.5) * 30;
+            const sy = window.innerHeight * 0.44;
+            const ex = b.left + b.width / 2;
+            const ey = b.top + b.height / 2;
+            const mx = sx + (ex - sx) * 0.35;
+            const my = Math.min(sy, ey) - 70;
+            const img = itemIcon(id, count);
+            img.className = 'hud-fly';
+            hud.append(img);
+            flying++;
+            const at = (x, y, sc) => `translate(${x}px, ${y}px) scale(${sc})`;
+            const anim = img.animate(
+                [
+                    { transform: at(sx, sy, 0.4), opacity: 0 },
+                    { transform: at(sx, sy - 34, 1.25), opacity: 1, offset: 0.22 },
+                    { transform: at(mx, my, 1), opacity: 1, offset: 0.55 },
+                    { transform: at(ex, ey, 0.55), opacity: 0.9 }
+                ],
+                { duration: 820, easing: 'ease-in' }
+            );
+            anim.onfinish = anim.oncancel = () => {
+                img.remove();
+                flying--;
+                bag.classList.remove('hud-bump');
+                void bag.offsetWidth;
+                bag.classList.add('hud-bump');
+            };
+        };
         const showLoot = (id, name, count) => {
+            flyToBag(id, count);
             let pill = lootPills.get(id);
             if (pill) {
                 pill.count += count;
