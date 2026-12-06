@@ -85,7 +85,6 @@ gosub(npc_death);
 if (npc_findhero = ^false) {
     return;
 }
-obj_add(npc_coord, big_bones, 1, ^lootdrop_duration);
 obj_add(npc_coord, wm_spores, add(15, random(11)), ^lootdrop_duration);
 mes("The Sporewyrm sinks into the moss. The ring falls quiet.");
 

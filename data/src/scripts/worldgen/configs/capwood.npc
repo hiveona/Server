@@ -102,4 +102,4 @@ param=death_sound,dragon_death
 resizeh=240
 resizev=240
 param=attackrate,5
-param=death_drop,big_bones
+param=death_drop,wm_spores
