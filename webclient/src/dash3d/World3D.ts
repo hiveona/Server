@@ -24,7 +24,7 @@ import Model, { VertexNormal } from '#/graphics/Model.js';
 import { Int32Array3d, TypedArray1d, TypedArray2d, TypedArray3d, TypedArray4d } from '#/util/Arrays.js';
 
 export default class World3D {
-    private static visibilityMatrix: boolean[][][][] = new TypedArray4d(8, 32, 51, 51, false);
+    private static visibilityMatrix: boolean[][][][] = new TypedArray4d(1, 32, 51, 51, false); // custom: rebuilt by setDrawRadius
     private static locBuffer: (Location | null)[] = new TypedArray1d(100, null);
     static levelOccluderCount: Int32Array = new Int32Array(CollisionConstants.LEVELS);
     private static levelOccluders: (Occlude | null)[][] = new TypedArray2d(CollisionConstants.LEVELS, 500, null);
@@ -123,6 +123,11 @@ export default class World3D {
 
     // custom: view distance setting. Tiles drawn around the camera's tile in each direction (the original is 25)
     static readonly MIN_DRAW_RADIUS: number = 25;
+    // custom: camera pitch range (2048 = a full turn). The 2004 client allowed 128-383; the camera can now go almost
+    // level with the ground and almost straight down. Visibility is precomputed every 32 between these.
+    static readonly PITCH_MIN: number = 24;
+    static readonly PITCH_MAX: number = 472;
+    static readonly PITCH_STEPS: number = Math.ceil((World3D.PITCH_MAX - World3D.PITCH_MIN) / 32) + 1;
     static readonly MAX_DRAW_RADIUS: number = 50;
     static drawRadius: number = 25;
     static zoomLimit: number = 2.0; // custom: how far the camera may zoom out; grows with the view distance so the edge stays out of sight
@@ -164,15 +169,16 @@ export default class World3D {
         const { frustumStart, frustumEnd, pitchDistance } = params;
         const minScale: number = Math.min(1, ...params.zoomScales);
         const size: number = r * 2 + 3;
-        const matrix: boolean[][][][] = new TypedArray4d(9, 32, size, size, false);
-        for (let pitch: number = 128; pitch <= 384; pitch += 32) {
+        const steps: number = World3D.PITCH_STEPS;
+        const matrix: boolean[][][][] = new TypedArray4d(steps, 32, size, size, false);
+        for (let pitchLevel: number = 0; pitchLevel < steps; pitchLevel++) {
+            const pitch: number = World3D.PITCH_MIN + pitchLevel * 32;
             for (let yaw: number = 0; yaw < 2048; yaw += 64) {
                 this.sinEyePitch = Pix3D.sin[pitch];
                 this.cosEyePitch = Pix3D.cos[pitch];
                 this.sinEyeYaw = Pix3D.sin[yaw];
                 this.cosEyeYaw = Pix3D.cos[yaw];
 
-                const pitchLevel: number = ((pitch - 128) / 32) | 0;
                 const yawLevel: number = (yaw / 64) | 0;
                 for (let dx: number = -r - 1; dx <= r + 1; dx++) {
                     for (let dz: number = -r - 1; dz <= r + 1; dz++) {
@@ -189,8 +195,8 @@ export default class World3D {
             }
         }
 
-        const result: boolean[][][][] = new TypedArray4d(8, 32, r * 2 + 1, r * 2 + 1, false);
-        for (let pitchLevel: number = 0; pitchLevel < 8; pitchLevel++) {
+        const result: boolean[][][][] = new TypedArray4d(steps - 1, 32, r * 2 + 1, r * 2 + 1, false);
+        for (let pitchLevel: number = 0; pitchLevel < steps - 1; pitchLevel++) {
             for (let yawLevel: number = 0; yawLevel < 32; yawLevel++) {
                 for (let x: number = -r; x < r; x++) {
                     for (let z: number = -r; z < r; z++) {
@@ -1065,7 +1071,7 @@ export default class World3D {
         World3D.sinEyeYaw = Pix3D.sin[eyeYaw];
         World3D.cosEyeYaw = Pix3D.cos[eyeYaw];
 
-        World3D.visibilityMap = World3D.visibilityMatrix[((eyePitch - 128) / 32) | 0][(eyeYaw / 64) | 0];
+        World3D.visibilityMap = World3D.visibilityMatrix[Math.min(World3D.PITCH_STEPS - 2, Math.max(0, ((eyePitch - World3D.PITCH_MIN) / 32) | 0))][(eyeYaw / 64) | 0];
         World3D.eyeX = eyeX;
         World3D.eyeY = eyeY;
         World3D.eyeZ = eyeZ;

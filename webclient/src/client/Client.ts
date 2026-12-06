@@ -171,6 +171,8 @@ export class Client extends GameShell {
     private orbitCameraX: number = 0;
     private orbitCameraZ: number = 0;
     private orbitCameraPitch: number = 128;
+    private orbitCameraFineY: number = 0; // custom: eased ground height under the camera pivot
+    static readonly CAMERA_PIVOT_HEIGHT: number = 150; // custom: pivot at chest height
     private orbitCameraPitchVelocity: number = 0;
     private orbitCameraYaw: number = 0;
     private orbitCameraYawVelocity: number = 0;
@@ -890,9 +892,9 @@ export class Client extends GameShell {
             Pix3D.init3D(512, 334);
             this.areaViewportOffsets = Pix3D.lineOffset;
 
-            const distance: Int32Array = new Int32Array(9);
-            for (let x: number = 0; x < 9; x++) {
-                const angle: number = x * 32 + 128 + 15;
+            const distance: Int32Array = new Int32Array(World3D.PITCH_STEPS); // custom: wider pitch range
+            for (let x: number = 0; x < World3D.PITCH_STEPS; x++) {
+                const angle: number = x * 32 + World3D.PITCH_MIN + 15;
                 const offset: number = angle * 3 + 600;
                 const sin: number = Pix3D.sin[angle];
                 distance[x] = (offset * sin) >> 16;
@@ -3004,11 +3006,12 @@ export class Client extends GameShell {
             this.orbitCameraPitch += turnPitch;
         }
 
-        if (this.orbitCameraPitch < 128) {
-            this.orbitCameraPitch = 128;
+        // custom: the camera can go almost level with the ground and almost straight down
+        if (this.orbitCameraPitch < World3D.PITCH_MIN) {
+            this.orbitCameraPitch = World3D.PITCH_MIN;
         }
-        if (this.orbitCameraPitch > 383) {
-            this.orbitCameraPitch = 383;
+        if (this.orbitCameraPitch > World3D.PITCH_MAX - 1) {
+            this.orbitCameraPitch = World3D.PITCH_MAX - 1;
         }
 
         const orbitTileX: number = this.orbitCameraX >> 7;
@@ -3034,13 +3037,14 @@ export class Client extends GameShell {
             }
         }
 
-        let clamp: number = maxY * 192;
+        // custom: nearby hills lift the camera less than in 2004 (192 per unit); the camera also stays above the ground behind it
+        let clamp: number = maxY * 72;
         if (clamp > 98048) {
             clamp = 98048;
         }
 
-        if (clamp < 32768) {
-            clamp = 32768;
+        if (clamp < World3D.PITCH_MIN * 256) {
+            clamp = World3D.PITCH_MIN * 256;
         }
 
         if (clamp > this.cameraPitchClamp) {
@@ -4358,7 +4362,22 @@ export class Client extends GameShell {
 
             const yaw: number = (this.orbitCameraYaw + this.cameraAnticheatAngle) & 0x7ff;
             if (this.localPlayer) {
-                this.orbitCamera(this.orbitCameraX, this.getHeightmapY(this.currentLevel, this.localPlayer.x, this.localPlayer.z) - 50 - ((Math.min(1, GpuFx.mood) * 220) | 0), this.orbitCameraZ, yaw, pitch, ((pitch * 3 + 600) * this.cameraZoom) | 0); // custom: zoom
+                // custom: pivot on the upper body (was 50 above the feet), with the height eased so slopes don't bob the view
+                const groundY: number = this.getHeightmapY(this.currentLevel, this.orbitCameraX, this.orbitCameraZ);
+                if (Math.abs(groundY - this.orbitCameraFineY) > 600) {
+                    this.orbitCameraFineY = groundY;
+                } else {
+                    this.orbitCameraFineY += (groundY - this.orbitCameraFineY) / 6;
+                }
+                const pivotY: number = Math.round(this.orbitCameraFineY) - Client.CAMERA_PIVOT_HEIGHT - ((Math.min(1, GpuFx.mood) * 220) | 0);
+                this.orbitCamera(this.orbitCameraX, pivotY, this.orbitCameraZ, yaw, pitch, ((pitch * 3 + 600) * this.cameraZoom) | 0); // custom: zoom
+                // custom: never let a low camera sink into a hill behind it
+                if (this.levelHeightmap && this.cameraX >= 0 && this.cameraZ >= 0 && this.cameraX < 104 * 128 && this.cameraZ < 104 * 128) {
+                    const under: number = this.getHeightmapY(this.currentLevel, this.cameraX, this.cameraZ) - 72;
+                    if (this.cameraY > under) {
+                        this.cameraY = under;
+                    }
+                }
             }
 
             Client.cyclelogic2++;
