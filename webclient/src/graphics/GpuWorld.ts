@@ -852,6 +852,11 @@ export default class GpuWorld {
         d.y = relY;
         d.z = relZ;
         d.sway = 0;
+        // custom: the Capwood's mushroom folk glow like the mushrooms they came from (GpuFx.glowNpcs, by npc slot)
+        if (((typecode >> 29) & 0x3) === 1 && GpuFx.glowNpcs.has((typecode >> 14) & 0x7fff)) {
+            d.sway = -0.35;
+            d.phase = 0;
+        }
         // custom: motion. Trees sway; fires, anvils, flowers and rocks are remembered for the effects (GpuFx)
         if (typecode !== 0 && GpuFx.enabled) {
             const kind: LocKind = GpuFx.kindOf(typecode);
@@ -1685,3 +1690,4 @@ export default class GpuWorld {
 }
 
 (globalThis as unknown as { GpuWorld: typeof GpuWorld }).GpuWorld = GpuWorld;
+(globalThis as unknown as { GpuFx: typeof GpuFx }).GpuFx = GpuFx; // the page reads the boss's health and the shake (web/hud.js)

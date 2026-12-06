@@ -1104,7 +1104,8 @@
             'Ash Fields': [1.1, 0.93, 0.82, 0.62, 0.48, 0.4, 0.65, 1.5],
             'The Hollow Keep': [0.88, 0.86, 0.98, 0.36, 0.34, 0.44, 0.7, 1.6],
             // a small place inside the marsh: dim violet light so the mushrooms' glow carries (9th value: how far it reaches)
-            'The Capwood': [0.7, 0.7, 0.95, 0.4, 0.3, 0.6, 0.8, 1.8, 14]
+            'The Capwood': [0.7, 0.7, 0.95, 0.4, 0.3, 0.6, 0.8, 1.8, 14],
+            "Wyrm's Ring": [0.62, 0.78, 0.8, 0.22, 0.4, 0.42, 0.85, 1.9, 12]
         };
         setInterval(() => {
             const t = island && window.GpuWorld?.setMood && playerTile();
@@ -1121,6 +1122,33 @@
             }
             if (total > 0) window.GpuWorld.setMood(mood.map(v => v / total));
         }, 500);
+        // ---------- boss bar: the Sporewyrm's name and health while it is on screen, and the shake when its spores burst ----------
+        {
+            const fill = el('span', { class: 'hud-boss-fill' });
+            const name = el('span', { class: 'hud-boss-name' });
+            const bar = el('div', { class: 'hud-boss', hidden: '' }, name, el('span', { class: 'hud-boss-bar' }, fill));
+            hud.append(bar);
+            const canvas = document.getElementById('canvas');
+            const tick = () => {
+                requestAnimationFrame(tick);
+                const fx = window.GpuFx;
+                if (!fx || !window.GpuWorld?.enabled) {
+                    if (!bar.hidden) bar.hidden = true;
+                    return;
+                }
+                const now = fx.now();
+                const seen = fx.bossSeen >= 0 && now - fx.bossSeen < 0.5;
+                if (bar.hidden === seen) bar.hidden = !seen;
+                if (seen) {
+                    if (name.textContent !== fx.bossName) name.textContent = fx.bossName;
+                    fill.style.width = `${Math.max(0, Math.min(1, fx.bossHp)) * 100}%`;
+                    bar.classList.toggle('low', fx.bossHp <= 0.34);
+                }
+                const left = fx.shakeUntil - now;
+                canvas.style.translate = left > 0 ? `${(Math.random() - 0.5) * 14 * left}px ${(Math.random() - 0.5) * 14 * left}px` : '';
+            };
+            tick();
+        }
         const AREA = { g: 'meadows', f: 'forest', w: 'swamp', h: 'hills', m: 'mountains', b: 'beach', s: 'coast' };
         const areaName = t => {
             if (!island || !t) return null;

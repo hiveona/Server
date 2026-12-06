@@ -559,6 +559,40 @@ export default class GpuFx {
         return this.focusX < 0 ? null : [this.focusX, this.focusY, this.focusZ];
     }
 
+    // ---- the Capwood's folk and its boss (set each frame by Client.pushNpcs)
+    static glowNpcs: Set<number> = new Set(); // npc slots that glow like the mushrooms
+    static bossName: string = '';
+    static bossHp: number = 1; // 0..1, as far as the client knows
+    static bossSeen: number = -1; // GpuFx.now() when last drawn
+    static shakeUntil: number = 0;
+    private static bossSeq: number = -1;
+
+    // the Sporewyrm this frame: x, z its middle (scene units), with its animation. Its two breath animations drive the show:
+    // while 86 plays it rears and swells (motes mark how far the cloud will reach); when that ends the cloud bursts outwards.
+    static boss(name: string, x: number, y: number, z: number, seq: number, hp: number): void {
+        this.bossName = name;
+        this.bossHp = hp;
+        this.bossSeen = this.now();
+        const REACH: number = 5.5 * 128;
+        if (seq === 86) {
+            // a ring of motes at the edge of the cloud to come, drawn in towards the wyrm
+            for (let i: number = 0; i < 7; i++) {
+                const a: number = Math.random() * 6.283;
+                const r: number = REACH * (0.95 + Math.random() * 0.1);
+                this.spawn(x + Math.cos(a) * r, y - 10 - Math.random() * 50, z + Math.sin(a) * r, -Math.cos(a) * 150, -40, -Math.sin(a) * 150, 1.3, 13, 4, Math.random() < 0.5 ? 0x60ffd0 : 0xa0ffff, 1, 0);
+            }
+        } else if (this.bossSeq === 86) {
+            // the burst: a rolling wall of spores out to the edge, and the ground shakes
+            for (let i: number = 0; i < 160; i++) {
+                const a: number = Math.random() * 6.283;
+                const v: number = REACH * (0.5 + Math.random() * 0.6);
+                this.spawn(x + Math.cos(a) * 150, y - 40 - Math.random() * 200, z + Math.sin(a) * 150, Math.cos(a) * v, -20 - Math.random() * 60, Math.sin(a) * v, 1.1 + Math.random() * 0.7, 14, 42, [0x70e8c0, 0xa0ffe0, 0xd0a0e0][i % 3], 0.8, 30);
+            }
+            this.shakeUntil = this.now() + 0.6;
+        }
+        this.bossSeq = seq;
+    }
+
     // dust along a trunk that just hit the ground
     static dust(x: number, y: number, z: number, dx: number, dz: number, len: number): void {
         for (let i: number = 0; i < 18; i++) {

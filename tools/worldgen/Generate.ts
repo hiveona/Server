@@ -231,8 +231,9 @@ const NPC = {
     scorpion: 107,
     skeleton: 91,
     zombie: 73,
-    capling: 1043, // wm_capling, wm_capwarden (capwood.npc)
+    capling: 1043, // wm_capling, wm_capwarden, wm_sporewyrm (capwood.npc)
     capwarden: 1044,
+    sporewyrm: 1045,
     hobgoblin: 123,
     skeletonArmed: 92,
     hillgiant: 117,
@@ -2182,6 +2183,8 @@ const slope: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
     }
 }
 const capwoodFloor = new Map<number, number>(); // the Capwood's moss (below)
+const ringWall = new Set<number>(); // the Wyrm's Ring: tiles between its mushrooms that can't be walked
+const wenmoorMulti: P[] = []; // tiles where several things can fight you at once (multiway.csv)
 const under = (x: number, z: number) => {
     const camp = campFloor.get(x * N + z) ?? capwoodFloor.get(x * N + z);
     if (camp !== undefined) return camp;
@@ -3115,6 +3118,63 @@ for (let i = locs.length - 1; i >= 0; i--) {
         // a carpet of spore moss, ragged at the edge
         for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) if (Math.hypot(a, b) <= R - 1 + crand() * 2 && dryMarsh(gx + a, gz + b)) capwoodFloor.set((gx + a) * N + gz + b, crand() < 0.6 ? UNDER.sporemoss : UNDER.sporemoss2);
         label(gx - C, gz - C + 4, 'The Capwood');
+
+        // ---- the Wyrm's Ring: the boss arena beside the grove. A perfect ring of tall mushrooms, stem to stem, with one
+        // gap facing the grove; inside, bare moss, a ring of glowing fungus, and the Sporewyrm asleep in the middle
+        // (wm_sporewyrm, capwood.npc; the fight is worldgen/scripts/capwood.rs2).
+        const AR = 13; // wall radius
+        let ring: P | null = null;
+        let gap = 0;
+        for (let k = 0; k < 16 && !ring; k++) {
+            const ang = Math.PI / 2 + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * (Math.PI / 8); // north of the grove first
+            const x = Math.round(gx + Math.cos(ang) * (R + AR + 6));
+            const z = Math.round(gz + Math.sin(ang) * (R + AR + 6));
+            let ok = true;
+            for (let a = -AR - 3; a <= AR + 3 && ok; a++) for (let b = -AR - 3; b <= AR + 3 && ok; b++) if (Math.hypot(a, b) <= AR + 3 && !dryMarsh(x + a, z + b)) ok = false;
+            if (ok && !locs.some(l => (l.id === CHEST || ORES.includes(l.id)) && Math.hypot(l.x - x, l.z - z) <= AR + 4)) {
+                ring = [x, z];
+                gap = ang + Math.PI; // the way back to the grove
+            }
+        }
+        if (ring) {
+            const [ax, az] = ring;
+            for (let i = locs.length - 1; i >= 0; i--) if (small.has(locs[i].id) && Math.hypot(locs[i].x - ax, locs[i].z - az) <= AR + 4) locs.splice(i, 1);
+            for (let i = npcs.length - 1; i >= 0; i--) if (Math.hypot(npcs[i].x - ax, npcs[i].z - az) <= AR + 8 && ![NPC.freshfish, NPC.saltfish, NPC.rarefish].includes(npcs[i].id)) npcs.splice(i, 1);
+            flatSites.push({ x: ax, z: az, r: AR + 2 });
+            const inGap = (a: number, b: number) => {
+                let d = Math.atan2(b, a) - gap;
+                while (d > Math.PI) d -= Math.PI * 2;
+                while (d < -Math.PI) d += Math.PI * 2;
+                return Math.abs(d) * AR < 2.2;
+            };
+            for (let a = -AR - 3; a <= AR + 3; a++) {
+                for (let b = -AR - 3; b <= AR + 3; b++) {
+                    const d = Math.hypot(a, b);
+                    if (d > AR + 3) continue;
+                    used[ax + a][az + b] = true;
+                    capwoodFloor.set((ax + a) * N + az + b, d < AR - 1 && Math.abs(d - 8) > 0.8 ? UNDER.sporemoss2 : UNDER.sporemoss);
+                    if (d >= AR - 1 && d < AR + 1.5 && !inGap(a, b)) ringWall.add((ax + a) * N + az + b);
+                    if (((ax + a) & 7) === 0 && ((az + b) & 7) === 0) wenmoorMulti.push([ax + a, az + b]);
+                }
+            }
+            for (const [a, b] of [[-AR - 3, -AR - 3], [-AR - 3, 0], [0, -AR - 3]] as P[]) wenmoorMulti.push([(ax + a) & ~7, (az + b) & ~7]);
+            // the wall: tall mushrooms shoulder to shoulder, colours in turn
+            const COUNT = 30;
+            for (let i = 0; i < COUNT; i++) {
+                const ang = (i / COUNT) * Math.PI * 2;
+                const a = Math.round(Math.cos(ang) * AR - 0.5);
+                const b = Math.round(Math.sin(ang) * AR - 0.5);
+                if (inGap(a, b) || inGap(a + 1, b + 1)) continue;
+                locs.push({ x: ax + a, z: az + b, id: TALL[i % 4], shape: 10, angle: i % 4 });
+            }
+            // a ring of glowing fungus inside, and the wyrm in the middle (5 x 5, placed by its south-west corner)
+            for (let i = 0; i < 20; i++) locs.push({ x: Math.round(ax + Math.cos((i / 20) * Math.PI * 2) * 8), z: Math.round(az + Math.sin((i / 20) * Math.PI * 2) * 8), id: BIO.glowFungus, shape: 10, angle: i % 4 });
+            npcs.push({ x: ax - 2, z: az - 2, id: NPC.sporewyrm });
+            label(ax - C, az - C + 4, "Wyrm's Ring");
+            const ex = Math.round(ax + Math.cos(gap) * (AR + 3));
+            const ez = Math.round(az + Math.sin(gap) * (AR + 3));
+            console.log(`wyrm's ring: at ${ax},${az}, gate ::tele 0,${ORIGIN_MX + (ex >> 6)},${ORIGIN_MZ + (ez >> 6)},${ex & 63},${ez & 63}`);
+        } else console.log("wyrm's ring: no room beside the grove");
         console.log(`capwood: ${n} great mushrooms at ${gx},${gz}  ::tele 0,${ORIGIN_MX + (gx >> 6)},${ORIGIN_MZ + ((gz - 3) >> 6)},${gx & 63},${(gz - 3) & 63}`);
     } else console.log('capwood: no room in the marsh');
 }
@@ -3335,7 +3395,7 @@ for (let sx = 0; sx < SQUARES; sx++) {
                     parts.push(rot ? `o${FLOOR.water};1;${rot}` : `o${FLOOR.water};1`, ...block);
                 } else if (overlay[x][z]) parts.push(overlay[x][z]!);
                 if (borderKind[x][z] && !gate && !isWater(x, z)) parts.push('f1'); // a border: only its gate gets through
-                else if (cliffAt[x][z]) parts.push('f1'); // too steep to climb
+                else if (cliffAt[x][z] || ringWall.has(x * N + z)) parts.push('f1'); // too steep to climb, or the Wyrm's Ring wall
                 if (roofed[x][z]) parts.push('f4'); // indoors: the roof hides while you stand here
                 parts.push(`u${under(x, z)}`);
                 lines.push(`0 ${lx} ${lz}: ${parts.join(' ')}`);
@@ -3545,6 +3605,13 @@ for (const c of clusters(
 // village names sit just north of each village on the world map
 const VILLAGE_NAMES = ['Hearth camp', 'Gullhaven shore', 'Thornby ruins'];
 const labels = VILLAGES.map(([vx, vz], i) => ({ x: ORIGIN_MX * 64 + C + vx, z: ORIGIN_MZ * 64 + C + vz + 10, name: VILLAGE_NAMES[i] }));
+// several things can fight you at once in the Wyrm's Ring: our block at the end of multiway.csv (one line per 8x8 zone)
+{
+    const file = 'data/src/maps/multiway.csv';
+    const old = fs.readFileSync(file, 'ascii').replace(/\r/g, '').split('\n// wenmoor\n')[0].replace(/\n+$/, '');
+    const zones = [...new Set(wenmoorMulti.map(([x, z]) => `0_${ORIGIN_MX + (x >> 6)}_${ORIGIN_MZ + (z >> 6)}_${x & 56}_${z & 56}`))];
+    fs.writeFileSync(file, old + '\n// wenmoor\n' + zones.join('\n') + '\n');
+}
 for (const l of landmarkLabels) labels.push({ x: ORIGIN_MX * 64 + l.x, z: ORIGIN_MZ * 64 + l.z, name: l.name });
 fs.writeFileSync(
     path.join(WEB_DIR, 'island.json'),
