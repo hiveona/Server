@@ -82,7 +82,7 @@ To test locally, serve `dist/web/` with any static file server, e.g. `npx serve 
 ## The island
 
 The single-player world is a generated island, not the 2004 map. `npm run worldgen -- --seed 1234`
-writes it into map squares 20-25 x 30-35 (`data/src/maps/m2*_3*.jm2`, which the original world does
+writes it into map squares 20-27 x 30-37 (`data/src/maps/m2*_3*.jm2`, which the original world does
 not use) plus `data/src/scripts/worldgen/configs/worldgen.constant`. Then `npm run build && npm run build:web`.
 Leave out `--seed` for a random one. It also writes `web/worldmap/island.png` and `island.json`, the
 world map and area names the phone HUD shows.

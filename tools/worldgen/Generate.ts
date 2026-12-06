@@ -28,6 +28,7 @@ const N = SQUARES * 64;
 const C = N / 2;
 const MAPS_DIR = 'data/src/maps';
 const CONST_FILE = 'data/src/scripts/worldgen/configs/worldgen.constant';
+const LAYOUT = 2; // 2: the 8x8 island with full-scale terrain
 const WEB_DIR = 'web/worldmap'; // the world map image and area names for the phone HUD
 
 const argSeed = process.argv.indexOf('--seed');
@@ -529,6 +530,13 @@ for (const l of [...LOBES, ...BAYS, ...HILLS]) {
     l[1] = s(l[1]);
     l[2] *= S;
     if (l.length === 4 && LOBES.concat(BAYS).includes(l)) l[3] *= S; // HILLS' last value is a height
+}
+// the lonely islet stays a footbridge away: stretched with the rest it sat 130 tiles out, so pull it back towards the island
+{
+    const PULL = 40;
+    const d = Math.hypot(LOBES[6][0], LOBES[6][1]);
+    LOBES[6][0] = Math.round(LOBES[6][0] * (1 - PULL / d));
+    LOBES[6][1] = Math.round(LOBES[6][1] * (1 - PULL / d));
 }
 
 const warpA = fbm(SEED + 51, 3, 30);
@@ -3426,6 +3434,8 @@ fs.writeFileSync(
     [
         `// written by tools/worldgen/Generate.ts (seed ${SEED})`,
         `^worldgen_seed = ${SEED}`,
+        '// bump LAYOUT when the island is reshaped: characters saved on an older layout wake at the hearth camp (login.rs2)',
+        `^worldgen_layout = ${LAYOUT}`,
         `^worldgen_spawn = ${coord(C + BRACKENFORD[0] - 4, C + BRACKENFORD[1] - 3)}`,
         `^worldgen_min = ${coord(0, 0)}`,
         `^worldgen_max = 3_${ORIGIN_MX + SQUARES - 1}_${ORIGIN_MZ + SQUARES - 1}_63_63`,

@@ -12,7 +12,7 @@ world runs in a Web Worker; there is no server. Deployed as a static site to Git
   tab bar, map button, classic layout).
 - Bots (auto-play) never buy things, use only bag + bank (or storage chests), and stop and say why when stuck.
   Offline progress exists (`src/engine/Offline.ts`): scripts keep earning while the game is closed.
-- Only map squares 20-25 x 30-35 exist. `data/src/scripts/areas/`, `quests/` and `minigames/` hold only the leftover
+- Only map squares 20-27 x 30-37 exist. `data/src/scripts/areas/`, `quests/` and `minigames/` hold only the leftover
   2004 scripts that live content still calls, plus configs other content refers to by name. Don't build on them.
   Random events are removed (only configs other content names remain in `macro events/configs`) and clue scroll
   drops are switched off (they sent players to the old map).
