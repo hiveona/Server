@@ -19,7 +19,11 @@ import zlib from 'zlib';
 // ---------------------------------------------------------------- settings
 export const ORIGIN_MX = 20; // first map square (x)
 export const ORIGIN_MZ = 30; // first map square (z)
-export const SQUARES = 6; // the island is SQUARES x SQUARES map squares
+export const SQUARES = 8; // the island is SQUARES x SQUARES map squares
+// The island's plan below is drawn for 6x6 squares and stretched to SQUARES: places move apart, while rivers, camps
+// and landmarks keep their size, so there is more land between them.
+const S = SQUARES / 6;
+const s = (v: number) => Math.round(v * S);
 const N = SQUARES * 64;
 const C = N / 2;
 const MAPS_DIR = 'data/src/maps';
@@ -512,6 +516,17 @@ const dist = (x: number, z: number) => dangerGrid[Math.max(0, Math.min(N - 1, x)
 const near = (dx: number, dz: number, [cx, cz]: P, r: number) => smoothstep(r, r * 0.4, Math.hypot(dx - cx, dz - cz));
 const FEN: P = [120, -22];
 const THORNWOOD: P = [-120, 20];
+// stretch the plan to the island's size (see S)
+for (const p of [BRACKENFORD, GULLHAVEN, THORNBY, PASS, FEN, THORNWOOD, ...CAUSEWAY, ...GREYSPINE, ...RIVERS.flatMap(r => r.pts), ...ROADS.flat()]) {
+    p[0] = s(p[0]);
+    p[1] = s(p[1]);
+}
+for (const l of [...LOBES, ...BAYS, ...HILLS]) {
+    l[0] = s(l[0]);
+    l[1] = s(l[1]);
+    l[2] *= S;
+    if (l.length === 4 && LOBES.concat(BAYS).includes(l)) l[3] *= S; // HILLS' last value is a height
+}
 
 const warpA = fbm(SEED + 51, 3, 30);
 const warpB = fbm(SEED + 53, 3, 30);
@@ -534,11 +549,11 @@ for (let x = 0; x < N; x++) {
             e = 0.04 + Math.min(land, 0.5) * 0.32 + (elevNoise(x, z) - 0.5) * 0.14;
             // the Greyspine: steep sides, rugged tops, dipping to a pass
             const rd = lineDist(dx, dz, GREYSPINE);
-            const pass = 1 - 0.55 * smoothstep(26, 4, Math.hypot(dx - PASS[0], dz - PASS[1]));
-            e += 0.7 * smoothstep(30, 6, rd) * (0.65 + elevNoise(x * 2, z * 2) * 0.6) * pass;
+            const pass = 1 - 0.55 * smoothstep(26 * S, 4 * S, Math.hypot(dx - PASS[0], dz - PASS[1]));
+            e += 0.7 * smoothstep(30 * S, 6 * S, rd) * (0.65 + elevNoise(x * 2, z * 2) * 0.6) * pass;
             for (const [cx, cz, r, h] of HILLS) e += h * smoothstep(r, 0, Math.hypot(dx - cx, dz - cz));
             // Fenmarsh sinks to just above the water
-            e = e * (1 - near(dx, dz, FEN, 56) * 0.65) + near(dx, dz, FEN, 56) * 0.03;
+            e = e * (1 - near(dx, dz, FEN, 56 * S) * 0.65) + near(dx, dz, FEN, 56 * S) * 0.03;
             e = Math.max(e, 0.005);
         }
         // keep the town flat and dry
@@ -551,7 +566,7 @@ for (let x = 0; x < N; x++) {
         const edge = Math.min(x, z, N - 1 - x, N - 1 - z);
         if (edge < 6) e = Math.min(e, -0.2);
         elev[x][z] = e;
-        moist[x][z] = Math.max(moistNoise(x, z) * 0.85 * (1 - near(dx, dz, FEN, 62)), near(dx, dz, FEN, 62) * 0.9); // swamp only in the fen
+        moist[x][z] = Math.max(moistNoise(x, z) * 0.85 * (1 - near(dx, dz, FEN, 62 * S)), near(dx, dz, FEN, 62 * S) * 0.9); // swamp only in the fen
     }
 }
 
@@ -635,6 +650,7 @@ const AREAS: { id: string; name: string; at: P; weight: number; danger: number; 
     { id: 'ash', name: 'Ash Fields', at: [84, 112], weight: 1, danger: 0.88, from: 6, border: 'ridge', obstacle: 'lava', project: 'Basalt causeway' },
     { id: 'keep', name: 'The Hollow Keep', at: [160, 142], weight: 0.9, danger: 0.97, from: 8, border: 'ridge', obstacle: 'gate', project: 'Raise the keep gate' }
 ];
+for (const a of AREAS) a.at = [s(a.at[0]), s(a.at[1])];
 const PLACES = AREAS.map(a => ({ name: a.name, at: a.at, danger: a.danger })); // the named regions (island.json places)
 const ISLET = AREAS.length; // Saltwind islet: its own area, reached by the footbridge (below)
 const AREA_NONE = -1;
@@ -1008,7 +1024,7 @@ const nearWater = (x: number, z: number, r: number, freshOnly = false) => {
 };
 type Biome = 'sea' | 'beach' | 'grass' | 'forest' | 'swamp' | 'hills' | 'mountain' | 'town';
 // Thornwood is thick forest, the farmland and the coast round Gullhaven are open
-const forestBias = (x: number, z: number) => near(x - C, z - C, THORNWOOD, 90) * 0.2 - near(x - C, z - C, [-44, -48], 40) * 0.25 - near(x - C, z - C, [-12, -102], 30) * 0.2;
+const forestBias = (x: number, z: number) => near(x - C, z - C, THORNWOOD, 90 * S) * 0.2 - near(x - C, z - C, [s(-44), s(-48)], 40 * S) * 0.25 - near(x - C, z - C, [s(-12), s(-102)], 30 * S) * 0.2;
 const forestDensity = (x: number, z: number) => smoothstep(0.47, 0.64, forestNoise(x, z) + forestBias(x, z));
 const biome = (x: number, z: number): Biome => {
     const e = elev[x][z];
@@ -1402,7 +1418,7 @@ const oldCampDraws = (v: P) => {
 
 // Stonering Hill: a ring of standing stones on the hilltop west of town
 {
-    const [hx, hz] = [-58, 24];
+    const [hx, hz] = [s(-58), s(24)];
     clearSite(hx, hz, 10);
     for (let i = 0; i < 9; i++) {
         const a = (i / 9) * Math.PI * 2;
@@ -1413,7 +1429,7 @@ const oldCampDraws = (v: P) => {
 
 // the woodcutter's lodge in Thornwood, where the west road ends
 {
-    const [lx, lz] = [-116, 10];
+    const [lx, lz] = [s(-116), s(10)];
     clearSite(lx + 3, lz + 2, 9);
     building(lx, lz, lx + 6, lz + 4, STYLE.timber, [['e', 2]]);
     prop(lx + 1, lz + 3, BLD.bed);
@@ -1430,7 +1446,7 @@ const oldCampDraws = (v: P) => {
 
 // Cragmouth: a stone hut and a forge on the far side of the pass, below the mines
 {
-    const [cx, cz] = [10, 134];
+    const [cx, cz] = [s(10), s(134)];
     clearSite(cx + 3, cz + 2, 9);
     if (dry(cx, cz) && dry(cx + 7, cz + 5)) {
         building(cx, cz, cx + 7, cz + 5, STYLE.workshop, [['w', 2]]);
@@ -1445,7 +1461,7 @@ const oldCampDraws = (v: P) => {
 
 // Fenmarsh ruins: a sunken chapel with a graveyard, where the dead walk
 {
-    const [fx, fz] = [116, -32];
+    const [fx, fz] = [s(116), s(-32)];
     clearSite(fx + 5, fz + 4, 12);
     ruin(fx, fz, fx + 9, fz + 8, LM.oldWall, 0.55, FLOOR.oldbrick);
     for (let i = 0; i < 8; i++) scatter(fx - 6 + (i % 4) * 2, fz + 1 + Math.floor(i / 4) * 3, pick(LM.graves), 1);
@@ -1455,7 +1471,7 @@ const oldCampDraws = (v: P) => {
 
 // the Hollow Keep: a broken fortress on the headland, guarded by the toughest things on Wenmoor
 {
-    const [kx, kz] = [152, 134];
+    const [kx, kz] = [s(152), s(134)];
     clearSite(kx + 8, kz + 8, 14);
     ruin(kx, kz, kx + 16, kz + 16, LM.castleWall, 0.7, FLOOR.oldbrick);
     ruin(kx + 5, kz + 5, kx + 11, kz + 11, LM.castleWall, 0.6);
@@ -1467,11 +1483,11 @@ const oldCampDraws = (v: P) => {
 // ---- more places to find, each with its name on the world map
 const landmarkLabels: { x: number; z: number; name: string }[] = [];
 const label = (dx: number, dz: number, name: string) => landmarkLabels.push({ x: C + dx, z: C + dz, name });
-label(-58, 30, 'Stonering Hill');
+label(s(-58), s(30), 'Stonering Hill');
 // each area's name on the map, at its heart (the Keep has its own label)
 for (const a of AREAS) if (a.id !== 'keep' && a.id !== 'cove') label(a.at[0], a.at[1] + 6, a.name);
-label(121, -22, 'Sunken chapel');
-label(160, 156, 'The Hollow Keep');
+label(s(121), s(-22), 'Sunken chapel');
+label(s(160), s(156), 'The Hollow Keep');
 // the nearest spot (tiles from the centre) within r where every tile of a w x l footprint is dry, free and off the roads
 const findSpot = (tx: number, tz: number, r: number, w: number, l: number, ok: (x: number, z: number) => boolean = () => true): P | null => {
     let best: P | null = null;
@@ -1502,7 +1518,7 @@ const field: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false))
 
 // the Old Watchtower: a broken stone tower on the downs between the Bracken and the fen
 {
-    const spot = findSpot(62, -64, 12, 7, 7);
+    const spot = findSpot(s(62), s(-64), 12, 7, 7);
     if (spot) {
         const [tx, tz] = spot;
         clearSite(tx + 3, tz + 3, 7);
@@ -1522,7 +1538,7 @@ const field: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false))
     for (let x = 2; x < N - 2; x++) {
         for (let z = 2; z < N - 2; z++) {
             if (coastD[x][z] !== 2 || biome(x, z) !== 'beach' || used[x][z]) continue;
-            const d = Math.hypot(x - C + 170, z - C + 50);
+            const d = Math.hypot(x - C + s(170), z - C + s(50));
             if (d < bd) {
                 bd = d;
                 best = [x, z];
@@ -1568,7 +1584,7 @@ const field: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false))
 
 // the old Cragmouth mine: a caved-in tunnel on the mountainside, its cart left on the tracks
 {
-    const spot = findSpot(-16, 124, 14, 6, 6);
+    const spot = findSpot(s(-16), s(124), 14, 6, 6);
     if (spot) {
         const [mx, mz] = spot;
         clearSite(mx + 2, mz + 2, 6);
@@ -1584,7 +1600,7 @@ const field: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false))
 
 // a hermit's hut deep in Fenmarsh
 {
-    const spot = findSpot(96, -52, 16, 6, 5, (x, z) => elev[x][z] > 0.01);
+    const spot = findSpot(s(96), s(-52), 16, 6, 5, (x, z) => elev[x][z] > 0.01);
     if (spot) {
         const [hx, hz] = spot;
         clearSite(hx + 2, hz + 2, 6);
@@ -1700,20 +1716,20 @@ findSite('market', BRACKENFORD[0] + 14, BRACKENFORD[1] - 36, 8); // where the ma
 // Magic: the runestone quarry below Stonering Hill (rune essence for plain runestones), the Frost spring, and the
 // old rune shrines further and further out. (Two more old shrines stand in the Stonering and the Hollow Keep.)
 {
-    const [qx, qz] = findSite('runestone quarry', -40, 46, 6);
+    const [qx, qz] = findSite('runestone quarry', s(-40), s(46), 6);
     sprop(qx - 2, qz - 2, LOC.essence, 0, 5, 5);
     for (const [ox, oz] of [[-5, -4], [5, 4], [-4, 5]] as P[]) sprop(qx + ox, qz + oz, LM.brokenPillar);
     poi('mine', qx, qz, 'Runestone quarry');
     const shrines: [string, number, number, P][] = [
-        ['Mind', RUNE_ALTARS.mind, 2, [-26, -22]],
-        ['Water', RUNE_ALTARS.water, 5, [22, -98]],
-        ['Earth', RUNE_ALTARS.earth, 9, [-112, -14]],
-        ['Fire', RUNE_ALTARS.fire, 14, [30, 126]],
-        ['Body', RUNE_ALTARS.body, 20, [96, -44]],
-        ['Cosmic', RUNE_ALTARS.cosmic, 27, [-84, 112]],
-        ['Chaos', RUNE_ALTARS.chaos, 35, [118, 84]],
-        ['Nature', RUNE_ALTARS.nature, 44, [-150, 46]],
-        ['Law', RUNE_ALTARS.law, 54, [70, 112]]
+        ['Mind', RUNE_ALTARS.mind, 2, [s(-26), s(-22)]],
+        ['Water', RUNE_ALTARS.water, 5, [s(22), s(-98)]],
+        ['Earth', RUNE_ALTARS.earth, 9, [s(-112), s(-14)]],
+        ['Fire', RUNE_ALTARS.fire, 14, [s(30), s(126)]],
+        ['Body', RUNE_ALTARS.body, 20, [s(96), s(-44)]],
+        ['Cosmic', RUNE_ALTARS.cosmic, 27, [s(-84), s(112)]],
+        ['Chaos', RUNE_ALTARS.chaos, 35, [s(118), s(84)]],
+        ['Nature', RUNE_ALTARS.nature, 44, [s(-150), s(46)]],
+        ['Law', RUNE_ALTARS.law, 54, [s(70), s(112)]]
     ];
     for (const [name, id, , [tx, tz]] of shrines) {
         const [ax, az] = findSite(`${name} shrine`, tx, tz, 5);
@@ -1748,16 +1764,16 @@ const vein = (dx: number, dz: number, ores: number[]) => {
         }
     }
 };
-vein(36, 52, [LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.silver, LOC.silver]); // the Bracken diggings, north of Brackenford
-vein(24, 144, [LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.silver, LOC.silver, LOC.silver, LOC.gold, LOC.gold, LOC.gold, LOC.gold, LOC.coal, LOC.coal, LOC.coal, LOC.coal]); // Cragmouth mine
-vein(140, 118, [LOC.rune, LOC.rune, LOC.rune, LOC.rune, LOC.rune, LOC.adamant, LOC.adamant, LOC.adamant, LOC.coal, LOC.coal, LOC.coal, LOC.coal]); // the Keep's black seam
+vein(s(36), s(52), [LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.silver, LOC.silver]); // the Bracken diggings, north of Brackenford
+vein(s(24), s(144), [LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.silver, LOC.silver, LOC.silver, LOC.gold, LOC.gold, LOC.gold, LOC.gold, LOC.coal, LOC.coal, LOC.coal, LOC.coal]); // Cragmouth mine
+vein(s(140), s(118), [LOC.rune, LOC.rune, LOC.rune, LOC.rune, LOC.rune, LOC.adamant, LOC.adamant, LOC.adamant, LOC.coal, LOC.coal, LOC.coal, LOC.coal]); // the Keep's black seam
 
 // Knights at Cragmouth, the wardens' camp on the way to the Keep, and dragons for their hides
-vein(-70, -40, [LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.coal, LOC.coal, LOC.coal]); // the farm quarry, between Thornby and Gullhaven
+vein(s(-70), s(-40), [LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.iron, LOC.coal, LOC.coal, LOC.coal]); // the farm quarry, between Thornby and Gullhaven
 
-settle(14, 130, NPC.knight, 4, 9);
+settle(s(14), s(130), NPC.knight, 4, 9);
 {
-    const [wx, wz] = findSite("wardens' camp", 112, 108, 5);
+    const [wx, wz] = findSite("wardens' camp", s(112), s(108), 5);
     sprop(wx, wz, LM.logpile);
     sprop(wx + 2, wz - 2, BLD.crate);
     sprop(wx - 2, wz + 2, BLD.barrel);
@@ -1765,7 +1781,7 @@ settle(14, 130, NPC.knight, 4, 9);
     for (const [ox, oz] of [[1, -3], [-2, -2]] as P[]) sfolk(wx + ox, wz + oz, NPC.champion);
     poi('quest', wx, wz, "Wardens' camp");
 }
-settle(150, 112, NPC.greenDragon, 3, 8);
+settle(s(150), s(112), NPC.greenDragon, 3, 8);
 
 // more storage chests by the mines and the fishing shore, so a full bag is never a long walk from storage
 for (const [tx, tz] of [
@@ -1773,7 +1789,7 @@ for (const [tx, tz] of [
     [-70, -32], // the farm quarry
     [26, 136], // Cragmouth mine
     [8, -108] // Gullhaven bay's east shore
-] as P[]) {
+].map(([x, z]) => [s(x), s(z)]) as P[]) {
     const at = nearFree(tx, tz);
     if (!at) continue;
     putLoc(C + at[0], C + at[1], CHEST, sint(4));
@@ -1786,9 +1802,9 @@ const TELEPORTS: Record<string, P> = {
     brackenford: [BRACKENFORD[0] - 4, BRACKENFORD[1] - 3],
     gullhaven: [GULLHAVEN[0] + 2, GULLHAVEN[1] + 1],
     thornby: [THORNBY[0] + 2, THORNBY[1] + 2],
-    cragmouth: teleAt(6, 136),
-    fenmarsh: teleAt(110, -34),
-    keep: teleAt(146, 130)
+    cragmouth: teleAt(s(6), s(136)),
+    fenmarsh: teleAt(s(110), s(-34)),
+    keep: teleAt(s(146), s(130))
 };
 
 // ---- no roads: the island is wild. The old road lines stay free of trees, like trails worn by animals, and keep their bridges over the rivers.
@@ -2163,8 +2179,9 @@ const slope: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
         }
     }
 }
+const capwoodFloor = new Map<number, number>(); // the Capwood's moss (below)
 const under = (x: number, z: number) => {
-    const camp = campFloor.get(x * N + z);
+    const camp = campFloor.get(x * N + z) ?? capwoodFloor.get(x * N + z);
     if (camp !== undefined) return camp;
     // the cove's high ground is a paler green and the dell lush; steep faces fall through to bare rock below
     if (areaOf[x][z] === COVE && !isWater(x, z) && slope[x][z] < 8 && !nearWater(x, z, 1)) {
@@ -2329,8 +2346,8 @@ const plotAt: P[] = [];
     let placed = 0;
     for (const id of ores) {
         for (let tries = 0; tries < 60; tries++) {
-            const x = C - 46 + vint(15) - 7;
-            const z = C + 30 + vint(15) - 7;
+            const x = C + s(-46) + vint(15) - 7;
+            const z = C + s(30) + vint(15) - 7;
             if (inBounds(x, z) && !isWater(x, z) && !onRoad[x]?.[z] && townDist(x, z) > TOWN_R + 4 && putLoc(x, z, id, vint(4))) {
                 placed++;
                 break;
@@ -3018,6 +3035,265 @@ for (let i = locs.length - 1; i >= 0; i--) {
     console.log(`cove: pond and stream ${pondTiles} tiles; ${clumps} tree clumps, ${patchSeeds.length} flower patches, ${rocks} boulders on steep ground, ${stacks} sea stacks, ${grove} grove trees`);
 }
 
+// ---- the Capwood: a grove in the Spore Marsh where the mushrooms grow as big as trees and houses, with room to walk
+// under the caps. Placed late, with its own random numbers, so nothing else on the island moves; the trees and small
+// scenery that stood there are cleared first. The ground is levelled (it counts as a site) and carpeted in spore moss.
+{
+    const crand = rng(SEED ^ 0xca93);
+    const MARSH = AREAS.findIndex(a => a.id === 'marsh');
+    const heart: P = [C + AREAS[MARSH].at[0], C + AREAS[MARSH].at[1]];
+    const R = 16;
+    const dryMarsh = (x: number, z: number) => inBounds(x, z) && areaOf[x][z] === MARSH && !isWater(x, z) && !borderKind[x][z] && !gateAt.has(x * N + z) && !overlay[x][z] && !campFloor.has(x * N + z);
+    // the nearest spot to the marsh's heart where the whole grove fits on dry ground
+    let at: P | null = null;
+    let bd = Infinity;
+    for (let x = heart[0] - 60; x <= heart[0] + 60; x += 2) {
+        for (let z = heart[1] - 60; z <= heart[1] + 60; z += 2) {
+            const d = Math.hypot(x - heart[0], z - heart[1]);
+            if (d >= bd) continue;
+            let ok = true;
+            for (let a = -R; a <= R && ok; a += 2) for (let b = -R; b <= R && ok; b += 2) if (Math.hypot(a, b) <= R && !dryMarsh(x + a, z + b)) ok = false;
+            if (ok && !locs.some(l => (l.id === CHEST || ORES.includes(l.id)) && Math.hypot(l.x - x, l.z - z) <= R + 2)) {
+                bd = d;
+                at = [x, z];
+            }
+        }
+    }
+    if (at) {
+        const [gx, gz] = at;
+        const small = new Set<number>([...TREES, ...Object.values(DECOR).flat(), ...Object.values(BIO)]);
+        for (let i = locs.length - 1; i >= 0; i--) if (small.has(locs[i].id) && Math.hypot(locs[i].x - gx, locs[i].z - gz) <= R + 1) locs.splice(i, 1);
+        flatSites.push({ x: gx, z: gz, r: R - 4 });
+        // nothing hostile under the caps: it is a place to look at
+        for (let i = npcs.length - 1; i >= 0; i--) if (Math.hypot(npcs[i].x - gx, npcs[i].z - gz) <= R + 10 && ![NPC.freshfish, NPC.saltfish, NPC.rarefish].includes(npcs[i].id)) npcs.splice(i, 1);
+        const taken = new Set<number>();
+        const fits = (x: number, z: number, size: number, gap: number) => {
+            for (let a = -gap; a < size + gap; a++) for (let b = -gap; b < size + gap; b++) if (!dryMarsh(x + a, z + b) || taken.has((x + a) * N + z + b)) return false;
+            return true;
+        };
+        const plant = (id: number, size: number, gap: number, r0: number, r1: number) => {
+            for (let tries = 0; tries < 80; tries++) {
+                const ang = crand() * Math.PI * 2;
+                const r = r0 + crand() * (r1 - r0);
+                const x = Math.round(gx + Math.cos(ang) * r);
+                const z = Math.round(gz + Math.sin(ang) * r);
+                if (!fits(x, z, size, gap)) continue;
+                for (let a = 0; a < size; a++) for (let b = 0; b < size; b++) { taken.add((x + a) * N + z + b); used[x + a][z + b] = true; }
+                locs.push({ x, z, id, shape: 10, angle: Math.floor(crand() * 4) });
+                return true;
+            }
+            return false;
+        };
+        const HUGE = [3466, 3467, 3468, 3469]; // wm_capwood_huge_* (biomes.loc)
+        const TALL = [3462, 3463, 3464, 3465]; // wm_capwood_tall_*
+        let n = 0;
+        for (let i = 0; i < 3; i++) if (plant(HUGE[i], 3, 4, 3, 9)) n++;
+        for (let i = 0; i < 7; i++) if (plant(TALL[(i + 3) % 4], 2, 3, 4, R - 1)) n++;
+        for (let i = 0; i < 8; i++) plant(BIO.giantMushroom, 1, 1, 3, R); // the ones you can pick spores from
+        for (let i = 0; i < 10; i++) plant(BIO.glowFungus, 1, 0, 2, R);
+        // a carpet of spore moss, ragged at the edge
+        for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) if (Math.hypot(a, b) <= R - 1 + crand() * 2 && dryMarsh(gx + a, gz + b)) capwoodFloor.set((gx + a) * N + gz + b, crand() < 0.6 ? UNDER.sporemoss : UNDER.sporemoss2);
+        label(gx - C, gz - C + 4, 'The Capwood');
+        console.log(`capwood: ${n} great mushrooms at ${gx},${gz}  ::tele 0,${ORIGIN_MX + (gx >> 6)},${ORIGIN_MZ + ((gz - 3) >> 6)},${gx & 63},${(gz - 3) & 63}`);
+    } else console.log('capwood: no room in the marsh');
+}
+
+// ---- terrain at full scale (2026-12): the heights above are the island's plan; what the map gets is twice as tall,
+// plus real landforms on top: the Greyspine as a rugged range, rolling high ground that falls away into the river
+// valleys, steeper hills and sea cliffs. Everything placed above keeps its spot; only the ground's height changes.
+// The cove (hand-shaped, with its waterfall), the camps, landmark sites, gates and the water's edge are only doubled.
+// Ground too steep to climb is blocked, as long as everything stays reachable.
+const VS = 2; // vertical scale over the plan's heights
+const finalH: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
+const cliffAt: boolean[][] = Array.from({ length: N }, () => Array(N).fill(false));
+{
+    // distance (tiles) to fresh water, for the valleys
+    const riverD: number[][] = Array.from({ length: N }, () => Array(N).fill(99));
+    const riverH: number[][] = Array.from({ length: N }, () => Array(N).fill(0)); // the nearest fresh water's level
+    const todo: P[] = [];
+    for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) if (fresh[x][z]) { riverD[x][z] = 0; riverH[x][z] = VS * freshLevel[x][z]; todo.push([x, z]); }
+    for (let i = 0; i < todo.length; i++) {
+        const [x, z] = todo[i];
+        for (const [a, b] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]] as P[]) {
+            if (inBounds(a, b) && riverD[a][b] > riverD[x][z] + 1 && riverD[x][z] < 40) {
+                riverD[a][b] = riverD[x][z] + 1;
+                riverH[a][b] = riverH[x][z];
+                todo.push([a, b]);
+            }
+        }
+    }
+    // how close to a gate (gates and their obstacles sit on level ground)
+    const gateD: number[][] = Array.from({ length: N }, () => Array(N).fill(99));
+    const gq: P[] = [];
+    for (const k of [...gateAt.keys(), ...footbridgeAt]) {
+        const x = Math.floor(k / N), z = k % N;
+        gateD[x][z] = 0;
+        gq.push([x, z]);
+    }
+    for (let i = 0; i < gq.length; i++) {
+        const [x, z] = gq[i];
+        for (const [a, b] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]] as P[]) {
+            if (inBounds(a, b) && gateD[a][b] > gateD[x][z] + 1 && gateD[x][z] < 8) {
+                gateD[a][b] = gateD[x][z] + 1;
+                gq.push([a, b]);
+            }
+        }
+    }
+    const rolling = fbm(SEED + 701, 3, 34);
+    const ridged = fbm(SEED + 703, 4, 9);
+    const crags = fbm(SEED + 705, 2, 5);
+    const base: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
+    const extraAt: number[][] = Array.from({ length: N }, () => Array(N).fill(0));
+    for (let x = 0; x < N; x++) {
+        for (let z = 0; z < N; z++) {
+            let h = height(x, z);
+            if (shoreShape(x, z)) h = Math.min(h, riverD[x][z] <= 1 ? riverH[x][z] / VS + 2 : 5); // a corner of the water's edge sits at the waterline
+            else if (x > 0 && z > 0 && x < N - 1 && z < N - 1 && areaOf[x][z] !== COVE && !nearWater(x, z, 2)) {
+                // smooth the plan's small bumps away, so the bigger landforms read cleanly
+                let sum = 0;
+                for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) sum += height(x + a, z + b);
+                h = sum / 9;
+            }
+            let extra = 0;
+            if (!isWater(x, z) && !planked(x, z) && areaOf[x][z] !== COVE) {
+                const dx = x - C;
+                const dz = z - C;
+                const cliff = coastKind(x, z) === 'cliff';
+                // where the landforms fade out: water's edge, camps, landmark sites, gates
+                let k = cliff ? smoothstep(0, 3, coastD[x][z]) : smoothstep(2, 14, coastD[x][z]);
+                k *= smoothstep(TOWN_R + 2, TOWN_R + 12, townDist(x, z));
+                k *= smoothstep(2, 7, gateD[x][z]);
+                k *= smoothstep(1, 7, riverD[x][z]); // river banks stay low; the valley sides rise behind them
+                if (campFloor.has(x * N + z)) k = 0;
+                // high ground between the rivers, so each river runs down a valley
+                const valley = 16 * smoothstep(1, 20, riverD[x][z]);
+                // broad rolling hills
+                const roll = 26 * (rolling(x, z) - 0.42);
+                // the Greyspine: a rugged range with sharp ridges and peaks, still low at the pass
+                const rd = lineDist(dx, dz, GREYSPINE);
+                const pass = 1 - 0.7 * smoothstep(28 * S, 4 * S, Math.hypot(dx - PASS[0], dz - PASS[1]));
+                const r = 1 - Math.abs(2 * ridged(x, z) - 1);
+                const range = 85 * smoothstep(34 * S, 3, rd) * pass * (0.35 + 0.65 * r * r) + 18 * smoothstep(20 * S, 2, rd) * crags(x, z) * pass;
+                // the old hills stand higher and steeper
+                let hills = 0;
+                for (const [cx, cz, rr, hh] of HILLS) hills += 70 * hh * Math.pow(smoothstep(rr * 1.1, 0, Math.hypot(dx - cx, dz - cz)), 1.6);
+                // sea cliffs: the land stands well above the waves
+                const sea = cliff ? 22 * smoothstep(0, 4, coastD[x][z]) : 0;
+                extra = k * (valley + roll + range + hills + sea);
+            }
+            base[x][z] = VS * h;
+            extraAt[x][z] = extra;
+        }
+    }
+    // landmark sites stay level: at the height the land round them got, not sunk into it
+    for (const st of flatSites) {
+        const mid = extraAt[st.x][st.z];
+        const R = Math.ceil(st.r + 8);
+        for (let x = st.x - R; x <= st.x + R; x++)
+            for (let z = st.z - R; z <= st.z + R; z++) {
+                if (!inBounds(x, z) || isWater(x, z)) continue;
+                const w = smoothstep(st.r + 8, st.r + 1, Math.hypot(x - st.x, z - st.z));
+                extraAt[x][z] = extraAt[x][z] * (1 - w) + mid * w;
+            }
+    }
+    let top = 0;
+    for (let x = 0; x < N; x++) {
+        for (let z = 0; z < N; z++) {
+            let v = base[x][z] + extraAt[x][z];
+            // river banks: a gentle rise out of the water for a few tiles, then the valley side behind
+            const rd = riverD[x][z];
+            if (rd >= 1 && rd <= 5 && !isWater(x, z) && !planked(x, z) && areaOf[x][z] !== COVE) v = Math.min(v, riverH[x][z] + [0, 3, 7, 12, 19, 28][rd]);
+            if (v > 190) v = 190 + 60 * (1 - Math.exp(-(v - 190) / 60)); // peaks round off under the map's limit (255)
+            finalH[x][z] = Math.max(1, Math.round(v));
+            top = Math.max(top, finalH[x][z]);
+        }
+    }
+
+    // ground too steep to climb is blocked: off the water, camps, borders and gates, and never in the cove
+    let cliffs = 0;
+    for (let x = 1; x < N - 1; x++) {
+        for (let z = 1; z < N - 1; z++) {
+            if (isWater(x, z) || planked(x, z) || borderKind[x][z] || gateAt.has(x * N + z) || campFloor.has(x * N + z) || areaOf[x][z] === COVE || areaOf[x][z] === AREA_NONE) continue;
+            let m = 0;
+            for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) m = Math.max(m, Math.abs(finalH[x + a][z + b] - finalH[x][z]));
+            if (m >= 26) {
+                cliffAt[x][z] = true;
+                cliffs++;
+            }
+        }
+    }
+    // ...unless that cuts something off: walk from the camp with every gate open, and wherever open ground or
+    // something to use (a loc, npc or item) can't be reached, open the cliff tiles that would let you in
+    const passable = (x: number, z: number) => {
+        if (!inBounds(x, z)) return false;
+        if (gateAt.has(x * N + z) || footbridgeAt.has(x * N + z)) return true;
+        if (isWater(x, z)) return bridgeOnMap(x, z);
+        return !borderKind[x][z];
+    };
+    const targets: P[] = [...locs, ...npcs, ...objs].filter(t => areaOf[t.x]?.[t.z] !== AREA_NONE).map(t => [t.x, t.z]);
+    const flood = (useCliffs: boolean) => {
+        const seen = new Uint8Array(N * N);
+        const sx = C + BRACKENFORD[0];
+        const sz = C + BRACKENFORD[1];
+        const q: P[] = [[sx, sz]];
+        seen[sx * N + sz] = 1;
+        for (let i = 0; i < q.length; i++) {
+            const [x, z] = q[i];
+            for (const [a, b] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]] as P[]) {
+                if (!passable(a, b) || (useCliffs && cliffAt[a][b]) || seen[a * N + b]) continue;
+                seen[a * N + b] = 1;
+                q.push([a, b]);
+            }
+        }
+        return seen;
+    };
+    // only what can be reached without any cliffs has to stay reachable
+    const before = flood(false);
+    const was = (x: number, z: number) => inBounds(x, z) && before[x * N + z] === 1;
+    let opened = 0;
+    for (let pass = 0; pass < 60; pass++) {
+        const seen = flood(true);
+        const reached = (x: number, z: number) => inBounds(x, z) && seen[x * N + z] === 1;
+        // open ground nobody can reach, and things nobody can stand next to
+        const stuck = new Set<number>();
+        for (let x = 1; x < N - 1; x++) for (let z = 1; z < N - 1; z++) if (!cliffAt[x][z] && was(x, z) && !isWater(x, z) && !reached(x, z)) stuck.add(x * N + z);
+        for (const [x, z] of targets) {
+            const around: P[] = [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]];
+            if (around.some(([a, b]) => was(a, b)) && !around.some(([a, b]) => reached(a, b))) stuck.add(x * N + z);
+        }
+        if (!stuck.size) break;
+        // open every cliff tile next to a stuck tile that also touches reached ground (or another cliff, next pass)
+        let any = 0;
+        for (const k of stuck) {
+            const x = Math.floor(k / N), z = k % N;
+            for (let a = x - 1; a <= x + 1; a++)
+                for (let b = z - 1; b <= z + 1; b++) {
+                    if (!inBounds(a, b) || !cliffAt[a][b]) continue;
+                    if ([[a + 1, b], [a - 1, b], [a, b + 1], [a, b - 1]].some(([c, d]) => reached(c, d)) || pass > 20) {
+                        cliffAt[a][b] = false;
+                        any++;
+                    }
+                }
+        }
+        // grow the stuck set's reach by one ring of cliffs if nothing touched reached ground this pass
+        if (!any) {
+            for (const k of stuck) {
+                const x = Math.floor(k / N), z = k % N;
+                for (const [a, b] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]] as P[]) if (inBounds(a, b) && cliffAt[a][b]) { cliffAt[a][b] = false; any++; }
+            }
+        }
+        opened += any;
+        if (!any) {
+            console.log(`terrain: ${stuck.size} tiles still out of reach`);
+            break;
+        }
+    }
+    console.log(`terrain: heights up to h${top}; ${cliffs - opened} cliff tiles blocked (${opened} opened to keep everything reachable)`);
+}
+// a level-1 tile's height is counted from the ground under it: rescale it so bridges keep their absolute height
+const scaleUpper = (x: number, z: number, data: string) =>
+    data.replace(/^h(\d+)/, (_, n) => `h${Math.max(0, Math.round(VS * (groundH(x, z) + Number(n)) - finalH[x][z]))}`);
+
 for (let sx = 0; sx < SQUARES; sx++) {
     for (let sz = 0; sz < SQUARES; sz++) {
         const lines: string[] = ['==== MAP ===='];
@@ -3025,7 +3301,7 @@ for (let sx = 0; sx < SQUARES; sx++) {
             for (let lz = 0; lz < 64; lz++) {
                 const x = sx * 64 + lx;
                 const z = sz * 64 + lz;
-                const parts = [`h${height(x, z)}`];
+                const parts = [`h${finalH[x][z]}`];
                 const corner = shoreShape(x, z);
                 // the footbridge's water isn't marked blocked, so the game client will walk it once it's built;
                 // until then the world blocks it (Island.ts)
@@ -3035,10 +3311,10 @@ for (let sx = 0; sx < SQUARES; sx++) {
                 else if (isWater(x, z)) parts.push(`o${FLOOR.water}`, ...block);
                 else if (corner) {
                     const rot = DIAGONAL[corner];
-                    parts[0] = `h${Math.min(height(x, z), 5)}`;
                     parts.push(rot ? `o${FLOOR.water};1;${rot}` : `o${FLOOR.water};1`, ...block);
                 } else if (overlay[x][z]) parts.push(overlay[x][z]!);
                 if (borderKind[x][z] && !gate && !isWater(x, z)) parts.push('f1'); // a border: only its gate gets through
+                else if (cliffAt[x][z]) parts.push('f1'); // too steep to climb
                 if (roofed[x][z]) parts.push('f4'); // indoors: the roof hides while you stand here
                 parts.push(`u${under(x, z)}`);
                 lines.push(`0 ${lx} ${lz}: ${parts.join(' ')}`);
@@ -3047,7 +3323,7 @@ for (let sx = 0; sx < SQUARES; sx++) {
         for (let lx = 0; lx < 64; lx++)
             for (let lz = 0; lz < 64; lz++) {
                 const bridge = upper.get((sx * 64 + lx) * N + sz * 64 + lz);
-                if (bridge) lines.push(`1 ${lx} ${lz}: ${bridge}`);
+                if (bridge) lines.push(`1 ${lx} ${lz}: ${scaleUpper(sx * 64 + lx, sz * 64 + lz, bridge)}`);
                 else if (roofSpace[sx * 64 + lx][sz * 64 + lz]) lines.push(`1 ${lx} ${lz}: f16`);
             }
         const inSquare = (p: { x: number; z: number }) => p.x >= sx * 64 && p.x < sx * 64 + 64 && p.z >= sz * 64 && p.z < sz * 64 + 64;

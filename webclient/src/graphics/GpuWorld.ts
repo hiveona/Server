@@ -66,6 +66,8 @@ uniform vec3 u_sun;     // towards the sun
 uniform float u_skyTime;
 uniform float u_skyNight;
 uniform float u_skyDusk;
+uniform float u_edgeUp; // how far below level the sea at the edge of the drawn area is seen (negative)
+uniform vec4 u_moodHaze; // the area's haze colour, and how much of it
 float skyHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float skyNoise(vec2 p) {
     vec2 i = floor(p);
@@ -77,18 +79,31 @@ vec3 skyNightDusk(vec3 c, float up) {
     c = mix(c, c * vec3(0.22, 0.28, 0.48), u_skyNight);
     return c + u_skyDusk * vec3(0.25, 0.08, -0.08) * (1.0 - smoothstep(0.0, 0.5, up));
 }
+// far-off islands and mountains on the horizon: soft blue-grey shapes in some directions, so the sea doesn't end in nothing
+float farLand(vec3 dir) {
+    float az = atan(dir.z, dir.x);
+    float m = smoothstep(0.4, 0.58, skyNoise(vec2(az * 3.2 + 7.0, 1.3)));
+    float peak = skyNoise(vec2(az * 14.0, 4.0)) * 0.6 + skyNoise(vec2(az * 40.0, 9.0)) * 0.4;
+    return m * (0.012 + 0.07 * peak * peak);
+}
 // the hazy horizon in this direction, with the sun's glow: what far-off ground fades into
 vec3 skyHaze(vec3 dir) {
     float up = clamp(-dir.y, 0.0, 0.12);
     vec3 col = mix(vec3(0.80, 0.86, 0.91), vec3(0.62, 0.75, 0.9), up / 0.12);
     float s = max(dot(normalize(vec3(dir.x, -up, dir.z)), u_sun), 0.0);
     col += vec3(0.16, 0.11, 0.03) * pow(s, 6.0);
+    col = mix(col, u_moodHaze.rgb, u_moodHaze.a);
+    // the camera never looks above level, so far islands stand on the sea just past the edge of the drawn area
+    float d = -dir.y - u_edgeUp;
+    float land = farLand(dir);
+    if (d > 0.0 && d < land) col = mix(col, vec3(0.52, 0.6, 0.68), 0.4 + 0.2 * smoothstep(0.0, 0.05, land));
     return skyNightDusk(col, up);
 }
 vec3 sky(vec3 dir) {
     float up = -dir.y;
     if (up <= 0.0) return skyHaze(dir);
     vec3 col = mix(vec3(0.80, 0.86, 0.91), vec3(0.32, 0.55, 0.86), pow(min(up, 1.0), 0.55));
+    col = mix(col, u_moodHaze.rgb, u_moodHaze.a * (1.0 - 0.6 * smoothstep(0.0, 0.5, up)));
     float s = max(dot(dir, u_sun), 0.0);
     col += vec3(0.16, 0.11, 0.03) * pow(s, 6.0) + vec3(1.0, 0.92, 0.75) * (pow(s, 900.0) * 2.0 + pow(s, 60.0) * 0.25);
     // big soft clouds drifting slowly
@@ -219,6 +234,7 @@ uniform float u_pass;
 uniform float u_look;      // 0 classic, 1 modern light, 2 modern terrain
 uniform sampler2DShadow u_shadow;
 uniform float u_haze;      // distance where far ground is mostly haze
+uniform vec3 u_moodTint;   // the area's light colour
 ${SKY}
 out vec4 o_col;
 
@@ -343,13 +359,15 @@ void main() {
             float l = dot(v_col.rgb, vec3(0.299, 0.587, 0.114));
             float band = 0.8 + 0.4 * skyNoise(vec2((v_tile.x + v_tile.y) * 0.25, v_y / 40.0));
             vec3 rock = vec3(0.4, 0.37, 0.33) * band * clamp(l / 0.4, 0.6, 1.25);
-            c = mix(c, rock, smoothstep(0.0, 1.0, steep));
+            // a crisp, slightly ragged edge where grass gives way to rock (a soft blend looked like a smear)
+            float edge = steep + (skyNoise(v_tile * 2.3) - 0.5) * 0.3;
+            c = mix(c, rock, smoothstep(0.3, 0.42, edge));
         }
     }
     if (u_look > 0.5) {
         // sun shadows, a little blue from the sky; lit ground a touch warmer
         float sh = sunShadow();
-        c *= mix(vec3(1.04, 1.02, 0.97), vec3(0.6, 0.66, 0.8), sh);
+        c *= mix(vec3(1.04, 1.02, 0.97), vec3(0.6, 0.66, 0.8), sh) * u_moodTint;
     }
     c = grade(c, u_grade);
     float lum = dot(c, vec3(0.299, 0.587, 0.114));
@@ -1316,7 +1334,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_pass', 'u_lx', 'u_ly', 'u_lz', 'u_lc', 'u_lr', 'u_look', 'u_shadow', 'u_haze', 'u_sun', 'u_skyTime', 'u_skyNight', 'u_skyDusk', 'u_sway', 'u_tilt']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_pass', 'u_lx', 'u_ly', 'u_lz', 'u_lc', 'u_lr', 'u_look', 'u_shadow', 'u_haze', 'u_sun', 'u_skyTime', 'u_skyNight', 'u_skyDusk', 'u_sway', 'u_tilt', 'u_edgeUp', 'u_moodHaze', 'u_moodTint']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
         if (TERRAIN_LOOK > 0) {
@@ -1328,7 +1346,7 @@ export default class GpuWorld {
                 throw new Error(gl.getProgramInfoLog(sp) ?? 'link');
             }
             this.skyProg = sp;
-            for (const name of ['u_cam', 'u_proj', 'u_sun', 'u_skyTime', 'u_skyNight', 'u_skyDusk']) {
+            for (const name of ['u_cam', 'u_proj', 'u_sun', 'u_skyTime', 'u_skyNight', 'u_skyDusk', 'u_edgeUp', 'u_moodHaze']) {
                 this.skyU[name] = gl.getUniformLocation(sp, name);
             }
             this.skyVao = gl.createVertexArray()!;
@@ -1356,6 +1374,16 @@ export default class GpuWorld {
             gl.drawBuffers([gl.NONE]);
             gl.readBuffer(gl.NONE);
             gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+    }
+
+    // the area's mood (web/hud.js): light colour (3), haze colour (3), how much haze colour, haze thickness
+    private static mood: Float32Array = new Float32Array([1, 1, 1, 0.8, 0.86, 0.91, 0, 1]);
+    private static moodTarget: Float32Array = new Float32Array([1, 1, 1, 0.8, 0.86, 0.91, 0, 1]);
+
+    static setMood(m: number[]): void {
+        if (m.length === 8) {
+            this.moodTarget.set(m);
         }
     }
 
@@ -1505,7 +1533,16 @@ export default class GpuWorld {
         gl.uniform1f(u.u_skyTime, skyTime);
         gl.uniform1f(u.u_skyNight, night);
         gl.uniform1f(u.u_skyDusk, dusk);
-        gl.uniform1f(u.u_haze, fogEnd);
+        // the area's mood eases in as you walk between areas
+        const mood: Float32Array = this.mood;
+        for (let i: number = 0; i < 8; i++) {
+            mood[i] += (this.moodTarget[i] - mood[i]) * 0.03;
+        }
+        gl.uniform1f(u.u_haze, fogEnd / mood[7]);
+        gl.uniform3f(u.u_moodTint, mood[0], mood[1], mood[2]);
+        gl.uniform4f(u.u_moodHaze, mood[3], mood[4], mood[5], mood[6]);
+        const edgeUp: number = -Math.max(64, this.seaLevel - this.eyeY) / fogEnd;
+        gl.uniform1f(u.u_edgeUp, edgeUp);
 
         if (this.terrainCount > 0) {
             if (!this.terrainEntry) {
@@ -1535,6 +1572,8 @@ export default class GpuWorld {
             gl.uniform1f(su.u_skyTime, skyTime);
             gl.uniform1f(su.u_skyNight, night);
             gl.uniform1f(su.u_skyDusk, dusk);
+            gl.uniform1f(su.u_edgeUp, edgeUp);
+            gl.uniform4f(su.u_moodHaze, mood[3], mood[4], mood[5], mood[6]);
             gl.bindVertexArray(this.skyVao);
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             gl.enable(gl.DEPTH_TEST);

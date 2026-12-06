@@ -137,7 +137,7 @@ function walk(dir: string): string[] {
 // The 2004 world is about 450 squares and 6,000 NPCs; the island is 36 squares and ~300 NPCs, so
 // the world thread has ~20x less to simulate and the download is smaller.
 // WEB_ISLAND_ONLY=false keeps the whole 2004 world.
-const ISLAND = { x: 20, z: 30, size: 6 };
+const ISLAND = { x: 20, z: 30, size: 8 };
 const ISLAND_ONLY = process.env.WEB_ISLAND_ONLY !== 'false';
 const keepFile = (file: string) => {
     if (!ISLAND_ONLY) return true;

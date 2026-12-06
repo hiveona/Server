@@ -36,10 +36,6 @@ export default class World {
     static levelBuilt: number = 0;
     static fullbright: boolean = false;
 
-    // custom: the island's hills are drawn twice as tall as the map stores them (the map's height byte can't hold more).
-    // Only the client uses heights, so this is purely visual. Locs fitted to a slope (wm_waterfall) are scaled to match.
-    static heightScale: number = 2;
-
     static perlin(x: number, z: number): number {
         let value: number = this.perlinScale(x + 45365, z + 91923, 4) + ((this.perlinScale(x + 10294, z + 37821, 2) - 128) >> 1) + ((this.perlinScale(x, z, 1) - 128) >> 2) - 128;
         value = ((value * 0.3) | 0) + 35;
@@ -849,7 +845,7 @@ export default class World {
                             opcode = buf.g1();
                             if (opcode === 0) {
                                 if (level === 0) {
-                                    this.levelHeightmap[0][stx][stz] = Math.round(-World.perlin(stx + originX + 932731, stz + 556238 + originZ) * 8 * World.heightScale);
+                                    this.levelHeightmap[0][stx][stz] = -World.perlin(stx + originX + 932731, stz + 556238 + originZ) * 8;
                                 } else {
                                     this.levelHeightmap[level][stx][stz] = this.levelHeightmap[level - 1][stx][stz] - 240;
                                 }
@@ -862,7 +858,7 @@ export default class World {
                                     height = 0;
                                 }
                                 if (level === 0) {
-                                    this.levelHeightmap[0][stx][stz] = Math.round(-height * 8 * World.heightScale);
+                                    this.levelHeightmap[0][stx][stz] = -height * 8;
                                 } else {
                                     this.levelHeightmap[level][stx][stz] = this.levelHeightmap[level - 1][stx][stz] - height * 8;
                                 }
