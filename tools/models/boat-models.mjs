@@ -1,26 +1,57 @@
 // The test sailing boat: a small clinker dinghy with one mast, a boom and a triangular sail. Two models:
 //   model_boat        sailing: the sail set. The client (webclient/src/client/Boat.ts) swings the boom and the sail
-//                     round the mast and bellies the sail out with the wind, so their faces use colours nothing else
-//                     on the boat uses (SAIL, SAIL2, BOOM): that is how it finds those vertices.
+//                     round the mast, bellies the sail out with the wind and swings the tiller, so those faces use
+//                     colours (or the sailcloth texture) nothing else on the boat uses: that is how it finds them.
+// The hull is planked and the sail is sailcloth: our own textures from boat-textures.mjs.
 //   model_boat_moored the same hull with the sail furled along the boom (the wm_boat loc)
 // Water level is y = 0, y is negative upwards, 128 units to a tile, the bow points +z. Built at half size, then
 // scaled by SCALE: a dinghy about three tiles long that a character fits in. Usage:
 //   node tools/models/boat-models.mjs data/src/models/loc
-import fs from 'fs';
-import { hsl, Mesh, encode } from './model-lib.mjs';
+import { hsl, Mesh } from './model-lib.mjs';
+import { writeOb2 } from './ob2.mjs';
 
 const out = process.argv[2];
 export const SCALE = 2; // the client's constants in webclient/src/client/Boat.ts are the scaled ones
 
-const HULL = [hsl(112, 74, 46), hsl(98, 64, 40)]; // outside planks, two shades so the strakes read
 const INSIDE = hsl(150, 106, 66);
-const FLOOR = hsl(136, 94, 58);
 const RIM = hsl(84, 58, 36);
 const MAST = hsl(126, 90, 56);
 export const BOOM = hsl(122, 88, 54);
-export const SAIL = hsl(226, 214, 184);
-export const SAIL2 = hsl(208, 194, 162);
+const SAIL = hsl(226, 214, 184);
+const SAIL2 = hsl(208, 194, 162);
 const ROPE = hsl(178, 150, 98);
+export const TILLER = hsl(132, 98, 60); // the client swings the tiller as the boat turns, so its colour is its own too
+// our own textures (boat-textures.mjs, texture.pack)
+export const PLANKS = 53;
+export const SAILCLOTH = 54;
+
+// model-lib's Mesh plus textured faces: a texture mapping is three extra vertices, P the texture's top-left corner,
+// P->M along u and P->N along v; a texture repeats every 64 units here (128 once scaled)
+class BoatMesh extends Mesh {
+    constructor() {
+        super();
+        this.T = [];
+    }
+    mapping(P, du, dv) {
+        this.T.push([this.v(P), this.v(P.map((c, k) => c + du[k])), this.v(P.map((c, k) => c + dv[k]))]);
+        return this.T.length - 1;
+    }
+    // a textured, flat-shaded face
+    ttri(a, b, c, tex, map, out) {
+        this.tri(a, b, c, tex, 1, out);
+        this.F[this.F.length - 1][4] = 3 | (map << 2);
+    }
+    two(a, b, c, col, map = -1) {
+        const info = map < 0 ? 1 : 3 | (map << 2);
+        this.F.push([a, b, c, col, info]);
+        this.F.push([a, c, b, col, info]);
+    }
+    save(file) {
+        const tex = [];
+        for (const t of this.T) for (const i of t) tex.push(i >> 8, i & 255);
+        writeOb2(file, { V: this.V, F: this.F.map(f => f.slice(0, 4)), FI: this.F.map(f => f[4]), FP: null, FL: null, VL: null, FA: null, pri: 0, tex: Buffer.from(tex) });
+    }
+}
 
 // a box from [x0, y0, z0] to [x1, y1, z1], faces wound outwards
 function box(m, [x0, y0, z0], [x1, y1, z1], col, top = col) {
@@ -63,34 +94,36 @@ function hull(m) {
         [w, top, z]
     ];
     const outer = STATIONS.map(s => ring(s).map(p => m.v(p)));
+    const side = [m.mapping([-40, -46, -96], [0, 0, 64], [0, 64, 0]), m.mapping([40, -46, -96], [0, 0, 64], [0, 64, 0])];
+    const floor = m.mapping([-40, -8, -96], [0, 0, 64], [64, 0, 0]);
+    const stern = m.mapping([-32, -32, -96], [64, 0, 0], [0, 64, 0]);
     for (let i = 0; i < outer.length - 1; i++) {
         const zc = (STATIONS[i][0] + STATIONS[i + 1][0]) / 2;
         for (let k = 0; k < 4; k++) {
             const a = outer[i][k], b = outer[i][k + 1], c = outer[i + 1][k + 1], d = outer[i + 1][k];
             const mid = [0, 1, 2].map(j => (m.V[a][j] + m.V[b][j] + m.V[c][j] + m.V[d][j]) / 4);
             const o = [mid[0], mid[1] - (-10), 0]; // away from the boat's middle line, a bit above the keel
-            const col = HULL[k === 0 || k === 3 ? 0 : 1];
-            m.tri(a, b, c, col, 1, o);
-            m.tri(a, c, d, col, 1, o);
+            m.ttri(a, b, c, PLANKS, side[k < 2 ? 0 : 1], o);
+            m.ttri(a, c, d, PLANKS, side[k < 2 ? 0 : 1], o);
             void zc;
         }
     }
     // the inside: the same sides seen from within, down to the floorboards
     const inner = STATIONS.map(([z, w, top]) => [m.v([-w + 3, top + 1, z]), m.v([-w * 0.8, -8, z]), m.v([w * 0.8, -8, z]), m.v([w - 3, top + 1, z])]);
     for (let i = 0; i < inner.length - 1; i++) {
-        for (const [k0, k1, side] of [
+        for (const [k0, k1, sd] of [
             [0, 1, -1],
             [2, 3, 1]
         ]) {
             const a = inner[i][k0], b = inner[i][k1], c = inner[i + 1][k1], d = inner[i + 1][k0];
-            const o = [-side, 0, 0]; // facing in
-            m.tri(a, b, c, INSIDE, 1, o);
-            m.tri(a, c, d, INSIDE, 1, o);
+            const o = [-sd, 0, 0]; // facing in
+            m.ttri(a, b, c, PLANKS, side[sd < 0 ? 0 : 1], o);
+            m.ttri(a, c, d, PLANKS, side[sd < 0 ? 0 : 1], o);
         }
         // floorboards
         const a = inner[i][1], b = inner[i][2], c = inner[i + 1][2], d = inner[i + 1][1];
-        m.tri(a, b, c, FLOOR, 1, [0, -1, 0]);
-        m.tri(a, c, d, FLOOR, 1, [0, -1, 0]);
+        m.ttri(a, b, c, PLANKS, floor, [0, -1, 0]);
+        m.ttri(a, c, d, PLANKS, floor, [0, -1, 0]);
     }
     // the gunwale: a dark rim joining the outside to the inside
     for (let i = 0; i < STATIONS.length - 1; i++) {
@@ -106,11 +139,12 @@ function hull(m) {
     // the transom: a flat board across the stern
     const t = outer[0];
     const tc = m.v([0, -10, STATIONS[0][0]]);
-    for (let k = 0; k < 4; k++) m.tri(tc, t[k], t[k + 1], HULL[0], 1, [0, 0, -1]);
+    for (let k = 0; k < 4; k++) m.ttri(tc, t[k], t[k + 1], PLANKS, stern, [0, 0, -1]);
     m.tri(tc, t[4], t[0], RIM, 1, [0, 0, -1]);
-    // a seat across the middle, and the tiller over the stern
+    // a seat across the middle, and the tiller and rudder at the stern
     box(m, [-37, -24, -18], [37, -19, 2], RIM, INSIDE);
-    box(m, [-3, -36, -128], [3, -31, -84], MAST);
+    box(m, [-3, -36, -100], [3, -31, -50], TILLER);
+    box(m, [-2, -36, -106], [2, 18, -97], TILLER); // the rudder, hung on the transom
 }
 
 const MAST_Z = 36;
@@ -131,6 +165,7 @@ function boom(m, col = BOOM) {
 // the sail: a triangle from the masthead to the boom's end, as a small grid so it can belly out
 function sail(m) {
     const N = 5;
+    const map = m.mapping([0, BOOM_Y, MAST_Z], [0, 0, -64], [0, -64, 0]);
     const id = [];
     for (let i = 0; i <= N; i++) {
         id.push([]);
@@ -143,9 +178,8 @@ function sail(m) {
     }
     for (let i = 0; i < N; i++) {
         for (let j = 0; j < N - i; j++) {
-            const col = i % 2 ? SAIL2 : SAIL;
-            m.two(id[i][j], id[i][j + 1], id[i + 1][j], col);
-            if (j < N - i - 1) m.two(id[i][j + 1], id[i + 1][j + 1], id[i + 1][j], col);
+            m.two(id[i][j], id[i][j + 1], id[i + 1][j], SAILCLOTH, map);
+            if (j < N - i - 1) m.two(id[i][j + 1], id[i + 1][j + 1], id[i + 1][j], SAILCLOTH, map);
         }
     }
 }
@@ -176,11 +210,11 @@ const models = {
 
 if (out) {
     for (const [name, make] of Object.entries(models)) {
-        const m = new Mesh();
+        const m = new BoatMesh();
         make(m);
         m.V = m.V.map(p => p.map(c => Math.round(c * SCALE)));
-        fs.writeFileSync(`${out}/model_${name}.ob2`, encode(m));
+        m.save(`${out}/model_${name}.ob2`);
         console.log(`model_${name}: ${m.V.length} vertices, ${m.F.length} faces`);
     }
-    console.log(`sail colours: SAIL ${SAIL} SAIL2 ${SAIL2} BOOM ${BOOM}`);
+    console.log(`swinging parts: sail texture ${SAILCLOTH}, BOOM ${BOOM}, TILLER ${TILLER}`);
 }

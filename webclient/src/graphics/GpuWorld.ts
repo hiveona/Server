@@ -39,7 +39,7 @@ type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: numbe
 
 const WATER = 1; // the water texture (texture.pack); tiles drawn with it get the animated water below
 const SPOTS = 16; // fishing spots the water shader can show at once
-const WAKE = 48; // wake dots behind the sailing boat (client/Boat.ts): two per spot the stern passed
+const WAKE = 80; // wake dots behind the sailing boat (client/Boat.ts, WAKE_SPOTS): two per spot the boat passed
 const NEAR = 50;
 const DETAIL_TILES = 4; // the ground detail texture repeats every 4 tiles
 const GROUND = -2; // texture layer marking smooth ground, which gets the detail texture

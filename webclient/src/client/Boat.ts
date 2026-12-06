@@ -15,7 +15,10 @@ import Model from '#/graphics/Model.js';
 // Positions are absolute: x east, z north, 128 units a tile. Heading 0 is north, PI/2 east.
 
 export const BOAT_MODEL = 3770; // model_boat (tools/models/boat-models.mjs)
-const SAIL_COLOURS = [7654, 7516, 5548]; // the sail's two cloths and the boom: these swing round the mast
+const SAILCLOTH = 54; // the sail's texture (boat-textures.mjs); its faces, and the boom's, swing round the mast
+const BOOM_COLOUR = 5548;
+const TILLER_COLOUR = 5552; // the tiller and rudder swing as the boat turns
+const RUDDER_Z = -200; // the rudder post, on the transom
 // the model's measurements (boat-models.mjs, after its SCALE of 2)
 const MAST_Z = 72;
 const BOOM_Y = -210;
@@ -29,6 +32,7 @@ const CLOSE = 0.82; // how close to the wind it sails, radians (47 degrees)
 const NO_GO = 0.72; // a course closer to the wind than this needs tacking
 const CLEAR = 0.55; // the boat's middle stays this far (tiles) from land
 const DECEL = 0.02;
+export const WAKE_SPOTS = 40; // spots the stern (and the bow, at speed) passed, for the wake
 const ACCEL = 0.03;
 
 export type WaterField = { data: Float32Array; w: number; h: number; baseX: number; baseZ: number };
@@ -63,7 +67,9 @@ export default class Boat {
     boom: number = 0; // signed boom angle, + out to starboard
     fill: number = 0; // 0 slack .. 1 full
     heel: number = 0;
-    wake: Float32Array = new Float32Array(24 * 5); // x, z (absolute tiles), birth time (s), strength, heading
+    wake: Float32Array = new Float32Array(WAKE_SPOTS * 5); // x, z (absolute tiles), birth time (s), strength, heading
+    private tiller: number = 0;
+    private turn: number = 0;
     wakeNext: number = 0;
     private wakeDist: number = 0;
 
@@ -77,7 +83,7 @@ export default class Boat {
     private baseX: Int32Array = new Int32Array(0);
     private baseY: Int32Array = new Int32Array(0);
     private baseZ: Int32Array = new Int32Array(0);
-    private sailVert: Uint8Array = new Uint8Array(0);
+    private sailVert: Uint8Array = new Uint8Array(0); // 1 = sail or boom, 2 = tiller and rudder
     private colours: Int32Array | null = null;
 
     // ---- wind: blows from the south-west and slowly veers (minutes), the same for everyone at the same time
@@ -110,6 +116,8 @@ export default class Boat {
 
     board(tileX: number, tileZ: number, angle: number): void {
         this.active = true;
+        this.leadX = this.leadZ = this.tiller = this.turn = 0;
+        Boat.buzz(20);
         this.x = (tileX << 7) + 64;
         this.z = (tileZ << 7) + 64;
         this.heading = (angle & 3) * (Math.PI / 2);
@@ -276,6 +284,13 @@ export default class Boat {
     // A tap on scene tile (lx, lz). walkable(lx, lz) says whether a character can stand there.
     tap(f: WaterField, lx: number, lz: number, walkable: (lx: number, lz: number) => boolean): boolean {
         if (!this.active || this.waitingToLand) return false;
+        // a tap on the boat itself: drop the sail and drift
+        if (Math.hypot(((lx + f.baseX) << 7) + 64 - this.x, ((lz + f.baseZ) << 7) + 64 - this.z) < 150) {
+            this.course = [];
+            this.path = [];
+            this.landing = null;
+            return true;
+        }
         const start = this.startTile(f);
         if (!start) return false;
         const { dist, from } = this.flood(f, start[0], start[1]);
@@ -394,6 +409,7 @@ export default class Boat {
                 this.course = [];
                 this.path = [];
                 if (this.landing) {
+                    Boat.buzz(25);
                     this.waitingToLand = true;
                     this.send?.({ type: 'land', x: this.landing.landX, z: this.landing.landZ, bx: this.landing.dockX >> 7, bz: this.landing.dockZ >> 7, angle: Math.round(wrap(this.landing.heading) / (Math.PI / 2)) & 3 });
                 }
@@ -409,6 +425,7 @@ export default class Boat {
                     if (this.tackCycles > 120 && (rel * this.tack < -lane || ahead < 0.7)) {
                         this.tack = -this.tack;
                         this.tackCycles = 0;
+                        Boat.buzz(15);
                     }
                     wantHeading = wind + this.tack * CLOSE;
                 } else {
@@ -433,10 +450,14 @@ export default class Boat {
         // steer in an arc: a boat turns faster when it's moving
         const err = wrap(wantHeading - this.heading);
         const maxTurn = 0.016 + 0.0028 * this.speed;
-        this.heading = wrap(this.heading + clamp(err * 0.06, -maxTurn, maxTurn));
+        const turn = clamp(err * 0.06, -maxTurn, maxTurn);
+        this.heading = wrap(this.heading + turn);
+        this.turn += (turn - this.turn) * 0.1;
+        this.tiller += (clamp(this.turn * 25, -0.6, 0.6) - this.tiller) * 0.08; // pushed away from the turn
         // speed up gently, coast down slowly
         this.speed += wantSpeed > this.speed ? Math.min(wantSpeed - this.speed, ACCEL) : -Math.min(this.speed - wantSpeed, DECEL);
         // move, sliding along the shore rather than onto it
+        this.updateLead();
         if (this.speed > 0.01) {
             const vx = Math.sin(this.heading) * this.speed;
             const vz = Math.cos(this.heading) * this.speed;
@@ -465,17 +486,10 @@ export default class Boat {
                 this.z = bz;
             }
         }
-        if (this.speed > 1) {
-            if (this.wakeDist > 28) {
-                this.wakeDist = 0;
-                const w = this.wakeNext * 5;
-                this.wake[w] = (this.x - Math.sin(this.heading) * 190) / 128;
-                this.wake[w + 1] = (this.z - Math.cos(this.heading) * 190) / 128;
-                this.wake[w + 2] = performance.now() / 1000;
-                this.wake[w + 3] = clamp(0.4 + this.speed / MAX_SPEED, 0.4, 1);
-                this.wake[w + 4] = this.heading;
-                this.wakeNext = (this.wakeNext + 1) % 24;
-            }
+        if (this.speed > 1 && this.wakeDist > 28) {
+            this.wakeDist = 0;
+            this.addWake(-190, clamp(0.4 + this.speed / MAX_SPEED, 0.4, 1));
+            if (this.speed > 3) this.addWake(170, 0.25 + (this.speed - 3) / MAX_SPEED); // spray off the bow
         }
         // the sail: out on the downwind side, further the further off the wind; full unless pointing into it
         const off = wrap(this.heading - wind); // + : the wind comes over the port side
@@ -495,7 +509,31 @@ export default class Boat {
         }
     }
 
+    // a spot for the wake, 'at' units ahead of the boat's middle
+    private addWake(at: number, strength: number): void {
+        const w = this.wakeNext * 5;
+        this.wake[w] = (this.x + Math.sin(this.heading) * at) / 128;
+        this.wake[w + 1] = (this.z + Math.cos(this.heading) * at) / 128;
+        this.wake[w + 2] = performance.now() / 1000;
+        this.wake[w + 3] = strength;
+        this.wake[w + 4] = this.heading;
+        this.wakeNext = (this.wakeNext + 1) % WAKE_SPOTS;
+    }
+
+    private static buzz(ms: number): void {
+        if (typeof navigator !== 'undefined') navigator.vibrate?.(ms);
+    }
+
     // ---- the model, posed for this frame
+
+    // where the camera looks, ahead of the boat by how fast it's going
+    leadX: number = 0;
+    leadZ: number = 0;
+    updateLead(): void {
+        const k = this.speed * 40;
+        this.leadX += (Math.sin(this.heading) * k - this.leadX) * 0.02;
+        this.leadZ += (Math.cos(this.heading) * k - this.leadZ) * 0.02;
+    }
 
     yaw(): number {
         return Math.round((this.heading / TAU) * 2048) & 2047;
@@ -512,10 +550,21 @@ export default class Boat {
                 this.sailVert = new Uint8Array(m.vertexCount);
                 this.colours = m.faceColor ? Int32Array.from(m.faceColor) : null;
                 for (let f = 0; f < m.faceCount; f++) {
-                    if (m.faceColor && SAIL_COLOURS.includes(m.faceColor[f])) {
-                        this.sailVert[m.faceVertexA[f]] = 1;
-                        this.sailVert[m.faceVertexB[f]] = 1;
-                        this.sailVert[m.faceVertexC[f]] = 1;
+                    const colour = m.faceColor ? m.faceColor[f] : -1;
+                    const info = m.faceInfo ? m.faceInfo[f] : 0;
+                    const sail = ((info & 2) !== 0 && colour === SAILCLOTH) || ((info & 2) === 0 && colour === BOOM_COLOUR);
+                    const tiller = (info & 2) === 0 && colour === TILLER_COLOUR;
+                    if (!sail && !tiller) continue;
+                    const mark = sail ? 1 : 2;
+                    this.sailVert[m.faceVertexA[f]] = mark;
+                    this.sailVert[m.faceVertexB[f]] = mark;
+                    this.sailVert[m.faceVertexC[f]] = mark;
+                    if (sail && (info & 2) !== 0) {
+                        // the sailcloth's texture mapping moves with it
+                        const t = info >> 2;
+                        this.sailVert[m.texturedVertexA[t]] = 1;
+                        this.sailVert[m.texturedVertexB[t]] = 1;
+                        this.sailVert[m.texturedVertexC[t]] = 1;
                     }
                 }
                 m.pickable = false;
@@ -530,7 +579,9 @@ export default class Boat {
         const cosB = Math.cos(Math.abs(boom));
         const s = boom >= 0 ? 1 : -1;
         const luff = this.fill < 0.5 ? (0.5 - this.fill) * 2 : 0;
-        const roll = this.heel + Math.sin(t * 1.3) * 0.012;
+        const roll = this.heel + clamp(this.turn * 6, -0.05, 0.05) + Math.sin(t * 1.3) * 0.012; // and leans into turns
+        const sinT = Math.sin(this.tiller);
+        const cosT = Math.cos(this.tiller);
         const pitch = Math.sin(t * 1.7 + 0.6) * 0.018;
         const sr = Math.sin(roll);
         const cr = Math.cos(roll);
@@ -540,7 +591,13 @@ export default class Boat {
             let x = this.baseX[v];
             const y = this.baseY[v];
             let z = this.baseZ[v];
-            if (this.sailVert[v]) {
+            if (this.sailVert[v] === 2) {
+                // the tiller and rudder turn on the rudder post
+                const dz = z - RUDDER_Z;
+                const nx = x * cosT - dz * sinT;
+                z = RUDDER_Z + x * sinT + dz * cosT;
+                x = nx;
+            } else if (this.sailVert[v] === 1) {
                 // round the mast: 'aft' along the boom, 'belly' out to the side
                 const aft = MAST_Z - z;
                 const h = clamp((BOOM_Y - y) / (BOOM_Y - HEAD_Y), 0, 1);

@@ -2915,8 +2915,9 @@ export class Client extends GameShell {
         if (!this.localPlayer) {
             return; // custom
         }
-        const orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX;
-        const orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ;
+        // custom: at sea the camera looks a little ahead of the boat
+        const orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX + (this.boat.active ? Math.round(this.boat.leadX) : 0);
+        const orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ + (this.boat.active ? Math.round(this.boat.leadZ) : 0);
         // custom: smooth follow. Ease a float position and publish it rounded, instead of
         // integer steps that made the camera twitch. Resync if something else moved the camera.
         let camX: number = this.orbitCameraFineX;
