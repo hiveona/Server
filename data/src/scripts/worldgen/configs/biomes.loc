@@ -348,6 +348,170 @@ category=tree
 param=next_loc_stage,wm_stump_oak
 param=ent,macro_ent_oak
 
+// ---- the Capwood (Spore Marsh): mushrooms the size of trees and houses, in a grove you walk under
+// (placed by tools/worldgen/Generate.ts). The old mushroom model, scaled up and recoloured.
+[wm_capwood_tall_red]
+name=Giant mushroom
+desc=A mushroom as tall as a tree. You could shelter under its cap.
+model=model_loc_1166
+width=2
+length=2
+resizex=640
+resizey=1280
+resizez=640
+recol1s=18594
+recol1d=25764
+recol2s=21764
+recol2d=30617
+recol3s=22855
+recol3d=27445
+recol4s=3170
+recol4d=31674
+
+[wm_capwood_tall_violet]
+name=Giant mushroom
+desc=A mushroom as tall as a tree. You could shelter under its cap.
+model=model_loc_1166
+width=2
+length=2
+resizex=640
+resizey=1280
+resizez=640
+recol1s=18594
+recol1d=15605
+recol2s=21764
+recol2d=28477
+recol3s=22855
+recol3d=26357
+recol4s=3170
+recol4d=31674
+
+[wm_capwood_tall_teal]
+name=Giant mushroom
+desc=A mushroom as tall as a tree. You could shelter under its cap.
+model=model_loc_1166
+width=2
+length=2
+resizex=640
+resizey=1280
+resizez=640
+recol1s=18594
+recol1d=3666
+recol2s=21764
+recol2d=29627
+recol3s=22855
+recol3d=25398
+recol4s=3170
+recol4d=31674
+
+[wm_capwood_tall_amber]
+name=Giant mushroom
+desc=A mushroom as tall as a tree. You could shelter under its cap.
+model=model_loc_1166
+width=2
+length=2
+resizex=640
+resizey=1280
+resizez=640
+recol1s=18594
+recol1d=29219
+recol2s=21764
+recol2d=31671
+recol3s=22855
+recol3d=27412
+recol4s=3170
+recol4d=31674
+
+[wm_capwood_huge_red]
+name=Towering mushroom
+desc=A mushroom as tall as a house. You could shelter under its cap.
+model=model_loc_1166
+width=3
+length=3
+resizex=1024
+resizey=2048
+resizez=1024
+recol1s=18594
+recol1d=25764
+recol2s=21764
+recol2d=30617
+recol3s=22855
+recol3d=27445
+recol4s=3170
+recol4d=31674
+
+[wm_capwood_elder]
+name=Elder mushroom
+desc=The oldest mushroom in the Capwood. The whole grove grew from it.
+model=model_loc_1166
+width=3
+length=3
+resizex=1344
+resizey=3072
+resizez=1344
+recol1s=18594
+recol1d=25764
+recol2s=21764
+recol2d=30617
+recol3s=22855
+recol3d=27445
+recol4s=3170
+recol4d=31674
+
+[wm_capwood_huge_violet]
+name=Towering mushroom
+desc=A mushroom as tall as a house. You could shelter under its cap.
+model=model_loc_1166
+width=3
+length=3
+resizex=1024
+resizey=2048
+resizez=1024
+recol1s=18594
+recol1d=15605
+recol2s=21764
+recol2d=28477
+recol3s=22855
+recol3d=26357
+recol4s=3170
+recol4d=31674
+
+[wm_capwood_huge_teal]
+name=Towering mushroom
+desc=A mushroom as tall as a house. You could shelter under its cap.
+model=model_loc_1166
+width=3
+length=3
+resizex=1024
+resizey=2048
+resizez=1024
+recol1s=18594
+recol1d=3666
+recol2s=21764
+recol2d=29627
+recol3s=22855
+recol3d=25398
+recol4s=3170
+recol4d=31674
+
+[wm_capwood_huge_amber]
+name=Towering mushroom
+desc=A mushroom as tall as a house. You could shelter under its cap.
+model=model_loc_1166
+width=3
+length=3
+resizex=1024
+resizey=2048
+resizez=1024
+recol1s=18594
+recol1d=29219
+recol2s=21764
+recol2d=31671
+recol3s=22855
+recol3d=27412
+recol4s=3170
+recol4d=31674
+
 // a young tree at the edge of the woods: walk past it, nothing to chop yet
 [wm_sapling]
 name=Sapling

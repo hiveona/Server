@@ -1,0 +1,101 @@
+// The Sporewyrm: the Capwood's boss, asleep in the Wyrm's Ring until you strike it.
+//  - It bites and claws like a dragon.
+//  - Spore breath: it rears and swells (you are told), and three ticks later everything near it chokes. Run clear, come back.
+//    It breathes more often below a third of its health.
+//  - Brood: at two thirds and one third health the caps on its back burst and three caplings drop out and go for you.
+
+[ai_opplayer2,wm_sporewyrm]
+if (%npc_action_delay > map_clock) {
+    return;
+}
+if (~npc_check_notcombat = false) {
+    npc_setmode(null);
+    return;
+}
+if (~npc_check_notcombat_self = false) {
+    return;
+}
+def_int $odds = 5;
+if (scale(100, npc_basestat(hitpoints), npc_stat(hitpoints)) <= 33) {
+    $odds = 3;
+}
+if (random($odds) = 0) {
+    if_close;
+    npc_anim(dragon_firebreath_attack, 0);
+    sound_synth(dragonbreath, 0, 0);
+    mes("The Sporewyrm swells with spores. Get back!");
+    %npc_action_delay = add(map_clock, 6);
+    npc_setmode(none);
+    npc_queue(4, 0, 3);
+    return;
+}
+~dragon_melee;
+
+// the breath lands
+[ai_queue4,wm_sporewyrm]
+if (npc_stat(hitpoints) = 0) {
+    return;
+}
+npc_anim(dragon_firebreath_middle_attack, 0);
+if (finduid(%npc_attacking_uid) = false) {
+    return;
+}
+if (distance(coord, movecoord(npc_coord, 2, 0, 2)) <= 5) {
+    def_int $damage = add(10, random(12));
+    if (scale(100, npc_basestat(hitpoints), npc_stat(hitpoints)) <= 33) {
+        $damage = add($damage, 6);
+    }
+    mes("You choke on a cloud of spores!");
+    queue(combat_damage_player, 0, $damage);
+} else {
+    mes("You get clear of the spore cloud.");
+}
+npc_setmode(opplayer2);
+
+[ai_queue2,wm_sporewyrm]
+~npc_default_damage(last_int);
+if (npc_stat(hitpoints) = 0) {
+    return;
+}
+def_int $pct = scale(100, npc_basestat(hitpoints), npc_stat(hitpoints));
+if (($pct <= 66 & %npc_int < 1) | ($pct <= 33 & %npc_int < 2)) {
+    %npc_int = add(%npc_int, 1);
+    npc_say("SKREEEE!");
+    if (finduid(%npc_aggressive_player) = true) {
+        mes("The caps on its back burst open. Caplings drop out!");
+        def_coord $at = npc_coord;
+        npc_add(movecoord($at, -1, 0, 2), wm_capling, 150);
+        ~wm_wyrm_sic;
+        npc_add(movecoord($at, 5, 0, 2), wm_capling, 150);
+        ~wm_wyrm_sic;
+        npc_add(movecoord($at, 2, 0, -1), wm_capling, 150);
+        ~wm_wyrm_sic;
+    }
+}
+
+// a freshly dropped capling goes straight for whoever woke the wyrm
+[proc,wm_wyrm_sic]
+%npc_attacking_uid = uid;
+%npc_aggressive_player = uid;
+npc_setmode(opplayer2);
+
+[ai_queue3,wm_sporewyrm]
+%npc_int = 0;
+gosub(npc_death);
+if (npc_findhero = ^false) {
+    return;
+}
+obj_add(npc_coord, wm_spores, add(15, random(11)), ^lootdrop_duration);
+mes("The Sporewyrm sinks into the moss. The ring falls quiet.");
+
+// dev: ::~wyrm <damage> toughens you, wakes the nearest Sporewyrm against you and hurts it (to see the fight's stages)
+[debugproc,wyrm](int $damage)
+if (npc_find(coord, wm_sporewyrm, 14, 0) = false) {
+    mes("No Sporewyrm near.");
+    return;
+}
+stat_add(hitpoints, 60, 0); // so a new character lives to see it
+%npc_aggressive_player = uid;
+%npc_attacking_uid = uid;
+npc_setmode(opplayer2);
+npc_queue(2, $damage, 0);

@@ -1,17 +1,19 @@
 // written by tools/worldgen/Generate.ts (seed 2004)
 ^worldgen_seed = 2004
-^worldgen_spawn = 0_22_31_38_37
+// bump LAYOUT when the island is reshaped: characters saved on an older layout wake at the hearth camp (login.rs2)
+^worldgen_layout = 2
+^worldgen_spawn = 0_23_32_31_8
 ^worldgen_min = 0_20_30_0_0
-^worldgen_max = 3_25_35_63_63
+^worldgen_max = 3_27_37_63_63
 // skills: where the teleport spells land (worldgen/scripts/skills.rs2)
-^wm_tele_brackenford = 0_22_31_38_37
-^wm_tele_gullhaven = 0_24_31_0_25
-^wm_tele_thornby = 0_21_33_48_8
-^wm_tele_cragmouth = 0_23_35_3_5
-^wm_tele_fenmarsh = 0_24_32_46_30
-^wm_tele_keep = 0_25_35_19_1
+^wm_tele_brackenford = 0_23_32_31_8
+^wm_tele_gullhaven = 0_25_31_21_54
+^wm_tele_thornby = 0_22_34_21_10
+^wm_tele_cragmouth = 0_24_36_6_54
+^wm_tele_fenmarsh = 0_26_33_19_19
+^wm_tele_keep = 0_27_36_4_44
 // Farming: the four Thornby plots (worldgen/scripts/farming.rs2)
-^wm_plot1 = 0_21_33_60_42
-^wm_plot2 = 0_21_33_63_42
-^wm_plot3 = 0_22_33_2_42
-^wm_plot4 = 0_22_33_5_42
+^wm_plot1 = 0_22_34_0_58
+^wm_plot2 = 0_22_34_3_58
+^wm_plot3 = 0_22_34_6_58
+^wm_plot4 = 0_22_34_9_58

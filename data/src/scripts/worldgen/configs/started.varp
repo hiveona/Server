@@ -2,3 +2,7 @@
 // varp's id (281), so characters from before the tutorial was removed (value 1000) count as started.
 [wm_started]
 scope=perm
+
+// which island layout (^worldgen_layout) this character last woke on: a reshaped island sends everyone back to the hearth camp once
+[wm_layout]
+scope=perm

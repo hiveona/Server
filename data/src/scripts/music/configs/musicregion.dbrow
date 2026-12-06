@@ -6,7 +6,7 @@ data=name,Bracken Fields
 [musicregion_20_31]
 table=musicregion
 data=mapsquare,0_20_31_0_0
-data=name,Thornwood
+data=name,Bracken Fields
 
 [musicregion_20_32]
 table=musicregion
@@ -16,7 +16,7 @@ data=name,Thornwood
 [musicregion_20_33]
 table=musicregion
 data=mapsquare,0_20_33_0_0
-data=name,Deep Thornwood
+data=name,Thornwood
 
 [musicregion_20_34]
 table=musicregion
@@ -26,12 +26,22 @@ data=name,Deep Thornwood
 [musicregion_20_35]
 table=musicregion
 data=mapsquare,0_20_35_0_0
+data=name,Deep Thornwood
+
+[musicregion_20_36]
+table=musicregion
+data=mapsquare,0_20_36_0_0
+data=name,Deep Thornwood
+
+[musicregion_20_37]
+table=musicregion
+data=mapsquare,0_20_37_0_0
 data=name,Greyspine
 
 [musicregion_21_30]
 table=musicregion
 data=mapsquare,0_21_30_0_0
-data=name,Gullhaven Tide
+data=name,Bracken Fields
 
 [musicregion_21_31]
 table=musicregion
@@ -41,7 +51,7 @@ data=name,Bracken Fields
 [musicregion_21_32]
 table=musicregion
 data=mapsquare,0_21_32_0_0
-data=name,Thornby Hearth
+data=name,Thornwood
 
 [musicregion_21_33]
 table=musicregion
@@ -51,17 +61,27 @@ data=name,Thornwood
 [musicregion_21_34]
 table=musicregion
 data=mapsquare,0_21_34_0_0
-data=name,Greyspine
+data=name,Deep Thornwood
 
 [musicregion_21_35]
 table=musicregion
 data=mapsquare,0_21_35_0_0
+data=name,Deep Thornwood
+
+[musicregion_21_36]
+table=musicregion
+data=mapsquare,0_21_36_0_0
+data=name,Deep Thornwood
+
+[musicregion_21_37]
+table=musicregion
+data=mapsquare,0_21_37_0_0
 data=name,Greyspine
 
 [musicregion_22_30]
 table=musicregion
 data=mapsquare,0_22_30_0_0
-data=name,Open Water
+data=name,Gullhaven Tide
 
 [musicregion_22_31]
 table=musicregion
@@ -76,17 +96,27 @@ data=name,Bracken Fields
 [musicregion_22_33]
 table=musicregion
 data=mapsquare,0_22_33_0_0
-data=name,Brackenford
+data=name,Thornby Hearth
 
 [musicregion_22_34]
 table=musicregion
 data=mapsquare,0_22_34_0_0
-data=name,Cragmouth Picks
+data=name,Thornwood
 
 [musicregion_22_35]
 table=musicregion
 data=mapsquare,0_22_35_0_0
-data=name,Cragmouth Picks
+data=name,Thornwood
+
+[musicregion_22_36]
+table=musicregion
+data=mapsquare,0_22_36_0_0
+data=name,Greyspine
+
+[musicregion_22_37]
+table=musicregion
+data=mapsquare,0_22_37_0_0
+data=name,Greyspine
 
 [musicregion_23_30]
 table=musicregion
@@ -101,21 +131,31 @@ data=name,Open Water
 [musicregion_23_32]
 table=musicregion
 data=mapsquare,0_23_32_0_0
-data=name,Crossroads
+data=name,Gullhaven Tide
 
 [musicregion_23_33]
 table=musicregion
 data=mapsquare,0_23_33_0_0
-data=name,Brackenford
+data=name,Bracken Fields
 
 [musicregion_23_34]
 table=musicregion
 data=mapsquare,0_23_34_0_0
-data=name,Greyspine Snows
+data=name,Brackenford
 
 [musicregion_23_35]
 table=musicregion
 data=mapsquare,0_23_35_0_0
+data=name,Brackenford
+
+[musicregion_23_36]
+table=musicregion
+data=mapsquare,0_23_36_0_0
+data=name,Cragmouth Picks
+
+[musicregion_23_37]
+table=musicregion
+data=mapsquare,0_23_37_0_0
 data=name,Cragmouth Picks
 
 [musicregion_24_30]
@@ -126,54 +166,154 @@ data=name,Open Water
 [musicregion_24_31]
 table=musicregion
 data=mapsquare,0_24_31_0_0
-data=name,Fenmarsh Mists
+data=name,Open Water
 
 [musicregion_24_32]
 table=musicregion
 data=mapsquare,0_24_32_0_0
-data=name,Fenmarsh Mists
+data=name,Open Water
 
 [musicregion_24_33]
 table=musicregion
 data=mapsquare,0_24_33_0_0
-data=name,Fenmarsh Mists
+data=name,Crossroads
 
 [musicregion_24_34]
 table=musicregion
 data=mapsquare,0_24_34_0_0
-data=name,Greyspine Snows
+data=name,Brackenford
 
 [musicregion_24_35]
 table=musicregion
 data=mapsquare,0_24_35_0_0
+data=name,Brackenford
+
+[musicregion_24_36]
+table=musicregion
+data=mapsquare,0_24_36_0_0
 data=name,Greyspine Snows
+
+[musicregion_24_37]
+table=musicregion
+data=mapsquare,0_24_37_0_0
+data=name,Cragmouth Picks
 
 [musicregion_25_30]
 table=musicregion
 data=mapsquare,0_25_30_0_0
-data=name,Fenmarsh Mists
+data=name,Open Water
 
 [musicregion_25_31]
 table=musicregion
 data=mapsquare,0_25_31_0_0
-data=name,Fenmarsh Mists
+data=name,Open Water
 
 [musicregion_25_32]
 table=musicregion
 data=mapsquare,0_25_32_0_0
-data=name,Fenmarsh Mists
+data=name,Open Water
 
 [musicregion_25_33]
 table=musicregion
 data=mapsquare,0_25_33_0_0
-data=name,Fenmarsh Mists
+data=name,Crossroads
 
 [musicregion_25_34]
 table=musicregion
 data=mapsquare,0_25_34_0_0
-data=name,The Hollow Keep
+data=name,Brackenford
 
 [musicregion_25_35]
 table=musicregion
 data=mapsquare,0_25_35_0_0
+data=name,Brackenford
+
+[musicregion_25_36]
+table=musicregion
+data=mapsquare,0_25_36_0_0
+data=name,Greyspine Snows
+
+[musicregion_25_37]
+table=musicregion
+data=mapsquare,0_25_37_0_0
+data=name,Cragmouth Picks
+
+[musicregion_26_30]
+table=musicregion
+data=mapsquare,0_26_30_0_0
+data=name,Open Water
+
+[musicregion_26_31]
+table=musicregion
+data=mapsquare,0_26_31_0_0
+data=name,Open Water
+
+[musicregion_26_32]
+table=musicregion
+data=mapsquare,0_26_32_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_26_33]
+table=musicregion
+data=mapsquare,0_26_33_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_26_34]
+table=musicregion
+data=mapsquare,0_26_34_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_26_35]
+table=musicregion
+data=mapsquare,0_26_35_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_26_36]
+table=musicregion
+data=mapsquare,0_26_36_0_0
+data=name,Greyspine Snows
+
+[musicregion_26_37]
+table=musicregion
+data=mapsquare,0_26_37_0_0
+data=name,Greyspine Snows
+
+[musicregion_27_30]
+table=musicregion
+data=mapsquare,0_27_30_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_27_31]
+table=musicregion
+data=mapsquare,0_27_31_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_27_32]
+table=musicregion
+data=mapsquare,0_27_32_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_27_33]
+table=musicregion
+data=mapsquare,0_27_33_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_27_34]
+table=musicregion
+data=mapsquare,0_27_34_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_27_35]
+table=musicregion
+data=mapsquare,0_27_35_0_0
+data=name,Fenmarsh Mists
+
+[musicregion_27_36]
+table=musicregion
+data=mapsquare,0_27_36_0_0
+data=name,The Hollow Keep
+
+[musicregion_27_37]
+table=musicregion
+data=mapsquare,0_27_37_0_0
 data=name,The Hollow Keep

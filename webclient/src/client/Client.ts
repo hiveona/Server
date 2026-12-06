@@ -4526,6 +4526,7 @@ export class Client extends GameShell {
 
     private pushNpcs(): void {
         GpuWorld.clearSpots();
+        GpuFx.glowNpcs.clear(); // custom
         for (let i: number = 0; i < this.npcCount; i++) {
             const npc: NpcEntity | null = this.npcs[this.npcIds[i]];
             const typecode: number = ((this.npcIds[i] << 14) + 0x1fff_ffff + 1) | 0;
@@ -4536,6 +4537,14 @@ export class Client extends GameShell {
 
             if (npc.npcType?.name === 'Fishing spot') {
                 GpuWorld.addSpot(npc.x, npc.z); // custom: GPU renderer draws ripples and bubbles there
+            }
+            // custom: the Capwood's mushroom folk glow, and its boss drives the spore effects and the boss bar
+            const npcName: string = npc.npcType?.name ?? '';
+            if (npcName === 'Capling' || npcName === 'Capwood warden' || npcName === 'Sporewyrm') {
+                GpuFx.glowNpcs.add(this.npcIds[i]);
+                if (npcName === 'Sporewyrm' && this.localPlayer && Math.hypot(npc.x - this.localPlayer.x, npc.z - this.localPlayer.z) < 16 * 128) {
+                    GpuFx.wyrm(npcName, npc.x, this.getHeightmapY(this.currentLevel, npc.x, npc.z), npc.z, npc.primarySeqDelay === 0 ? npc.primarySeqId : -1, npc.totalHealth > 0 ? npc.health / npc.totalHealth : 1);
+                }
             }
             if (GpuWorld.enabled && npc.npcType?.name === 'Hollow King') {
                 // custom (mockup): the boss's embers, telegraphs and arena mood (GpuFx)

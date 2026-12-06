@@ -1090,6 +1090,65 @@
             if (!p) return null;
             return { x: (p.x >> 7) + client.sceneBaseTileX, z: (p.z >> 7) + client.sceneBaseTileZ };
         };
+        // each area's mood on the GPU renderer: the colour of its light and of its haze, how much haze colour, how thick.
+        // Blended by how near each area's heart is, so the light changes gradually as you walk (GpuWorld.setMood).
+        const MOODS = {
+            'Driftwood Cove': [1.02, 1.0, 0.97, 0.8, 0.86, 0.91, 0, 1],
+            'Redwood Vale': [1.07, 0.99, 0.9, 0.93, 0.84, 0.7, 0.4, 1.1],
+            'Willow Banks': [0.97, 1.04, 0.96, 0.78, 0.9, 0.84, 0.25, 1],
+            Thornwood: [0.86, 0.95, 0.9, 0.42, 0.52, 0.5, 0.6, 1.5],
+            'Gull Bay': [1.0, 1.02, 1.06, 0.78, 0.88, 0.96, 0.2, 0.85],
+            'Spore Marsh': [0.92, 1.0, 0.84, 0.58, 0.66, 0.46, 0.7, 1.7],
+            'Highland Moors': [0.96, 0.97, 1.03, 0.8, 0.82, 0.9, 0.35, 1.15],
+            Greyspine: [0.93, 0.99, 1.09, 0.92, 0.95, 1.0, 0.6, 1.3],
+            'Ash Fields': [1.1, 0.93, 0.82, 0.62, 0.48, 0.4, 0.65, 1.5],
+            'The Hollow Keep': [0.88, 0.86, 0.98, 0.36, 0.34, 0.44, 0.7, 1.6],
+            // a small place inside the marsh: dim violet light so the mushrooms' glow carries (9th value: how far it reaches)
+            'The Capwood': [0.7, 0.7, 0.95, 0.4, 0.3, 0.6, 0.8, 1.8, 14],
+            "Wyrm's Ring": [0.62, 0.78, 0.8, 0.22, 0.4, 0.42, 0.85, 1.9, 12]
+        };
+        setInterval(() => {
+            const t = island && window.GpuWorld?.setMood && playerTile();
+            if (!t) return;
+            const mood = [0, 0, 0, 0, 0, 0, 0, 0];
+            let total = 0;
+            for (const place of [...island.places, ...(island.labels || [])]) {
+                const m = MOODS[place.name];
+                if (!m) continue;
+                // small places (9th value) count for far more than the area round them while you stand in them
+                const w = (m[8] ? 12 : 1) / (1 + Math.pow(Math.hypot(t.x - place.x, t.z - place.z) / (m[8] || 40), 4));
+                total += w;
+                for (let i = 0; i < 8; i++) mood[i] += m[i] * w;
+            }
+            if (total > 0) window.GpuWorld.setMood(mood.map(v => v / total));
+        }, 500);
+        // ---------- boss bar: the Sporewyrm's name and health while it is on screen, and the shake when its spores burst ----------
+        {
+            const fill = el('span', { class: 'hud-boss-fill' });
+            const name = el('span', { class: 'hud-boss-name' });
+            const bar = el('div', { class: 'hud-boss', hidden: '' }, name, el('span', { class: 'hud-boss-bar' }, fill));
+            hud.append(bar);
+            const canvas = document.getElementById('canvas');
+            const tick = () => {
+                requestAnimationFrame(tick);
+                const fx = window.GpuFx;
+                if (!fx || !window.GpuWorld?.enabled) {
+                    if (!bar.hidden) bar.hidden = true;
+                    return;
+                }
+                const now = fx.now();
+                const seen = fx.wyrmSeen >= 0 && now - fx.wyrmSeen < 0.5;
+                if (bar.hidden === seen) bar.hidden = !seen;
+                if (seen) {
+                    if (name.textContent !== fx.wyrmName) name.textContent = fx.wyrmName;
+                    fill.style.width = `${Math.max(0, Math.min(1, fx.wyrmHp)) * 100}%`;
+                    bar.classList.toggle('low', fx.wyrmHp <= 0.34);
+                }
+                const left = fx.wyrmShakeUntil - now;
+                canvas.style.translate = left > 0 ? `${(Math.random() - 0.5) * 14 * left}px ${(Math.random() - 0.5) * 14 * left}px` : '';
+            };
+            tick();
+        }
         const AREA = { g: 'meadows', f: 'forest', w: 'swamp', h: 'hills', m: 'mountains', b: 'beach', s: 'coast' };
         const areaName = t => {
             if (!island || !t) return null;

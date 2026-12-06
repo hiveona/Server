@@ -76,6 +76,8 @@ model=model_camp_block
 name=Waterfall
 desc=Water tumbling down the crag into a cold pool.
 model=model_waterfall
+// the island generator draws heights twice as tall as the cove was planned (VS in tools/worldgen/Generate.ts), so the sheet is stretched to follow the crag
+resizey=256
 
 [wm_sea_stack]
 name=Sea stack

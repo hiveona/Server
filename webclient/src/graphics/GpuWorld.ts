@@ -48,6 +48,101 @@ const NEAR = 50;
 const DETAIL_TILES = 4; // the ground detail texture repeats every 4 tiles
 const GROUND = -2; // texture layer marking smooth ground, which gets the detail texture
 const FAR = 14000; // covers the software far plane at the longest view distance and zoom (Pix3D.farZ)
+const SHADOW = 2048; // sun shadow map size (modern look)
+
+// custom: terrain look. 2 (default) = modern: a sky with clouds, sun shadows, haze into the horizon, and bare rock
+// on steep ground. 1 = the same without the rock, 0 = the classic look. localStorage singleplayer.terrainLook picks it.
+export const TERRAIN_LOOK: number = (() => {
+    try {
+        const v: string | null = globalThis.localStorage?.getItem('singleplayer.terrainLook') ?? null;
+        return v === null ? 2 : Math.max(0, Math.min(2, Number(v) | 0));
+    } catch {
+        return 2;
+    }
+})();
+
+// the sky, shared by the sky pass and the haze on the scene. 'dir' is a view direction (x east, y down, z north).
+const SKY = `
+uniform vec3 u_sun;     // towards the sun
+uniform float u_skyTime;
+uniform float u_skyNight;
+uniform float u_skyDusk;
+uniform float u_edgeUp; // how far below level the sea at the edge of the drawn area is seen (negative)
+uniform vec4 u_moodHaze; // the area's haze colour, and how much of it
+float skyHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float skyNoise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), f.x), mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+vec3 skyNightDusk(vec3 c, float up) {
+    c = mix(c, c * vec3(0.22, 0.28, 0.48), u_skyNight);
+    return c + u_skyDusk * vec3(0.25, 0.08, -0.08) * (1.0 - smoothstep(0.0, 0.5, up));
+}
+// far-off islands and mountains on the horizon: soft blue-grey shapes in some directions, so the sea doesn't end in nothing
+float farLand(vec3 dir) {
+    float az = atan(dir.z, dir.x);
+    float m = smoothstep(0.4, 0.58, skyNoise(vec2(az * 3.2 + 7.0, 1.3)));
+    float peak = skyNoise(vec2(az * 14.0, 4.0)) * 0.6 + skyNoise(vec2(az * 40.0, 9.0)) * 0.4;
+    return m * (0.012 + 0.07 * peak * peak);
+}
+// the hazy horizon in this direction, with the sun's glow: what far-off ground fades into
+vec3 skyHaze(vec3 dir) {
+    float up = clamp(-dir.y, 0.0, 0.12);
+    vec3 col = mix(vec3(0.80, 0.86, 0.91), vec3(0.62, 0.75, 0.9), up / 0.12);
+    float s = max(dot(normalize(vec3(dir.x, -up, dir.z)), u_sun), 0.0);
+    col += vec3(0.16, 0.11, 0.03) * pow(s, 6.0);
+    col = mix(col, u_moodHaze.rgb, u_moodHaze.a);
+    // the camera never looks above level, so far islands stand on the sea just past the edge of the drawn area
+    float d = -dir.y - u_edgeUp;
+    float land = farLand(dir);
+    if (d > 0.0 && d < land) col = mix(col, vec3(0.52, 0.6, 0.68), 0.4 + 0.2 * smoothstep(0.0, 0.05, land));
+    return skyNightDusk(col, up);
+}
+vec3 sky(vec3 dir) {
+    float up = -dir.y;
+    if (up <= 0.0) return skyHaze(dir);
+    vec3 col = mix(vec3(0.80, 0.86, 0.91), vec3(0.32, 0.55, 0.86), pow(min(up, 1.0), 0.55));
+    col = mix(col, u_moodHaze.rgb, u_moodHaze.a * (1.0 - 0.6 * smoothstep(0.0, 0.5, up)));
+    float s = max(dot(dir, u_sun), 0.0);
+    col += vec3(0.16, 0.11, 0.03) * pow(s, 6.0) + vec3(1.0, 0.92, 0.75) * (pow(s, 900.0) * 2.0 + pow(s, 60.0) * 0.25);
+    // big soft clouds drifting slowly
+    vec2 q = dir.xz / (up + 0.12) * 0.9 + vec2(u_skyTime * 0.006, u_skyTime * 0.002);
+    float n = skyNoise(q) * 0.55 + skyNoise(q * 2.1) * 0.3 + skyNoise(q * 4.3) * 0.15;
+    float cl = smoothstep(0.52, 0.78, n) * smoothstep(0.02, 0.22, up);
+    vec3 cloud = mix(vec3(0.97, 0.97, 0.98), vec3(0.78, 0.8, 0.86), smoothstep(0.62, 0.9, n));
+    col = mix(col, cloud, cl * 0.85);
+    return skyNightDusk(col, up);
+}
+`;
+
+const SKY_VERT = `#version 300 es
+layout(location = 0) in vec2 a_pos;
+out vec2 v_ndc;
+void main() {
+    v_ndc = a_pos;
+    gl_Position = vec4(a_pos, 0.9999, 1.0);
+}`;
+
+const SKY_FRAG = `#version 300 es
+precision highp float;
+in vec2 v_ndc;
+uniform vec4 u_cam;
+uniform vec2 u_proj;
+${SKY}
+out vec4 o_col;
+void main() {
+    // undo the camera turn (see VERT) to get the view direction
+    float xv = v_ndc.x / u_proj.x;
+    float yv = -v_ndc.y / u_proj.y;
+    float zz = 1.0;
+    float py = yv * u_cam.w + zz * u_cam.z;
+    float zv = -yv * u_cam.z + zz * u_cam.w;
+    float px = xv * u_cam.y - zv * u_cam.x;
+    float pz = xv * u_cam.x + zv * u_cam.y;
+    o_col = vec4(sky(normalize(vec3(px, py, pz))), 1.0);
+}`;
 
 const VERT = `#version 300 es
 layout(location = 0) in vec3 a_pos;
@@ -58,10 +153,18 @@ uniform vec3 u_off;   // model position relative to the camera
 uniform vec4 u_cam;   // camera: sin yaw, cos yaw, sin pitch, cos pitch
 uniform vec2 u_proj;  // focal length over half the view size
 uniform vec3 u_eye;   // camera position in the scene (terrain only, for the water)
+uniform float u_pass; // 1 while drawing the sun's shadow map
+uniform vec3 u_lx;    // sun view: right, up, towards the sun
+uniform vec3 u_ly;
+uniform vec3 u_lz;
+uniform vec3 u_lc;    // sun view centre, relative to the camera
+uniform vec2 u_lr;    // sun view half width, half depth
 uniform vec2 u_sway;  // trees: how much they bend in the wind, and their own phase
 uniform vec3 u_tilt;  // a falling tree: axis (x, z) and angle
 uniform float u_time;
 out vec4 v_col;
+out vec3 v_light; // position in the shadow map (0..1)
+out vec3 v_rel;   // position relative to the camera
 out vec3 v_uvt;
 out float v_dist;
 out vec2 v_tile; // position in tiles from the scene's corner
@@ -81,6 +184,16 @@ void main() {
         float lean = (sin(u_time * 1.1 + u_sway.y) * 0.8 + sin(u_time * 2.7 + u_sway.y * 1.9) * 0.2) * gust;
         p.xz += vec2(0.8, 0.45) * lean * u_sway.x * h * h * 0.00001;
     }
+    vec3 q = p - u_lc;
+    vec3 l = vec3(dot(q, u_lx) / u_lr.x, dot(q, u_ly) / u_lr.x, -dot(q, u_lz) / u_lr.y);
+    v_uvt = a_uvt;
+    v_col = a_col;
+    if (u_pass > 0.5) {
+        gl_Position = vec4(l, 1.0);
+        return;
+    }
+    v_light = l * 0.5 + 0.5;
+    v_rel = p;
     float xv = p.z * u_cam.x + p.x * u_cam.y;
     float zv = p.z * u_cam.y - p.x * u_cam.x;
     float yv = p.y * u_cam.w - zv * u_cam.z;
@@ -88,8 +201,6 @@ void main() {
     const float n = ${NEAR}.0;
     const float f = ${FAR}.0;
     gl_Position = vec4(xv * u_proj.x, -yv * u_proj.y, zz * (f + n) / (f - n) - 2.0 * f * n / (f - n), zz);
-    v_col = a_col;
-    v_uvt = a_uvt;
     v_dist = length(p.xz); // the software draw distance is counted from the camera's tile, along the ground
     v_tile = (p.xz + u_eye.xz) / 128.0;
     v_y = p.y + u_eye.y;
@@ -99,7 +210,10 @@ const FRAG = `#version 300 es
 precision highp float;
 precision mediump sampler2DArray;
 precision highp sampler2D;
+precision highp sampler2DShadow;
 in vec4 v_col;
+in vec3 v_light;
+in vec3 v_rel;
 in vec3 v_uvt;
 in float v_dist;
 in vec2 v_tile;
@@ -118,9 +232,29 @@ uniform vec2 u_fogRange;
 uniform float u_night;
 uniform float u_dusk;
 uniform float u_grade;
+uniform float u_pass;
+uniform float u_look;      // 0 classic, 1 modern light, 2 modern terrain
+uniform sampler2DShadow u_shadow;
+uniform float u_haze;      // distance where far ground is mostly haze
+uniform vec3 u_moodTint;   // the area's light colour
+uniform vec2 u_sway;       // x < 0: this model glows (mushrooms), y its own phase
 uniform vec4 u_mood; // custom (mockup): the boss arena's light: tint rgb, strength
 uniform vec3 u_moodFog;
+${SKY}
 out vec4 o_col;
+
+// 0 = in the sun, 1 = in shadow, softened over a few texels
+float sunShadow() {
+    if (v_light.x <= 0.0 || v_light.x >= 1.0 || v_light.y <= 0.0 || v_light.y >= 1.0 || v_light.z >= 1.0) return 0.0;
+    float lit = 0.0;
+    float d = 1.0 / ${SHADOW}.0;
+    for (int i = -1; i <= 1; i++) {
+        for (int j = -1; j <= 1; j++) {
+            lit += texture(u_shadow, vec3(v_light.xy + vec2(float(i), float(j)) * d * 1.5, v_light.z - 0.0006));
+        }
+    }
+    return 1.0 - lit / 9.0;
+}
 
 vec3 grade(vec3 c, float k) {
     c = mix(c, (c - 0.5) * 1.1 + 0.5, k);
@@ -201,6 +335,13 @@ vec3 water(float d, float edge, float fresh) {
 }
 
 void main() {
+    if (u_pass > 0.5) {
+        // shadow map: only depth; see-through texels (leaves) let the sun through
+        if (v_uvt.z >= 0.0 && texture(u_tex, v_uvt).a < 0.5) discard;
+        if (v_col.a < 0.5) discard;
+        o_col = vec4(0.0);
+        return;
+    }
     vec3 c = v_col.rgb;
     bool wet = false; // drawn as water or shore ground here, not with its texture
     if (u_terrain > 0.5) {
@@ -229,7 +370,23 @@ void main() {
         // ground: an original grass/soil detail texture over the smooth colour, fading out with distance
         vec2 d = texture(u_detail, v_uvt.xy).rg;
         float k = 1.0 - smoothstep(1400.0, 3600.0, v_dist);
-        c *= mix(vec3(1.0), vec3(0.8 + 0.4 * d.r) * vec3(1.0 + 0.12 * (d.g - 0.5), 1.0, 1.0 - 0.2 * (d.g - 0.5)), k);
+        float steep = u_look > 1.5 ? 1.0 - v_col.a : 0.0;
+        c *= mix(vec3(1.0), vec3(0.8 + 0.4 * d.r) * vec3(1.0 + 0.12 * (d.g - 0.5), 1.0, 1.0 - 0.2 * (d.g - 0.5)), k * (1.0 - steep));
+        if (steep > 0.0) {
+            // modern terrain: steep ground turns to bare rock, in broad layers, keeping the ground's light
+            float l = dot(v_col.rgb, vec3(0.299, 0.587, 0.114));
+            float band = 0.8 + 0.4 * skyNoise(vec2((v_tile.x + v_tile.y) * 0.25, v_y / 40.0));
+            vec3 rock = vec3(0.4, 0.37, 0.33) * band * clamp(l / 0.4, 0.6, 1.25);
+            // a crisp, slightly ragged edge where grass gives way to rock (a soft blend looked like a smear)
+            float edge = steep + (skyNoise(v_tile * 2.3) - 0.5) * 0.3;
+            c = mix(c, rock, smoothstep(0.3, 0.42, edge));
+        }
+    }
+    vec3 self = c;
+    if (u_look > 0.5) {
+        // sun shadows, a little blue from the sky; lit ground a touch warmer
+        float sh = sunShadow();
+        c *= mix(vec3(1.04, 1.02, 0.97), vec3(0.6, 0.66, 0.8), sh) * u_moodTint;
     }
     c = grade(c, u_grade);
     float lum = dot(c, vec3(0.299, 0.587, 0.114));
@@ -239,8 +396,21 @@ void main() {
     // the boss arena: everything sinks into a violet dusk, but fire, embers and the burning core keep glowing
     float hot = smoothstep(0.45, 0.7, c.r - c.b) * smoothstep(0.7, 0.9, c.r);
     c = mix(c, mix(c * u_mood.rgb, min(c * 1.4 + 0.08, vec3(1.0)), hot), u_mood.a);
+    if (u_sway.x < 0.0) {
+        // glowing things keep their own colour in shade and at night, brighter than daylight would make them
+        float pulse = 1.12 + 0.1 * sin(u_time * 1.3 + u_sway.y);
+        c = mix(c, grade(self, u_grade) * pulse, -u_sway.x * (1.0 + 0.6 * u_night));
+    }
+    float alpha = u_terrain > 0.5 ? 1.0 : v_col.a;
+    if (u_look > 0.5) {
+        // aerial haze: far ground fades into the horizon in its direction, so the drawn area ends in sky
+        float k = v_dist / u_haze;
+        float fog = max(0.55 * (1.0 - exp(-0.9 * k * k * k)), smoothstep(u_fogRange.x, u_fogRange.y, v_dist));
+        o_col = vec4(mix(clamp(c, 0.0, 1.0), mix(skyHaze(normalize(v_rel)), u_moodFog, u_mood.a), fog), alpha);
+        return;
+    }
     float fog = smoothstep(u_fogRange.x, u_fogRange.y, v_dist);
-    o_col = vec4(mix(clamp(c, 0.0, 1.0), u_fog, fog), v_col.a);
+    o_col = vec4(mix(clamp(c, 0.0, 1.0), u_fog, fog), alpha);
 }`;
 
 export default class GpuWorld {
@@ -521,7 +691,16 @@ export default class GpuWorld {
         }
 
         if (tex === -1 && underlay.smooth && underlay.northeastColor !== 12345678) {
-            const c: Uint32Array = this.smoothCorners(underlay.smooth);
+            let c: Uint32Array = this.smoothCorners(underlay.smooth);
+            if (TERRAIN_LOOK >= 2) {
+                // modern terrain: how steep each corner is goes in the colour's alpha (255 = flat), for cliffs
+                const k: Uint32Array = this.steepScratch;
+                k[0] = this.steep(c[0], heights, tileX, tileZ);
+                k[1] = this.steep(c[1], heights, tileX + 1, tileZ);
+                k[2] = this.steep(c[2], heights, tileX + 1, tileZ + 1);
+                k[3] = this.steep(c[3], heights, tileX, tileZ + 1);
+                c = k;
+            }
             // detail texture coordinates: one repeat every DETAIL_TILES tiles
             const u0: number = (tileX % DETAIL_TILES) / DETAIL_TILES;
             const v0: number = (tileZ % DETAIL_TILES) / DETAIL_TILES;
@@ -559,6 +738,19 @@ export default class GpuWorld {
             this.vertex(x1, ySE, z0, col(underlay.southeastColor), 1, 1, layer);
             this.vertex(x0, yNW, z1, col(underlay.northwestColor), 0, 0, layer);
         }
+    }
+
+    private static steepScratch: Uint32Array = new Uint32Array(4);
+
+    private static steep(color: number, heights: Int32Array[], x: number, z: number): number {
+        const w: number = heights.length - 1;
+        const h: number = heights[0].length - 1;
+        const at = (a: number, b: number): number => heights[Math.max(0, Math.min(w, a))][Math.max(0, Math.min(h, b))];
+        const dx: number = at(x + 1, z) - at(x - 1, z);
+        const dz: number = at(x, z + 1) - at(x, z - 1);
+        const g: number = Math.sqrt(dx * dx + dz * dz) / 256; // rise over run
+        const s: number = Math.max(0, Math.min(1, (g - 0.6) / 0.35));
+        return ((color & 0xffffff) | (Math.round(255 * (1 - s)) << 24)) >>> 0;
     }
 
     static addOverlay(overlay: TileOverlay): void {
@@ -680,6 +872,11 @@ export default class GpuWorld {
         d.y = relY;
         d.z = relZ;
         d.sway = 0;
+        // custom: the Capwood's mushroom folk glow like the mushrooms they came from (GpuFx.glowNpcs, by npc slot)
+        if (((typecode >> 29) & 0x3) === 1 && GpuFx.glowNpcs.has((typecode >> 14) & 0x7fff)) {
+            d.sway = -0.35;
+            d.phase = 0;
+        }
         // custom: motion. Trees sway; fires, anvils, flowers and rocks are remembered for the effects (GpuFx)
         if (typecode !== 0 && GpuFx.enabled) {
             const kind: LocKind = GpuFx.kindOf(typecode);
@@ -701,8 +898,13 @@ export default class GpuWorld {
                 snap.h = model.maxY;
                 snap.frame = this.frame;
             }
+            if (kind === LocKind.SHROOM) {
+                // a negative sway means glow: lit from within, pulsing slowly, each to its own beat
+                d.sway = -0.5;
+                d.phase = (relX + this.eyeX) * 0.0031 + (relZ + this.eyeZ) * 0.0023;
+            }
             if (kind !== LocKind.NONE) {
-                GpuFx.point(kind, relX + this.eyeX, relY + this.eyeY, relZ + this.eyeZ, kind === LocKind.TREE ? model.maxY : 0);
+                GpuFx.point(kind, relX + this.eyeX, relY + this.eyeY, relZ + this.eyeZ, kind === LocKind.TREE || kind === LocKind.SHROOM ? model.maxY : 0);
             }
         }
     }
@@ -1202,9 +1404,130 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_sway', 'u_tilt', 'u_wake', 'u_mood', 'u_moodFog']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_pass', 'u_lx', 'u_ly', 'u_lz', 'u_lc', 'u_lr', 'u_look', 'u_shadow', 'u_haze', 'u_sun', 'u_skyTime', 'u_skyNight', 'u_skyDusk', 'u_sway', 'u_tilt', 'u_edgeUp', 'u_moodHaze', 'u_moodTint', 'u_wake', 'u_mood', 'u_moodFog']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
+        if (TERRAIN_LOOK > 0) {
+            const sp: WebGLProgram = gl.createProgram()!;
+            gl.attachShader(sp, shader(gl.VERTEX_SHADER, SKY_VERT));
+            gl.attachShader(sp, shader(gl.FRAGMENT_SHADER, SKY_FRAG));
+            gl.linkProgram(sp);
+            if (!gl.getProgramParameter(sp, gl.LINK_STATUS)) {
+                throw new Error(gl.getProgramInfoLog(sp) ?? 'link');
+            }
+            this.skyProg = sp;
+            for (const name of ['u_cam', 'u_proj', 'u_sun', 'u_skyTime', 'u_skyNight', 'u_skyDusk', 'u_edgeUp', 'u_moodHaze']) {
+                this.skyU[name] = gl.getUniformLocation(sp, name);
+            }
+            this.skyVao = gl.createVertexArray()!;
+            const buf: WebGLBuffer = gl.createBuffer()!;
+            gl.bindVertexArray(this.skyVao);
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+            gl.enableVertexAttribArray(0);
+            gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+            gl.bindVertexArray(null);
+
+            this.shadowTex = gl.createTexture()!;
+            gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+            gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHADOW, SHADOW);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+            gl.bindTexture(gl.TEXTURE_2D, null);
+            this.shadowFbo = gl.createFramebuffer()!;
+            gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo);
+            gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.shadowTex, 0);
+            gl.drawBuffers([gl.NONE]);
+            gl.readBuffer(gl.NONE);
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+    }
+
+    // the area's mood (web/hud.js): light colour (3), haze colour (3), how much haze colour, haze thickness
+    private static mood: Float32Array = new Float32Array([1, 1, 1, 0.8, 0.86, 0.91, 0, 1]);
+    private static moodTarget: Float32Array = new Float32Array([1, 1, 1, 0.8, 0.86, 0.91, 0, 1]);
+
+    static setMood(m: number[]): void {
+        if (m.length === 8) {
+            this.moodTarget.set(m);
+        }
+    }
+
+    private static skyProg: WebGLProgram | null = null;
+    private static skyU: Record<string, WebGLUniformLocation | null> = {};
+    private static skyVao: WebGLVertexArrayObject | null = null;
+    private static shadowTex: WebGLTexture | null = null;
+    private static shadowFbo: WebGLFramebuffer | null = null;
+    // towards the sun (x east, y down, z north): south-west, about 40 degrees up, like the client's own light
+    private static readonly SUN: [number, number, number] = (() => {
+        const v: number[] = [-0.62, -0.62, -0.48];
+        const m: number = Math.hypot(v[0], v[1], v[2]);
+        return [v[0] / m, v[1] / m, v[2] / m];
+    })();
+
+    private static drawModels(gl: WebGL2RenderingContext, u: Record<string, WebGLUniformLocation | null>): void {
+        for (let i: number = 0; i < this.drawCount; i++) {
+            const d: Draw = this.draws[i];
+            if (d.e.opaque === 0) {
+                continue;
+            }
+            gl.bindVertexArray(d.e.vao);
+            gl.uniform2f(u.u_yaw, d.sin, d.cos);
+            gl.uniform3f(u.u_off, d.x, d.y, d.z);
+            gl.uniform2f(u.u_sway, d.sway, d.phase);
+            gl.drawArrays(gl.TRIANGLES, 0, d.e.opaque);
+        }
+        gl.uniform2f(u.u_sway, 0, 0);
+    }
+
+    // modern look: the scene's depth seen from the sun, for shadows
+    private static shadowPass(gl: WebGL2RenderingContext, u: Record<string, WebGLUniformLocation | null>): void {
+        const [sx, sy, sz] = this.SUN;
+        // right = sun x up(0,-1,0), up = right x sun... any basis works as long as main pass uses the same
+        let rx: number = sz, rz: number = -sx;
+        const rm: number = Math.hypot(rx, rz) || 1;
+        rx /= rm;
+        rz /= rm;
+        const ux: number = sy * rz - sz * 0, uy: number = sz * rx - sx * rz, uz: number = sx * 0 - sy * rx;
+        const half: number = Math.min(Pix3D.drawEdge, 4800) * 0.75;
+        // centre the sun's view ahead of the camera, round the ground in view
+        const fx: number = -this.sinYaw, fz: number = this.cosYaw;
+        const cx: number = fx * half * 0.7, cz: number = fz * half * 0.7, cy: number = 700;
+        for (const prog of [u]) {
+            gl.uniform3f(prog.u_lx, rx, 0, rz);
+            gl.uniform3f(prog.u_ly, ux, uy, uz);
+            gl.uniform3f(prog.u_lz, sx, sy, sz);
+            gl.uniform3f(prog.u_lc, cx, cy, cz);
+            gl.uniform2f(prog.u_lr, half, 8000);
+        }
+        gl.bindFramebuffer(gl.FRAMEBUFFER, this.shadowFbo);
+        gl.viewport(0, 0, SHADOW, SHADOW);
+        gl.disable(gl.SCISSOR_TEST);
+        gl.clearDepth(1);
+        gl.depthMask(true);
+        gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.disable(gl.CULL_FACE);
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(2, 4);
+        gl.uniform1f(u.u_pass, 1);
+        if (this.terrainCount > 0 && this.terrainEntry) {
+            gl.bindVertexArray(this.terrainEntry.vao);
+            gl.uniform2f(u.u_yaw, 0, 1);
+            gl.uniform3f(u.u_off, 0, 0, 0);
+            gl.uniform1f(u.u_terrain, 1);
+            gl.drawArrays(gl.TRIANGLES, 0, this.terrainCount);
+            gl.uniform1f(u.u_terrain, 0);
+        }
+        this.drawModels(gl, u);
+        gl.uniform1f(u.u_pass, 0);
+        gl.disable(gl.POLYGON_OFFSET_FILL);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
 
     // Draws the last recorded frame into the given rectangle (GL pixels, origin bottom-left).
@@ -1281,9 +1604,27 @@ export default class GpuWorld {
         gl.uniform1f(u.u_sea, this.seaLevel);
         gl.uniform2fv(u.u_spots, this.spots);
         gl.uniform1i(u.u_spotCount, this.spotCount);
+        gl.uniform1f(u.u_pass, 0);
+        gl.uniform1f(u.u_look, TERRAIN_LOOK);
+        gl.uniform1i(u.u_shadow, 4);
+        gl.uniform2f(u.u_lr, 1, 1);
+        const skyTime: number = (performance.now() / 1000) % 3600;
+        gl.uniform3f(u.u_sun, this.SUN[0], this.SUN[1], this.SUN[2]);
+        gl.uniform1f(u.u_skyTime, skyTime);
+        gl.uniform1f(u.u_skyNight, night);
+        gl.uniform1f(u.u_skyDusk, dusk);
+        // the area's mood eases in as you walk between areas
+        const mood: Float32Array = this.mood;
+        for (let i: number = 0; i < 8; i++) {
+            mood[i] += (this.moodTarget[i] - mood[i]) * 0.03;
+        }
+        gl.uniform1f(u.u_haze, fogEnd / mood[7]);
+        gl.uniform3f(u.u_moodTint, mood[0], mood[1], mood[2]);
+        gl.uniform4f(u.u_moodHaze, mood[3], mood[4], mood[5], mood[6]);
+        const edgeUp: number = -Math.max(64, this.seaLevel - this.eyeY) / fogEnd;
+        gl.uniform1f(u.u_edgeUp, edgeUp);
         gl.uniform3fv(u.u_wake, this.wake);
 
-        // terrain
         if (this.terrainCount > 0) {
             if (!this.terrainEntry) {
                 this.terrainEntry = this.newEntry(gl);
@@ -1291,6 +1632,37 @@ export default class GpuWorld {
             }
             gl.bindBuffer(gl.ARRAY_BUFFER, this.terrainEntry.buf);
             gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(this.terrain, 0, this.terrainCount * Layout.STRIDE), gl.STREAM_DRAW);
+        }
+
+        if (TERRAIN_LOOK > 0 && this.shadowFbo && this.skyProg) {
+            this.shadowPass(gl, u);
+            gl.enable(gl.SCISSOR_TEST);
+            gl.scissor(x, y, w, h);
+            gl.viewport(x, y, w, h);
+            gl.uniform1i(u.u_shadow, 4);
+            gl.activeTexture(gl.TEXTURE4);
+            gl.bindTexture(gl.TEXTURE_2D, this.shadowTex);
+            gl.activeTexture(gl.TEXTURE0);
+            // the sky behind everything
+            gl.disable(gl.DEPTH_TEST);
+            gl.useProgram(this.skyProg);
+            const su = this.skyU;
+            gl.uniform4f(su.u_cam, this.sinYaw, this.cosYaw, this.sinPitch, this.cosPitch);
+            gl.uniform2f(su.u_proj, 512 / (viewW / 2), 512 / (viewH / 2));
+            gl.uniform3f(su.u_sun, this.SUN[0], this.SUN[1], this.SUN[2]);
+            gl.uniform1f(su.u_skyTime, skyTime);
+            gl.uniform1f(su.u_skyNight, night);
+            gl.uniform1f(su.u_skyDusk, dusk);
+            gl.uniform1f(su.u_edgeUp, edgeUp);
+            gl.uniform4f(su.u_moodHaze, mood[3], mood[4], mood[5], mood[6]);
+            gl.bindVertexArray(this.skyVao);
+            gl.drawArrays(gl.TRIANGLES, 0, 3);
+            gl.enable(gl.DEPTH_TEST);
+            gl.useProgram(this.prog);
+        }
+
+        // terrain
+        if (this.terrainCount > 0 && this.terrainEntry) {
             gl.bindVertexArray(this.terrainEntry.vao);
             gl.uniform2f(u.u_yaw, 0, 1);
             gl.uniform3f(u.u_off, 0, 0, 0);
@@ -1302,17 +1674,7 @@ export default class GpuWorld {
         }
 
         // solid model faces
-        for (let i: number = 0; i < this.drawCount; i++) {
-            const d: Draw = this.draws[i];
-            if (d.e.opaque === 0) {
-                continue;
-            }
-            gl.bindVertexArray(d.e.vao);
-            gl.uniform2f(u.u_yaw, d.sin, d.cos);
-            gl.uniform3f(u.u_off, d.x, d.y, d.z);
-            gl.uniform2f(u.u_sway, d.sway, d.phase);
-            gl.drawArrays(gl.TRIANGLES, 0, d.e.opaque);
-        }
+        this.drawModels(gl, u);
 
         // custom: trees falling over: speeding up as they go, a little bounce, then they sink into the ground
         const now: number = GpuFx.now();
@@ -1384,9 +1746,12 @@ export default class GpuWorld {
         gl.bindTexture(gl.TEXTURE_2D, null);
         gl.activeTexture(gl.TEXTURE3);
         gl.bindTexture(gl.TEXTURE_2D, null);
+        gl.activeTexture(gl.TEXTURE4);
+        gl.bindTexture(gl.TEXTURE_2D, null);
         gl.activeTexture(gl.TEXTURE0);
         return true;
     }
 }
 
 (globalThis as unknown as { GpuWorld: typeof GpuWorld }).GpuWorld = GpuWorld;
+(globalThis as unknown as { GpuFx: typeof GpuFx }).GpuFx = GpuFx; // the page reads the boss's health and the shake (web/hud.js)

@@ -13,6 +13,7 @@ if (%wm_started = 0) {
     $new = true;
 }
 %wm_started = 1;
+%wm_layout = ^worldgen_layout;
 p_telejump(^worldgen_spawn);
 if ($new = true) {
     // characters start with nothing at all: trees, rocks and net spots can be worked by hand, and tools
