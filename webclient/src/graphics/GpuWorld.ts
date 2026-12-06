@@ -36,6 +36,9 @@ type Entry = {
     dead: boolean; // its GPU buffers were freed; the model must be uploaded again
 };
 
+type TreeSnap = { e: Entry; sin: number; cos: number; x: number; y: number; z: number; h: number; frame: number };
+type Fall = TreeSnap & { ax: number; az: number; start: number; landed: boolean };
+
 type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: number; sway: number; phase: number };
 
 const WATER = 1; // the water texture (texture.pack); tiles drawn with it get the animated water below
@@ -55,6 +58,7 @@ uniform vec4 u_cam;   // camera: sin yaw, cos yaw, sin pitch, cos pitch
 uniform vec2 u_proj;  // focal length over half the view size
 uniform vec3 u_eye;   // camera position in the scene (terrain only, for the water)
 uniform vec2 u_sway;  // trees: how much they bend in the wind, and their own phase
+uniform vec3 u_tilt;  // a falling tree: axis (x, z) and angle
 uniform float u_time;
 out vec4 v_col;
 out vec3 v_uvt;
@@ -62,7 +66,13 @@ out float v_dist;
 out vec2 v_tile; // position in tiles from the scene's corner
 out float v_y;   // height (y down)
 void main() {
-    vec3 p = vec3(a_pos.z * u_yaw.x + a_pos.x * u_yaw.y, a_pos.y, a_pos.z * u_yaw.y - a_pos.x * u_yaw.x) + u_off;
+    vec3 p = vec3(a_pos.z * u_yaw.x + a_pos.x * u_yaw.y, a_pos.y, a_pos.z * u_yaw.y - a_pos.x * u_yaw.x);
+    if (u_tilt.z != 0.0) {
+        vec3 ax = vec3(u_tilt.x, 0.0, u_tilt.y);
+        float c = cos(u_tilt.z);
+        p = p * c + cross(ax, p) * sin(u_tilt.z) + ax * dot(ax, p) * (1.0 - c);
+    }
+    p += u_off;
     if (u_sway.x > 0.0) {
         // the higher up the tree, the more it leans with the wind: slow swell plus a little flutter, all one way
         float h = max(0.0, -a_pos.y - 60.0);
@@ -243,6 +253,29 @@ export default class GpuWorld {
     private static terrainCount: number = 0;
     private static terrainEntry: Entry | null = null;
     private static fxEntry: Entry | null = null;
+    private static trees: Map<number, TreeSnap> = new Map(); // typecode -> where it was last drawn
+    private static falls: Fall[] = [];
+
+    // custom: a tree was cut down (Client.addLoc): draw its old model toppling over, then sinking away
+    static treeFell(typecode: number): void {
+        const snap: TreeSnap | undefined = this.trees.get(typecode);
+        if (!snap || this.frame - snap.frame > 30 || !GpuFx.enabled) {
+            return;
+        }
+        const me: number[] | null = GpuFx.focus();
+        let dx: number = me ? snap.x - me[0] : 1;
+        let dz: number = me ? snap.z - me[2] : 0;
+        const len: number = Math.hypot(dx, dz) || 1;
+        dx /= len;
+        dz /= len;
+        // fall sideways to you (so it doesn't land on you and stays in view), left or right at random
+        if (Math.random() < 0.5) {
+            [dx, dz] = [-dz, dx];
+        } else {
+            [dx, dz] = [dz, -dx];
+        }
+        this.falls.push({ ...snap, ax: -dz, az: dx, start: GpuFx.now(), landed: false });
+    }
 
     // models: one GPU buffer per model, reused while its vertices don't change
     private static cache: WeakMap<Model, Entry> = new WeakMap();
@@ -284,6 +317,11 @@ export default class GpuWorld {
 
         // free buffers of models not seen for a while (animation frames, despawned things)
         if ((this.frame & 63) === 0) {
+            for (const [k, t] of this.trees) {
+                if (this.frame - t.frame > 120) {
+                    this.trees.delete(k);
+                }
+            }
             for (const e of this.live) {
                 if (this.frame - e.frame > 120) {
                     this.free(e);
@@ -628,9 +666,23 @@ export default class GpuWorld {
             if (kind === LocKind.TREE) {
                 d.sway = 1.4;
                 d.phase = (relX + this.eyeX) * 0.0021 + (relZ + this.eyeZ) * 0.0017;
+                // remember it, so it can be drawn toppling over when it's cut down
+                let snap: TreeSnap | undefined = this.trees.get(typecode);
+                if (!snap) {
+                    snap = { e, sin: 0, cos: 1, x: 0, y: 0, z: 0, h: 0, frame: 0 };
+                    this.trees.set(typecode, snap);
+                }
+                snap.e = e;
+                snap.sin = d.sin;
+                snap.cos = d.cos;
+                snap.x = relX + this.eyeX;
+                snap.y = relY + this.eyeY;
+                snap.z = relZ + this.eyeZ;
+                snap.h = model.maxY;
+                snap.frame = this.frame;
             }
             if (kind !== LocKind.NONE) {
-                GpuFx.point(kind, relX + this.eyeX, relY + this.eyeY, relZ + this.eyeZ);
+                GpuFx.point(kind, relX + this.eyeX, relY + this.eyeY, relZ + this.eyeZ, kind === LocKind.TREE ? model.maxY : 0);
             }
         }
     }
@@ -1097,7 +1149,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_sway']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_sway', 'u_tilt']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -1161,6 +1213,7 @@ export default class GpuWorld {
         gl.uniform3f(u.u_eye, this.eyeX, this.eyeY, this.eyeZ);
         gl.uniform1f(u.u_time, GpuFx.now() % 3600);
         gl.uniform2f(u.u_sway, 0, 0);
+        gl.uniform3f(u.u_tilt, 0, 0, 0);
         gl.uniform1f(u.u_terrain, 0);
         gl.uniform1f(u.u_sea, this.seaLevel);
         gl.uniform2fv(u.u_spots, this.spots);
@@ -1196,6 +1249,29 @@ export default class GpuWorld {
             gl.uniform2f(u.u_sway, d.sway, d.phase);
             gl.drawArrays(gl.TRIANGLES, 0, d.e.opaque);
         }
+
+        // custom: trees falling over: speeding up as they go, a little bounce, then they sink into the ground
+        const now: number = GpuFx.now();
+        this.falls = this.falls.filter(f => now - f.start < 3.2 && !f.e.dead);
+        gl.uniform2f(u.u_sway, 0, 0);
+        for (const f of this.falls) {
+            const t: number = now - f.start;
+            const fall: number = 0.9;
+            let angle: number = t < fall ? (Math.PI / 2) * (t / fall) * (t / fall) : Math.PI / 2 - Math.max(0, Math.sin((t - fall) * 14) * 0.09 * Math.exp(-(t - fall) * 6));
+            if (!f.landed && t >= fall) {
+                f.landed = true;
+                GpuFx.dust(f.x, f.y, f.z, f.az, -f.ax, f.h * 0.9);
+            }
+            angle = Math.min(angle, Math.PI / 2 - 0.04); // rest just above the ground
+            const sink: number = t > 2.3 ? ((t - 2.3) / 0.9) * 160 : 0;
+            f.e.frame = this.frame; // keep its buffer
+            gl.bindVertexArray(f.e.vao);
+            gl.uniform2f(u.u_yaw, f.sin, f.cos);
+            gl.uniform3f(u.u_off, f.x - this.eyeX, f.y - this.eyeY + sink, f.z - this.eyeZ);
+            gl.uniform3f(u.u_tilt, f.ax, f.az, angle);
+            gl.drawArrays(gl.TRIANGLES, 0, f.e.opaque + f.e.alpha);
+        }
+        gl.uniform3f(u.u_tilt, 0, 0, 0);
 
         // see-through faces last, far to near as the client queued them, without writing depth
         gl.enable(gl.BLEND);

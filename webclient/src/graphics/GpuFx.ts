@@ -55,6 +55,7 @@ export default class GpuFx {
     // locs of interest drawn this frame: x, y, z (scene units)
     private static points: Float32Array[] = [new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3)];
     private static pointCount: Int32Array = new Int32Array(7);
+    private static treeH: Float32Array = new Float32Array(MAX_POINTS); // tree heights, for falling leaves
     private static lastPoints: Float32Array[] = GpuFx.points.map(p => new Float32Array(p.length));
     private static lastPointCount: Int32Array = new Int32Array(7);
 
@@ -72,6 +73,7 @@ export default class GpuFx {
     private static col: Uint32Array = new Uint32Array(MAX); // 0xBBGGRR (red in the low byte, like the GPU buffer)
     private static a0: Float32Array = new Float32Array(MAX);
     private static grav: Float32Array = new Float32Array(MAX);
+    private static flut: Float32Array = new Float32Array(MAX); // side-to-side drift (leaves)
     private static count: number = 0;
 
     private static birds: Bird[] = [];
@@ -130,7 +132,7 @@ export default class GpuFx {
         this.pointCount.fill(0);
     }
 
-    static point(kind: LocKind, x: number, y: number, z: number): void {
+    static point(kind: LocKind, x: number, y: number, z: number, h: number = 0): void {
         const n: number = this.pointCount[kind];
         if (n >= MAX_POINTS) {
             return;
@@ -141,6 +143,9 @@ export default class GpuFx {
             if (Math.abs(p[i * 3] - x) < 8 && Math.abs(p[i * 3 + 2] - z) < 8) {
                 return;
             }
+        }
+        if (kind === LocKind.TREE) {
+            this.treeH[n] = h;
         }
         p[n * 3] = x;
         p[n * 3 + 1] = y;
@@ -285,6 +290,7 @@ export default class GpuFx {
         this.col[i] = col;
         this.a0[i] = a0;
         this.grav[i] = grav;
+        this.flut[i] = 0;
     }
 
     static now(): number {
@@ -340,15 +346,18 @@ export default class GpuFx {
                 this.col[i] = this.col[this.count];
                 this.a0[i] = this.a0[this.count];
                 this.grav[i] = this.grav[this.count];
+                this.flut[i] = this.flut[this.count];
                 i--;
                 continue;
             }
             this.vy[i] += this.grav[i] * dt;
-            this.px[i] += this.vx[i] * dt;
+            this.px[i] += this.vx[i] * dt + (this.flut[i] !== 0 ? Math.sin(this.age[i] * 2.6 + this.flut[i]) * 45 * dt : 0);
             this.py[i] += this.vy[i] * dt;
             this.pz[i] += this.vz[i] * dt;
         }
 
+        this.stepLeaves(dt);
+        this.stepFish(dt);
         this.stepBirds(dt);
         this.stepFlies(dt);
         return dt;
@@ -435,6 +444,105 @@ export default class GpuFx {
         }
     }
 
+    // a leaf now and then from the trees near you, drifting down and side to side
+    private static stepLeaves(dt: number): void {
+        const n: number = this.pointCount[LocKind.TREE];
+        if (n === 0 || this.focusX < 0 || Math.random() > dt * 1.6) {
+            return;
+        }
+        const p: Float32Array = this.points[LocKind.TREE];
+        const i: number = (Math.random() * n) | 0;
+        const x: number = p[i * 3];
+        const ground: number = p[i * 3 + 1];
+        const z: number = p[i * 3 + 2];
+        const h: number = this.treeH[i];
+        if (h < 150 || Math.hypot(x - this.focusX, z - this.focusZ) > 9 * 128) {
+            return;
+        }
+        const top: number = ground - h * (0.45 + Math.random() * 0.35);
+        const fall: number = 38 + Math.random() * 14;
+        const COLS: number[] = [0x2a7a4a, 0x3a8c5a, 0x2c9a8a, 0x1e6aa8];
+        this.spawn(x + (Math.random() - 0.5) * h * 0.5, top, z + (Math.random() - 0.5) * h * 0.5, 8 + Math.random() * 6, fall, 4, (ground - top) / fall + 0.4, 4, 4, COLS[(Math.random() * COLS.length) | 0], 1, 0);
+        this.flut[this.count - 1] = Math.random() * 6 + 0.1;
+    }
+
+    // fish: now and then one leaps out of the sea or the pond near you, with a splash going in and out
+    private static fish: { x: number; z: number; y: number; dx: number; dz: number; t: number }[] = [];
+
+    private static stepFish(dt: number): void {
+        const water: Float32Array | null = this.water;
+        for (const f of this.fish) {
+            f.t += dt;
+            if (f.t >= 0.75 && f.t - dt < 0.75) {
+                this.splash(f.x + f.dx * 150, f.y, f.z + f.dz * 150, 6);
+            }
+        }
+        this.fish = this.fish.filter(f => f.t < 0.8);
+        if (!water || this.focusX < 0 || Math.random() > dt * 0.6) {
+            return;
+        }
+        for (let tries: number = 0; tries < 16; tries++) {
+            const ang: number = Math.random() * Math.PI * 2;
+            const dist: number = (2 + Math.random() * 4) * 128;
+            const x: number = this.focusX + Math.cos(ang) * dist;
+            const z: number = this.focusZ + Math.sin(ang) * dist;
+            const tx: number = (x / 128) | 0;
+            const tz: number = (z / 128) | 0;
+            if (tx < 0 || tz < 0 || tx >= this.waterW || tz >= this.waterH || water[(tz * this.waterW + tx) * 2] < 1.2) {
+                continue;
+            }
+            const y: number = water[(tz * this.waterW + tx) * 2 + 1];
+            const dir: number = Math.random() * Math.PI * 2;
+            const f = { x, z, y, dx: Math.cos(dir), dz: Math.sin(dir), t: 0 };
+            this.fish.push(f);
+            this.splash(x, y, z, 6);
+            break;
+        }
+    }
+
+    private static splash(x: number, y: number, z: number, n: number): void {
+        for (let i: number = 0; i < n; i++) {
+            const ang: number = Math.random() * Math.PI * 2;
+            const sp: number = 30 + Math.random() * 60;
+            this.spawn(x, y - 4, z, Math.cos(ang) * sp, -120 - Math.random() * 90, Math.sin(ang) * sp, 0.4 + Math.random() * 0.2, 5, 3, 0xfff4ea, 0.95, 800);
+        }
+    }
+
+    // a burst of gold stars round you when a skill levels up
+    static levelUp(): void {
+        if (this.focusX < 0) {
+            return;
+        }
+        for (let i: number = 0; i < 28; i++) {
+            const ang: number = (i / 28) * Math.PI * 2 + Math.random() * 0.2;
+            const sp: number = 110 + Math.random() * 60;
+            const gold: boolean = i % 3 !== 0;
+            this.spawn(this.focusX, this.focusY - 90, this.focusZ, Math.cos(ang) * sp, -60 - Math.random() * 120, Math.sin(ang) * sp, 1.1 + Math.random() * 0.5, gold ? 7 : 5, 3, gold ? 0x30d0ff : 0xe0ffff, 1, 60);
+        }
+        for (let i: number = 0; i < 10; i++) {
+            this.spawn(this.focusX + (Math.random() - 0.5) * 60, this.focusY - 20, this.focusZ + (Math.random() - 0.5) * 60, 0, -160 - Math.random() * 80, 0, 1.2, 5, 2, 0x60e8ff, 1, 0);
+        }
+    }
+
+    // where you are (scene units), for things that fall away from you
+    static focus(): number[] | null {
+        return this.focusX < 0 ? null : [this.focusX, this.focusY, this.focusZ];
+    }
+
+    // dust along a trunk that just hit the ground
+    static dust(x: number, y: number, z: number, dx: number, dz: number, len: number): void {
+        for (let i: number = 0; i < 18; i++) {
+            const k: number = Math.random() * len;
+            const ang: number = Math.random() * Math.PI * 2;
+            const sp: number = 20 + Math.random() * 40;
+            this.spawn(x + dx * k, y - 10, z + dz * k, Math.cos(ang) * sp, -25 - Math.random() * 30, Math.sin(ang) * sp, 1.0 + Math.random() * 0.5, 8, 18, Math.random() < 0.5 ? 0x5a7a8c : 0x6c8898, 0.45, -3);
+        }
+        for (let i: number = 0; i < 8; i++) {
+            const k: number = 0.4 + Math.random() * 0.6;
+            this.spawn(x + dx * len * k, y - 20, z + dz * len * k, (Math.random() - 0.5) * 120, -150 - Math.random() * 100, (Math.random() - 0.5) * 120, 0.6, 5, 4, 0x2a7a4a, 1, 700);
+        }
+    }
+
     // ---- geometry
 
     private static buf: ArrayBuffer = new ArrayBuffer(28 * 6 * 1200);
@@ -511,6 +619,33 @@ export default class GpuFx {
             const flapping: boolean = Math.sin(b.phase * 0.9 + b.bob) > 0.1;
             const lift: number = flapping ? Math.sin(b.phase * 11) : 0.25;
             this.wings(x, y, z, hx, hz, 34, 9, lift * 0.7 - 0.15, 0xf4f4f0, 0x707478);
+        }
+
+        // leaping fish: a silver diamond on an arc, nose first
+        for (const f of this.fish) {
+            const t: number = f.t / 0.75;
+            if (t >= 1) {
+                continue;
+            }
+            const x: number = f.x + f.dx * 150 * t;
+            const z: number = f.z + f.dz * 150 * t;
+            const y: number = f.y - Math.sin(t * Math.PI) * 90;
+            const pitch: number = Math.cos(t * Math.PI) * 0.9; // nose up, then down
+            const hx: number = f.dx * Math.cos(pitch) * 20;
+            const hz: number = f.dz * Math.cos(pitch) * 20;
+            const hy: number = -Math.sin(pitch) * 20;
+            const sx: number = -f.dz * 7;
+            const sz: number = f.dx * 7;
+            this.vert(x + hx, y + hy, z + hz, 0xd8d0c8, 1);
+            this.vert(x + sx, y - 3, z + sz, 0xa09890, 1);
+            this.vert(x - hx, y - hy, z - hz, 0x706860, 1);
+            this.vert(x + hx, y + hy, z + hz, 0xd8d0c8, 1);
+            this.vert(x - sx, y - 3, z - sz, 0xa09890, 1);
+            this.vert(x - hx, y - hy, z - hz, 0x706860, 1);
+            // tail
+            this.vert(x - hx, y - hy, z - hz, 0x706860, 1);
+            this.vert(x - hx * 1.5 + sx, y - hy * 1.5, z - hz * 1.5 + sz, 0x605850, 1);
+            this.vert(x - hx * 1.5 - sx, y - hy * 1.5, z - hz * 1.5 - sz, 0x605850, 1);
         }
 
         // butterflies: tiny wings beating fast

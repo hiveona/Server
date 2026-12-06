@@ -47,7 +47,7 @@ import { canvas2d } from '#/graphics/Canvas.js';
 import { Colors } from '#/graphics/Colors.js';
 import Pix2D from '#/graphics/Pix2D.js';
 import Pix3D from '#/graphics/Pix3D.js';
-import GpuFx from '#/graphics/GpuFx.js';
+import GpuFx, { LocKind } from '#/graphics/GpuFx.js';
 import GpuWorld from '#/graphics/GpuWorld.js';
 import Model from '#/graphics/Model.js';
 import Pix8 from '#/graphics/Pix8.js';
@@ -7196,6 +7196,7 @@ export class Client extends GameShell {
                 const xp: number = this.in.g4();
                 const level: number = this.in.g1();
                 const lastXp: number | undefined = this.skillExperience[stat];
+                const lastLevel: number = this.skillBaseLevel[stat];
                 if (lastXp !== undefined && xp > lastXp && this.localPlayer) {
                     this.addXpFloater(stat, xp - lastXp);
                 }
@@ -7206,6 +7207,9 @@ export class Client extends GameShell {
                     if (xp >= Client.levelExperience[i]) {
                         this.skillBaseLevel[stat] = i + 2;
                     }
+                }
+                if (lastXp !== undefined && this.skillBaseLevel[stat] > lastLevel && GpuWorld.enabled) {
+                    GpuFx.levelUp(); // custom: gold stars round you
                 }
                 this.inPacketType = -1;
                 return true;
@@ -7594,6 +7598,10 @@ export class Client extends GameShell {
             } else if (layer === LocLayer.WALL_DECOR) {
                 this.scene?.removeWallDecoration(level, x, z);
             } else if (layer === LocLayer.GROUND) {
+                // custom: a tree turning into a stump falls over (GPU renderer)
+                if (GpuWorld.enabled && level === this.currentLevel && GpuFx.kindOf(typecode) === LocKind.TREE && (id === -1 || LocType.get(id).name !== LocType.get(otherId).name)) {
+                    GpuWorld.treeFell(typecode);
+                }
                 this.scene.removeLoc(level, x, z);
 
                 const type: LocType = LocType.get(otherId);
