@@ -141,6 +141,12 @@ function hull(m) {
     const tc = m.v([0, -10, STATIONS[0][0]]);
     for (let k = 0; k < 4; k++) m.ttri(tc, t[k], t[k + 1], PLANKS, stern, [0, 0, -1]);
     m.tri(tc, t[4], t[0], RIM, 1, [0, 0, -1]);
+    // its inside face, seen from in the boat, from the floorboards up to the gunwale, and a rim along its top
+    const ti = inner[0];
+    m.ttri(ti[0], ti[1], ti[2], PLANKS, stern, [0, 0, 1]);
+    m.ttri(ti[0], ti[2], ti[3], PLANKS, stern, [0, 0, 1]);
+    m.tri(t[0], ti[0], ti[3], RIM, 1, [0, -1, 0]);
+    m.tri(t[0], ti[3], t[4], RIM, 1, [0, -1, 0]);
     // a seat across the middle, and the tiller and rudder at the stern
     box(m, [-37, -24, -18], [37, -19, 2], RIM, INSIDE);
     box(m, [-3, -36, -100], [3, -31, -50], TILLER);
