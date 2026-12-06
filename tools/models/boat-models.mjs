@@ -3,12 +3,14 @@
 //                     round the mast and bellies the sail out with the wind, so their faces use colours nothing else
 //                     on the boat uses (SAIL, SAIL2, BOOM): that is how it finds those vertices.
 //   model_boat_moored the same hull with the sail furled along the boom (the wm_boat loc)
-// Water level is y = 0, y is negative upwards, 128 units to a tile, the bow points +z. Usage:
+// Water level is y = 0, y is negative upwards, 128 units to a tile, the bow points +z. Built at half size, then
+// scaled by SCALE: a dinghy about three tiles long that a character fits in. Usage:
 //   node tools/models/boat-models.mjs data/src/models/loc
 import fs from 'fs';
 import { hsl, Mesh, encode } from './model-lib.mjs';
 
 const out = process.argv[2];
+export const SCALE = 2; // the client's constants in webclient/src/client/Boat.ts are the scaled ones
 
 const HULL = [hsl(112, 74, 46), hsl(98, 64, 40)]; // outside planks, two shades so the strakes read
 const INSIDE = hsl(150, 106, 66);
@@ -112,7 +114,7 @@ function hull(m) {
 }
 
 const MAST_Z = 36;
-const BOOM_Y = -60;
+const BOOM_Y = -105; // high enough to clear a standing character once scaled
 const BOOM_LEN = 124;
 const HEAD_Y = -236;
 
@@ -176,6 +178,7 @@ if (out) {
     for (const [name, make] of Object.entries(models)) {
         const m = new Mesh();
         make(m);
+        m.V = m.V.map(p => p.map(c => Math.round(c * SCALE)));
         fs.writeFileSync(`${out}/model_${name}.ob2`, encode(m));
         console.log(`model_${name}: ${m.V.length} vertices, ${m.F.length} faces`);
     }

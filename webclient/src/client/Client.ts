@@ -2,7 +2,7 @@ import { playWave, setWaveVolume, BZip2, playMidi, stopMidi, setMidiVolume, Mobi
 
 import GameShell from '#/client/GameShell.js';
 import InputTracking from '#/client/InputTracking.js';
-import Boat, { type WaterField } from '#/client/Boat.js';
+import Boat, { BOAT_FLOOR, BOAT_HELM, type WaterField } from '#/client/Boat.js';
 import { ClientCode } from '#/client/ClientCode.ts';
 
 import FloType from '#/config/FloType.js';
@@ -4482,7 +4482,7 @@ export class Client extends GameShell {
 
             if (i === -1 && this.boat.active) {
                 // custom: standing at the tiller of the boat
-                player.y = this.boatY - 8;
+                player.y = this.boatY + BOAT_FLOOR;
                 this.scene?.addTemporary(this.currentLevel, player.x, player.y, player.z, null, player, id, player.yaw, 60, player.seqStretches);
                 this.pushBoat();
                 continue;
@@ -5220,8 +5220,8 @@ export class Client extends GameShell {
         }
         boat.step(field);
         const player: PlayerEntity = this.localPlayer;
-        player.x = Math.round(boat.x - Math.sin(boat.heading) * 44) - (this.sceneBaseTileX << 7);
-        player.z = Math.round(boat.z - Math.cos(boat.heading) * 44) - (this.sceneBaseTileZ << 7);
+        player.x = Math.round(boat.x - Math.sin(boat.heading) * BOAT_HELM) - (this.sceneBaseTileX << 7);
+        player.z = Math.round(boat.z - Math.cos(boat.heading) * BOAT_HELM) - (this.sceneBaseTileZ << 7);
         player.yaw = player.dstYaw = (boat.yaw() + 1024) & 0x7ff;
         player.routeLength = 0;
         // the water's surface, or the sand where it's beached (y grows downwards)
@@ -5241,7 +5241,7 @@ export class Client extends GameShell {
         if (x < 128 || z < 128 || x >= 13056 || z >= 13056) {
             return;
         }
-        this.scene?.addTemporary(this.currentLevel, x, this.boatY, z, model, null, -1, boat.yaw(), 128, false);
+        this.scene?.addTemporary(this.currentLevel, x, this.boatY, z, model, null, -1, boat.yaw(), 256, false);
     }
 
     // a tap on scene tile x, z while sailing

@@ -16,15 +16,18 @@ import Model from '#/graphics/Model.js';
 
 export const BOAT_MODEL = 3770; // model_boat (tools/models/boat-models.mjs)
 const SAIL_COLOURS = [7654, 7516, 5548]; // the sail's two cloths and the boom: these swing round the mast
-const MAST_Z = 36;
-const BOOM_Y = -60;
-const HEAD_Y = -236;
-const BOOM_LEN = 124;
+// the model's measurements (boat-models.mjs, after its SCALE of 2)
+const MAST_Z = 72;
+const BOOM_Y = -210;
+const HEAD_Y = -472;
+const BOOM_LEN = 248;
+export const BOAT_FLOOR = -16; // where the character stands
+export const BOAT_HELM = 88; // how far aft of the middle the character stands
 
 const MAX_SPEED = 6; // units a cycle, downwind (walking is 4)
 const CLOSE = 0.82; // how close to the wind it sails, radians (47 degrees)
 const NO_GO = 0.72; // a course closer to the wind than this needs tacking
-const CLEAR = 0.32; // the boat's middle stays this far (tiles) from land
+const CLEAR = 0.55; // the boat's middle stays this far (tiles) from land
 const DECEL = 0.02;
 const ACCEL = 0.03;
 
@@ -324,7 +327,7 @@ export default class Boat {
         tiles.reverse();
         if (landing) {
             // come in straight for the last two tiles if there's room
-            const back = [landing.dockX - Math.sin(landing.heading) * 256, landing.dockZ - Math.cos(landing.heading) * 256];
+            const back = [landing.dockX - Math.sin(landing.heading) * 384, landing.dockZ - Math.cos(landing.heading) * 384];
             if (Boat.depth(f, back[0], back[1]) > 1 && Boat.clearLine(f, back[0], back[1], landing.dockX, landing.dockZ)) {
                 tiles.splice(tiles.length - 1, 0, back);
             }
@@ -466,8 +469,8 @@ export default class Boat {
             if (this.wakeDist > 28) {
                 this.wakeDist = 0;
                 const w = this.wakeNext * 5;
-                this.wake[w] = (this.x - Math.sin(this.heading) * 90) / 128;
-                this.wake[w + 1] = (this.z - Math.cos(this.heading) * 90) / 128;
+                this.wake[w] = (this.x - Math.sin(this.heading) * 190) / 128;
+                this.wake[w + 1] = (this.z - Math.cos(this.heading) * 190) / 128;
                 this.wake[w + 2] = performance.now() / 1000;
                 this.wake[w + 3] = clamp(0.4 + this.speed / MAX_SPEED, 0.4, 1);
                 this.wake[w + 4] = this.heading;
@@ -541,12 +544,12 @@ export default class Boat {
                 // round the mast: 'aft' along the boom, 'belly' out to the side
                 const aft = MAST_Z - z;
                 const h = clamp((BOOM_Y - y) / (BOOM_Y - HEAD_Y), 0, 1);
-                const chord = Math.max(8, BOOM_LEN * (1 - h));
+                const chord = Math.max(16, BOOM_LEN * (1 - h));
                 const u = clamp(aft / chord, 0, 1);
                 let belly = 0;
-                if (y < BOOM_Y - 3) {
-                    belly = s * this.fill * 20 * Math.sin(Math.PI * u) * (1 - 0.4 * h);
-                    belly += luff * 4 * Math.sin(t * 9 + u * 6 + h * 3) * u; // flapping when slack
+                if (y < BOOM_Y - 6) {
+                    belly = s * this.fill * 40 * Math.sin(Math.PI * u) * (1 - 0.4 * h);
+                    belly += luff * 8 * Math.sin(t * 9 + u * 6 + h * 3) * u; // flapping when slack
                 }
                 const side = x + belly;
                 x = s * aft * sinB + side * cosB;
