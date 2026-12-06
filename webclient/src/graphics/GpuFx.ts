@@ -698,24 +698,53 @@ export default class GpuFx {
     private static shots: { x: number; y: number; z: number; tx: number; ty: number; tz: number; t: number; dur: number; kind: number }[] = [];
     private static clouds: { x: number; y: number; z: number; t: number; life: number; next: number }[] = [];
 
+    // seq ids of his animations (data/src/pack/seq.pack, wm_king_*) and the frame each one lands on
+    private static readonly KING_SLAM: number = 1029;
+    private static readonly KING_THROW: number = 1030;
+    private static readonly KING_CAST: number = 1031;
+    private static bossSeq: number = -1;
+    private static bossTarget: number[] = []; // the tiles the attack in progress will hit: x, z pairs (tile corners)
+
     static bossSeen(x: number, y: number, z: number, yaw: number, phase: number, seq: number, frame: number, frames: number): void {
         this.bossAt = [x, y, z, yaw, phase];
         this.bossSeenAt = this.time;
-        // the swing lands on the animation's middle frame
-        const key: number = -100;
-        const prev: number | undefined = this.lastFrame.get(key);
-        this.lastFrame.set(key, frame);
-        const hit: number = Math.max(1, (frames * 0.55) | 0);
-        if ((seq === 128 || seq === 132) && prev !== undefined && prev !== frame && frame === hit) {
-            const me: number[] | null = this.focus();
-            if (phase === 1) {
-                const [fx, fz] = this.ahead(320);
-                this.slam(fx, fz);
-            } else if (me && phase === 2) {
-                this.volley(me[0], me[1], me[2]);
-            } else if (me) {
-                this.fireball(me[0], me[1], me[2]);
+        void frames;
+        const prev: number | undefined = this.lastFrame.get(-100);
+        this.lastFrame.set(-100, frame);
+        const me: number[] | null = this.focus();
+        if (seq !== this.bossSeq) {
+            // a new attack starts: mark exactly the tiles it will hit, for exactly as long as the wind-up lasts
+            this.bossSeq = seq;
+            if (seq === this.KING_SLAM) {
+                // where the maul's head comes down: ahead of him and off to his left hand
+                const a: number = (yaw / 2048) * Math.PI * 2;
+                const hx: number = x - Math.sin(a) * 390 - Math.cos(a) * 130;
+                const hz: number = z - Math.cos(a) * 390 + Math.sin(a) * 130;
+                this.bossTarget = this.block(hx, hz, 1);
+                this.warn(this.bossTarget, y, 3); // the maul lands 3 ticks after he starts to lift it
+            } else if (seq === this.KING_THROW && me) {
+                // thorns: your tile and four more round it
+                const t: number[] = this.block(me[0], me[2], 0);
+                for (const [dx, dz] of [[-2, 1], [1, 2], [2, -1], [-1, -2]]) {
+                    t.push(t[0] + dx * 128, t[1] + dz * 128);
+                }
+                this.bossTarget = t;
+                this.warn(t, y, 2); // thrown on tick 1, lands on tick 2
+            } else if (seq === this.KING_CAST && me) {
+                this.bossTarget = this.block(me[0], me[2], 1);
+                this.warn(this.bossTarget, y, 4, 0xe050a0); // hurled on tick 3, lands on tick 4
             }
+        }
+        if (prev === undefined || prev === frame) {
+            return;
+        }
+        const t: number[] = this.bossTarget;
+        if (seq === this.KING_SLAM && frame === 45) {
+            this.slam(t, y);
+        } else if (seq === this.KING_THROW && frame === 15) {
+            this.volley(t, y);
+        } else if (seq === this.KING_CAST && frame === 45) {
+            this.fireball(t, y);
         }
     }
 
@@ -726,61 +755,102 @@ export default class GpuFx {
         return [b[0] - Math.sin(a) * n, b[2] - Math.cos(a) * n];
     }
 
-    // a dark circle that fills over 'dur' seconds where something is about to land
-    static telegraph(x: number, y: number, z: number, r: number, dur: number, col: number = 0x1e50e0): void {
-        this.decals.push({ x, y, z, r, t: 0, life: dur, col, kind: 0 });
+    // the tiles in a square round the tile under (x, z): r = 0 one tile, 1 three by three. Returns tile corners.
+    static block(x: number, z: number, r: number): number[] {
+        const tx: number = Math.floor(x / 128);
+        const tz: number = Math.floor(z / 128);
+        const out: number[] = [];
+        for (let dx: number = -r; dx <= r; dx++) {
+            for (let dz: number = -r; dz <= r; dz++) {
+                out.push((tx + dx) * 128, (tz + dz) * 128);
+            }
+        }
+        return out;
     }
 
-    static slam(x: number, z: number): void {
-        const y: number = this.bossAt ? this.bossAt[1] : this.focusY;
-        this.decals.push({ x, y, z, r: 520, t: 0, life: 0.6, col: 0x8cb4d2, kind: 1 });
-        this.decals.push({ x, y, z, r: 260, t: 0, life: 1.6, col: 0x141418, kind: 2 }); // scorch
-        this.shake = Math.max(this.shake, 1);
-        for (let i: number = 0; i < 60; i++) {
-            const a: number = Math.random() * Math.PI * 2;
-            const sp: number = 200 + Math.random() * 380;
-            this.spawn(x + Math.cos(a) * 60, y - 10, z + Math.sin(a) * 60, Math.cos(a) * sp, -60 - Math.random() * 90, Math.sin(a) * sp, 0.9 + Math.random() * 0.6, 16, 46, Math.random() < 0.5 ? 0x6c7c88 : 0x58646e, 0.55, 60);
+    // warn of a hit: each tile gets a bright edge and a fill that grows until it covers the tile the moment it lands
+    static readonly TICK: number = 0.6;
+
+    static warn(tiles: number[], y: number, ticks: number, col: number = 0x2850f0): void {
+        for (let i: number = 0; i < tiles.length; i += 2) {
+            this.decals.push({ x: tiles[i], y, z: tiles[i + 1], r: ticks, t: 0, life: ticks * this.TICK, col, kind: 4 });
         }
+    }
+
+    // the hit itself: the tiles flash and throw up dust, nothing outside them
+    private static strike(tiles: number[], y: number, col: number, dust: number): void {
+        for (let i: number = 0; i < tiles.length; i += 2) {
+            this.decals.push({ x: tiles[i], y, z: tiles[i + 1], r: 128, t: 0, life: 0.5, col, kind: 5 });
+            for (let k: number = 0; k < dust; k++) {
+                this.spawn(tiles[i] + Math.random() * 128, y - 8, tiles[i + 1] + Math.random() * 128, (Math.random() - 0.5) * 50, -70 - Math.random() * 150, (Math.random() - 0.5) * 50, 0.7 + Math.random() * 0.5, 12, 30, Math.random() < 0.5 ? 0x6c7c88 : 0x58646e, 0.5, 120);
+            }
+        }
+    }
+
+    private static centre(tiles: number[]): number[] {
+        let x: number = 0;
+        let z: number = 0;
+        for (let i: number = 0; i < tiles.length; i += 2) {
+            x += tiles[i] + 64;
+            z += tiles[i + 1] + 64;
+        }
+        return [x / (tiles.length / 2), z / (tiles.length / 2)];
+    }
+
+    static slam(tiles: number[], y: number): void {
+        this.strike(tiles, y, 0xa0d0ff, 5);
+        this.shake = Math.max(this.shake, 1);
+        const [x, z] = this.centre(tiles);
         for (let i: number = 0; i < 26; i++) {
             const a: number = Math.random() * Math.PI * 2;
-            const sp: number = 120 + Math.random() * 260;
+            const sp: number = 60 + Math.random() * 150;
             this.spawn(x, y - 20, z, Math.cos(a) * sp, -380 - Math.random() * 320, Math.sin(a) * sp, 1.1, 9 + Math.random() * 7, 7, Math.random() < 0.5 ? 0x4a4550 : 0x5e5a64, 1, 1100);
         }
     }
 
-    static rockfall(x: number, y: number, z: number, wait: number = 1.4): void {
-        this.telegraph(x, y, z, 120, wait, 0x1e64f0);
-        this.drops.push({ x, y, z, t: 0, wait });
+    // a rock falls on the tile under (x, z)
+    static rockfall(x: number, y: number, z: number, ticks: number = 3): void {
+        const t: number[] = this.block(x, z, 0);
+        this.warn(t, y, ticks);
+        this.drops.push({ x: t[0] + 64, y, z: t[1] + 64, t: 0, wait: ticks * this.TICK - 0.45 });
     }
 
-    static rootGrab(x: number, y: number, z: number, life: number = 3): void {
-        this.grabs.push({ x, y, z, t: 0, life });
-        for (let i: number = 0; i < 14; i++) {
-            const a: number = Math.random() * Math.PI * 2;
-            this.spawn(x + Math.cos(a) * 80, y - 6, z + Math.sin(a) * 80, Math.cos(a) * 60, -120 - Math.random() * 80, Math.sin(a) * 60, 0.7, 10, 22, 0x3a4a5a, 0.6, 200);
-        }
+    // roots burst up through the tile under (x, z)
+    static rootGrab(x: number, y: number, z: number, ticks: number = 2, life: number = 3): void {
+        const t: number[] = this.block(x, z, 0);
+        this.warn(t, y, ticks, 0x50c878);
+        this.pending.push({ t: ticks * this.TICK, tiles: t, y, kind: 2 });
+        void life;
     }
 
-    static volley(tx: number, ty: number, tz: number): void {
+    static volley(tiles: number[], y: number): void {
         const [sx, sz] = this.ahead(140);
-        const sy: number = (this.bossAt ? this.bossAt[1] : ty) - 330;
-        for (let i: number = 0; i < 9; i++) {
-            const ox: number = (Math.random() - 0.5) * 260;
-            const oz: number = (Math.random() - 0.5) * 260;
-            this.shots.push({ x: sx + (Math.random() - 0.5) * 80, y: sy, z: sz, tx: tx + ox, ty: ty - 10, tz: tz + oz, t: -i * 0.07, dur: 0.55, kind: 0 });
+        const sy: number = (this.bossAt ? this.bossAt[1] : y) - 330;
+        for (let i: number = 0; i < tiles.length; i += 2) {
+            for (let k: number = 0; k < 2; k++) {
+                this.shots.push({ x: sx + (Math.random() - 0.5) * 80, y: sy, z: sz, tx: tiles[i] + 34 + k * 60, ty: y - 10, tz: tiles[i + 1] + 34 + k * 60, t: -k * 0.08, dur: this.TICK - 0.1, kind: 0 });
+            }
+        }
+        this.pending.push({ t: this.TICK, tiles, y, kind: 0 });
+    }
+
+    static fireball(tiles: number[], y: number): void {
+        const [sx, sz] = this.ahead(160);
+        const sy: number = (this.bossAt ? this.bossAt[1] : y) - 420;
+        const [tx, tz] = this.centre(tiles);
+        this.shots.push({ x: sx, y: sy, z: sz, tx, ty: y - 40, tz, t: 0, dur: this.TICK, kind: 1 });
+        this.pending.push({ t: this.TICK, tiles, y, kind: 1 });
+    }
+
+    // spores hang over exactly these tiles for a while
+    static sporeCloud(tiles: number[], y: number, life: number = 5): void {
+        for (let i: number = 0; i < tiles.length; i += 2) {
+            this.decals.push({ x: tiles[i], y, z: tiles[i + 1], r: 128, t: 0, life, col: 0x7a3c6e, kind: 3 });
+            this.clouds.push({ x: tiles[i] + 64, y, z: tiles[i + 1] + 64, t: 0, life, next: Math.random() * 0.3 });
         }
     }
 
-    static fireball(tx: number, ty: number, tz: number): void {
-        const [sx, sz] = this.ahead(160);
-        const sy: number = (this.bossAt ? this.bossAt[1] : ty) - 420;
-        this.shots.push({ x: sx, y: sy, z: sz, tx, ty: ty - 60, tz, t: 0, dur: 0.9, kind: 1 });
-    }
-
-    static sporeCloud(x: number, y: number, z: number, life: number = 5): void {
-        this.clouds.push({ x, y, z, t: 0, life, next: 0 });
-        this.decals.push({ x, y, z, r: 190, t: 0, life, col: 0x7a3c6e, kind: 3 });
-    }
+    private static pending: { t: number; tiles: number[]; y: number; kind: number }[] = [];
 
     private static stepBoss(dt: number): void {
         const t: number = this.time;
@@ -827,6 +897,27 @@ export default class GpuFx {
             }
         }
 
+        for (let i: number = this.pending.length - 1; i >= 0; i--) {
+            const q = this.pending[i];
+            q.t -= dt;
+            if (q.t <= 0) {
+                if (q.kind === 1) {
+                    this.shake = Math.max(this.shake, 0.6);
+                    this.strike(q.tiles, q.y, 0x46c8ff, 2);
+                    const [cx, cz] = this.centre(q.tiles);
+                    for (let k: number = 0; k < 40; k++) {
+                        this.spawn(cx + (Math.random() - 0.5) * 300, q.y - 20, cz + (Math.random() - 0.5) * 300, (Math.random() - 0.5) * 80, -120 - Math.random() * 260, (Math.random() - 0.5) * 80, 0.6 + Math.random() * 0.4, 14, 3, k % 3 ? 0x1e8cff : 0x46c8ff, 1, 300);
+                    }
+                    this.sporeCloud(q.tiles, q.y, 4);
+                } else if (q.kind === 2) {
+                    this.grabs.push({ x: q.tiles[0] + 64, y: q.y, z: q.tiles[1] + 64, t: 0, life: 3 });
+                    this.strike(q.tiles, q.y, 0x5aa078, 6);
+                } else {
+                    this.strike(q.tiles, q.y, 0x6a9ab4, 3);
+                }
+                this.pending.splice(i, 1);
+            }
+        }
         for (let i: number = this.decals.length - 1; i >= 0; i--) {
             const d = this.decals[i];
             d.t += dt;
@@ -838,13 +929,13 @@ export default class GpuFx {
             const d = this.drops[i];
             d.t += dt;
             if (d.t >= d.wait + 0.45) {
-                // the rock lands: dust, chips, a little shake
+                // the rock lands: its tile flashes, dust and chips, a little shake
                 this.shake = Math.max(this.shake, 0.55);
-                this.decals.push({ x: d.x, y: d.y, z: d.z, r: 220, t: 0, life: 0.4, col: 0x8cb4d2, kind: 1 });
-                for (let k: number = 0; k < 24; k++) {
+                this.strike([d.x - 64, d.z - 64], d.y, 0xa0d0ff, 6);
+                for (let k: number = 0; k < 10; k++) {
                     const a: number = Math.random() * Math.PI * 2;
-                    const sp: number = 100 + Math.random() * 200;
-                    this.spawn(d.x, d.y - 20, d.z, Math.cos(a) * sp, -100 - Math.random() * 300, Math.sin(a) * sp, 0.8, k < 10 ? 12 : 18, k < 10 ? 8 : 40, k < 10 ? 0x55505a : 0x6c7c88, k < 10 ? 1 : 0.5, k < 10 ? 1000 : 50);
+                    const sp: number = 60 + Math.random() * 120;
+                    this.spawn(d.x, d.y - 20, d.z, Math.cos(a) * sp, -150 - Math.random() * 300, Math.sin(a) * sp, 0.8, 12, 8, 0x55505a, 1, 1000);
                 }
                 this.drops.splice(i, 1);
             }
@@ -875,20 +966,6 @@ export default class GpuFx {
                 }
             }
             if (k >= 1) {
-                if (s.kind === 1) {
-                    this.shake = Math.max(this.shake, 0.5);
-                    this.decals.push({ x: s.tx, y: s.ty + 60, z: s.tz, r: 300, t: 0, life: 0.45, col: 0x46c8ff, kind: 1 });
-                    for (let q: number = 0; q < 40; q++) {
-                        const a: number = Math.random() * Math.PI * 2;
-                        const sp: number = 120 + Math.random() * 260;
-                        this.spawn(s.tx, s.ty, s.tz, Math.cos(a) * sp, -80 - Math.random() * 260, Math.sin(a) * sp, 0.6 + Math.random() * 0.4, 14, 3, q % 3 ? 0x1e8cff : 0x46c8ff, 1, 300);
-                    }
-                    this.sporeCloud(s.tx, s.ty + 60, s.tz, 4);
-                } else {
-                    for (let q: number = 0; q < 4; q++) {
-                        this.spawn(s.tx, s.ty, s.tz, (Math.random() - 0.5) * 120, -80 - Math.random() * 80, (Math.random() - 0.5) * 120, 0.4, 5, 3, 0x3c5a78, 1, 600);
-                    }
-                }
                 this.shots.splice(i, 1);
             }
         }
@@ -900,10 +977,10 @@ export default class GpuFx {
                 continue;
             }
             if (c.t >= c.next) {
-                c.next = c.t + 0.08;
+                c.next = c.t + 0.3;
                 const a: number = Math.random() * Math.PI * 2;
-                const r: number = Math.random() * 170;
-                this.spawn(c.x + Math.cos(a) * r, c.y - 10, c.z + Math.sin(a) * r, 0, -40 - Math.random() * 30, 0, 1.4, 16, 34, Math.random() < 0.5 ? 0x8a4a96 : 0x5a9a6a, 0.45, -5);
+                const r: number = Math.random() * 60;
+                this.spawn(c.x + Math.cos(a) * r, c.y - 10, c.z + Math.sin(a) * r, 0, -40 - Math.random() * 30, 0, 1.2, 12, 24, Math.random() < 0.5 ? 0x8a4a96 : 0x5a9a6a, 0.45, -5);
             }
         }
     }
@@ -933,6 +1010,16 @@ export default class GpuFx {
         }
     }
 
+    // a flat rectangle on the ground
+    private static quad(x0: number, y: number, z0: number, x1: number, z1: number, col: number, a: number): void {
+        this.vert(x0, y, z0, col, a);
+        this.vert(x1, y, z0, col, a);
+        this.vert(x1, y, z1, col, a);
+        this.vert(x0, y, z0, col, a);
+        this.vert(x1, y, z1, col, a);
+        this.vert(x0, y, z1, col, a);
+    }
+
     private static drawBoss(): void {
         for (const d of this.decals) {
             const k: number = d.t / d.life;
@@ -948,9 +1035,29 @@ export default class GpuFx {
                 this.disc(d.x, y - 2, d.z, r * 0.82, r, d.col, 0.85 * (1 - k));
             } else if (d.kind === 2) {
                 this.disc(d.x, y, d.z, 0, d.r, d.col, 0.6 * (1 - k));
-            } else {
+            } else if (d.kind === 3) {
                 const f: number = Math.min(1, d.t * 3) * Math.min(1, (d.life - d.t) * 2);
-                this.disc(d.x, y, d.z, 0, d.r, d.col, 0.35 * f);
+                this.quad(d.x + 2, y, d.z + 2, d.x + 126, d.z + 126, d.col, 0.4 * f);
+            } else if (d.kind === 4) {
+                // tile warning: a crisp edge exactly on the tile, a fill that grows from the middle and covers the
+                // tile at the moment of the hit; the edge beats faster as it gets close
+                // (d.r = how many ticks it lasts). The fill grows one step per game tick, so it counts the ticks down:
+                // a fully lit tile means the hit lands at the end of this tick. The edge flashes on every tick.
+                const tick: number = d.t / this.TICK;
+                const step: number = Math.floor(tick);
+                const into: number = tick - step;
+                const beat: number = 1 - 0.45 * Math.min(1, into * 2.5);
+                const grown: number = Math.min(1, (step + Math.min(1, into * 6)) / d.r);
+                const e: number = 9;
+                this.quad(d.x, y, d.z, d.x + 128, d.z + e, d.col, beat);
+                this.quad(d.x, y, d.z + 128 - e, d.x + 128, d.z + 128, d.col, beat);
+                this.quad(d.x, y, d.z + e, d.x + e, d.z + 128 - e, d.col, beat);
+                this.quad(d.x + 128 - e, y, d.z + e, d.x + 128, d.z + 128 - e, d.col, beat);
+                const h: number = (64 - e) * grown;
+                this.quad(d.x + 64 - h, y, d.z + 64 - h, d.x + 64 + h, d.z + 64 + h, d.col, 0.3 + 0.35 * grown);
+            } else {
+                // the hit: the whole tile flashes and fades
+                this.quad(d.x, y - 1, d.z, d.x + 128, d.z + 128, d.col, 0.9 * (1 - k) * (1 - k));
             }
         }
         // falling rocks: a jagged lump dropping in after the warning

@@ -1025,3 +1025,11 @@
 1024=ogre_bellows_use
 1025=ogre_longbow
 1026=human_chompybird_ogrebellows
+1027=wm_king_ready
+1028=wm_king_walk
+1029=wm_king_slam
+1030=wm_king_throw
+1031=wm_king_cast
+1032=wm_king_roar
+1033=wm_king_flinch
+1034=wm_king_death

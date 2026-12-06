@@ -1,35 +1,35 @@
 // The Hollow King, Wenmoor's final boss: a stone-and-root giant woken under the Hollow Keep. Three phase looks
-// (1 maul, 2 thorns, 3 burning core) built on the 2004 giant's skeleton: every vertex takes the animation label of the
-// nearest giant vertex in its body part, so the giant's walk/attack/cast/death animations move our own mesh.
+// (1 maul, 2 thorns, 3 burning core) on the 2004 giant's skeleton (labels below); his own animations are written by
+// tools/models/boss-anims.mjs.
 // Built at the giant's scale (about 2 tiles tall); the npc config scales it up. y is negative upwards, -z is forward.
 // Usage: node tools/models/boss-models.mjs data/src/models
 import fs from 'fs';
 import path from 'path';
 import { hsl, Mesh, sub, add, mul, norm, cross, encode } from './model-lib.mjs';
-import { readOb2, writeOb2 } from './ob2.mjs';
+import { writeOb2 } from './ob2.mjs';
 
 const ROOT = process.argv[2] ?? 'data/src/models';
-const base = [readOb2(path.join(ROOT, 'npc/model_2870_npc.ob2')), readOb2(path.join(ROOT, 'npc/model_2862_npc.ob2'))];
-const bone = []; // [x, y, z, label] of every giant vertex
-for (const m of base) m.V.forEach((v, i) => bone.push([...v, m.VL[i]]));
-
-// body parts: which giant labels a part may follow
-const P = {
-    head: [0, 1],
-    chest: [3, 5, 6, 1],
-    belly: [4, 16, 17, 3],
-    hips: [17, 18, 19, 20, 21],
-    rShoulder: [5, 10],
-    lShoulder: [6, 13],
-    rArm: [10, 7, 8, 9, 11],
-    lArm: [13, 14, 15, 12, 2],
-    rHand: [11, 9],
-    lHand: [2, 12],
-    rLeg: [20, 24, 22, 26, 23, 25],
-    lLeg: [21, 30, 28, 29, 27, 31],
-    rFoot: [25, 23],
-    lFoot: [31, 27]
+// Animation labels (the giant's skeleton, base_217). Each body part gets one label; the joints the animations turn
+// about (hips, knees, shoulders, elbows, waist, neck) are loose marker vertices with labels nothing else uses, so
+// every phase model pivots at exactly the same points whatever is growing on it.
+const KNEE = -66, ELBOW = -172;
+const LABEL = {
+    head: () => 0,
+    chest: () => 3,
+    belly: () => 17,
+    hips: () => 19,
+    rShoulder: () => 5,
+    lShoulder: () => 6,
+    rArm: p => (p[1] < ELBOW ? 5 : 9),
+    lArm: p => (p[1] < ELBOW ? 6 : 12),
+    rHand: () => 11,
+    lHand: () => 2,
+    rLeg: p => (p[1] < KNEE ? 24 : 23),
+    lLeg: p => (p[1] < KNEE ? 30 : 27),
+    rFoot: () => 25,
+    lFoot: () => 31
 };
+const JOINTS = { 20: [22, -128, 0], 21: [-22, -128, 0], 26: [17, KNEE, -2], 22: [17, KNEE, -2], 29: [-17, KNEE, -2], 28: [-17, KNEE, -2], 10: [50, -214, 0], 13: [-50, -214, 0], 7: [54, ELBOW, 2], 14: [-54, ELBOW, 2], 4: [0, -152, 0], 1: [0, -234, -18], 16: [0, -152, 0] };
 
 const rgb = (r, g, b) => hsl(r, g, b);
 const C = {
@@ -60,15 +60,9 @@ class Boss {
         this.m = new Mesh();
         this.L = [];
     }
-    // add vertices that follow one body part
+    // add a vertex that follows one body part
     v(p, part) {
-        let best = 0, bd = Infinity;
-        for (const [x, y, z, l] of bone) {
-            if (!P[part].includes(l)) continue;
-            const d = (x - p[0]) ** 2 + (y - p[1]) ** 2 + (z - p[2]) ** 2;
-            if (d < bd) { bd = d; best = l; }
-        }
-        this.L.push(best);
+        this.L.push(LABEL[part](p));
         return this.m.v(p);
     }
     // a lumpy rock: r = [rx, ry, rz]; col(normal) picks each face's colour
@@ -159,6 +153,10 @@ class Boss {
     }
     build() {
         const F = this.m.F;
+        for (const [label, at] of Object.entries(JOINTS)) {
+            this.L.push(Number(label));
+            this.m.v(at);
+        }
         return { V: this.m.V, VL: this.L, F: F.map(f => [f[0], f[1], f[2], f[3]]), FP: null, FL: null, FI: F.map(f => f[4]), FA: null, pri: 0, tex: Buffer.alloc(0) };
     }
 }
