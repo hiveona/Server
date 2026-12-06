@@ -4,6 +4,7 @@
 //   npm run build        (packs the cache, needs Java)
 //   npm run build:web    (this script)
 
+import { execSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import zlib from 'zlib';
@@ -212,6 +213,8 @@ fs.copyFileSync('web/boat.css', path.join(OUT, 'boat.css'));
 fs.cpSync('web/fonts', path.join(OUT, 'fonts'), { recursive: true }); // the HUD's pixel font (SIL OFL, see web/fonts/OFL.txt)
 // world map of the generated island (written by tools/worldgen)
 if (fs.existsSync('web/worldmap')) fs.cpSync('web/worldmap', path.join(OUT, 'worldmap'), { recursive: true });
+// the far land the GPU renderer draws past the loaded area, built from the island's maps (tools/worldgen/far-land.mjs)
+execSync(`node tools/worldgen/far-land.mjs ${path.join(OUT, 'worldmap', 'far.bin')}`, { stdio: 'inherit' });
 // the skill guides: what each skill unlocks by level, read from the game's content (see tools/guide/SkillGuide.ts)
 fs.writeFileSync(path.join(OUT, 'skillguide.json'), JSON.stringify(buildSkillGuide()));
 fs.writeFileSync(path.join(OUT, '.nojekyll'), '');

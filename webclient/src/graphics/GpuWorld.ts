@@ -47,7 +47,8 @@ const WAKE = 80; // wake dots behind the sailing boat (client/Boat.ts, WAKE_SPOT
 const NEAR = 50;
 const DETAIL_TILES = 4; // the ground detail texture repeats every 4 tiles
 const GROUND = -2; // texture layer marking smooth ground, which gets the detail texture
-const FAR = 14000; // covers the software far plane at the longest view distance and zoom (Pix3D.farZ)
+const FAR = 48000; // covers the far land (FAR_LAND_END) as well as the software far plane (Pix3D.farZ)
+const FAR_LAND_END = 300 * 128; // custom: how far the far land reaches before it is all haze (scene units)
 const SHADOW = 2048; // sun shadow map size (modern look)
 
 // custom: terrain look. 2 (default) = modern: a sky with clouds, sun shadows, haze into the horizon, and bare rock
@@ -237,6 +238,7 @@ uniform float u_look;      // 0 classic, 1 modern light, 2 modern terrain
 uniform sampler2DShadow u_shadow;
 uniform float u_haze;      // distance where far ground is mostly haze
 uniform vec3 u_moodTint;   // the area's light colour
+uniform vec4 u_far;        // far land: on, where the loaded ground takes over (distance), loaded area size in tiles
 uniform vec2 u_sway;       // x < 0: this model glows (mushrooms), y its own phase
 uniform vec4 u_mood; // custom (mockup): the boss arena's light: tint rgb, strength
 uniform vec3 u_moodFog;
@@ -342,6 +344,8 @@ void main() {
         o_col = vec4(0.0);
         return;
     }
+    // far land: hidden where the loaded ground is drawn, so the two meet at the edge of the drawn area
+    if (u_far.x > 0.5 && v_dist < u_far.y && v_tile.x > 1.0 && v_tile.y > 1.0 && v_tile.x < u_far.z - 1.0 && v_tile.y < u_far.w - 1.0) discard;
     vec3 c = v_col.rgb;
     bool wet = false; // drawn as water or shore ground here, not with its texture
     if (u_terrain > 0.5) {
@@ -441,6 +445,13 @@ export default class GpuWorld {
     private static terrainF: Float32Array = new Float32Array(GpuWorld.terrain);
     private static terrainU: Uint32Array = new Uint32Array(GpuWorld.terrain);
     private static terrainCount: number = 0;
+    // custom: far land, a coarse copy of the whole island (worldmap/far.bin from tools/worldgen/far-land.mjs) drawn past
+    // the loaded area, so the view reaches far beyond the old 25-50 tiles
+    static sceneBaseX: number = 0; // world tile of the loaded area's corner (set by the client each frame)
+    static sceneBaseZ: number = 0;
+    private static far: { vao: WebGLVertexArrayObject; count: number; originX: number; originZ: number } | null = null;
+    private static farState: number = 0; // 0 not asked, 1 loading, 2 ready or failed
+    private static farData: ArrayBuffer | null = null;
     private static terrainEntry: Entry | null = null;
     private static fxEntry: Entry | null = null;
     private static trees: Map<number, TreeSnap> = new Map(); // typecode -> where it was last drawn
@@ -907,6 +918,88 @@ export default class GpuWorld {
                 GpuFx.point(kind, relX + this.eyeX, relY + this.eyeY, relZ + this.eyeZ, kind === LocKind.TREE || kind === LocKind.SHROOM ? model.maxY : 0);
             }
         }
+    }
+
+    private static loadFar(gl: WebGL2RenderingContext): void {
+        if (this.farState === 0) {
+            this.farState = 1;
+            fetch('worldmap/far.bin')
+                .then(r => (r.ok ? r.arrayBuffer() : null))
+                .then(b => {
+                    this.farData = b;
+                    if (!b) this.farState = 2;
+                })
+                .catch(() => (this.farState = 2));
+            return;
+        }
+        if (this.farState !== 1 || !this.farData) {
+            return;
+        }
+        const d: DataView = new DataView(this.farData);
+        const originX: number = d.getInt32(0, true);
+        const originZ: number = d.getInt32(4, true);
+        const n: number = d.getInt16(8, true);
+        const step: number = d.getInt16(10, true) * 128;
+        // the island's points, then a ring of open sea round it out past the far end, so the sea meets the sky
+        const ring: number = n + 2;
+        const verts: ArrayBuffer = new ArrayBuffer((n * n + ring * 4) * Layout.STRIDE);
+        const f: Float32Array = new Float32Array(verts);
+        const c: Uint32Array = new Uint32Array(verts);
+        let v: number = 0;
+        const put = (x: number, y: number, z: number, rgb: number): void => {
+            const o: number = v * Layout.WORDS;
+            f[o] = x;
+            f[o + 1] = y;
+            f[o + 2] = z;
+            f[o + 3] = 0;
+            f[o + 4] = 0;
+            f[o + 5] = -1;
+            c[o + 6] = rgb;
+            v++;
+        };
+        let seaY: number = 0;
+        let seaRgb: number = 0;
+        for (let gx: number = 0; gx < n; gx++) {
+            for (let gz: number = 0; gz < n; gz++) {
+                const o: number = 12 + (gx * n + gz) * 5;
+                const rgb: number = 0xff000000 | (d.getUint8(o + 4) << 16) | (d.getUint8(o + 3) << 8) | d.getUint8(o + 2);
+                put(gx * step, d.getInt16(o, true), gz * step, rgb);
+                if (gx === 0 && gz === 0) {
+                    seaY = d.getInt16(o, true);
+                    seaRgb = rgb;
+                }
+            }
+        }
+        const idx: number[] = [];
+        for (let gx: number = 0; gx < n - 1; gx++) {
+            for (let gz: number = 0; gz < n - 1; gz++) {
+                const a: number = gx * n + gz;
+                idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+            }
+        }
+        // the sea ring: four big quads round the square
+        const size: number = (n - 1) * step;
+        const out: number = FAR_LAND_END * 1.5;
+        const base: number = v;
+        for (const [x, z] of [[0, 0], [size, 0], [size, size], [0, size], [-out, -out], [size + out, -out], [size + out, size + out], [-out, size + out]]) {
+            put(x, seaY, z, seaRgb);
+        }
+        for (let k: number = 0; k < 4; k++) {
+            const i0: number = base + k, i1: number = base + ((k + 1) % 4), o0: number = base + 4 + k, o1: number = base + 4 + ((k + 1) % 4);
+            idx.push(i0, o0, i1, i1, o0, o1);
+        }
+        const e: Entry = this.newEntry(gl);
+        this.live.delete(e); // never expires
+        gl.bindVertexArray(e.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, e.buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(verts, 0, v * Layout.STRIDE), gl.STATIC_DRAW);
+        const ib: WebGLBuffer = gl.createBuffer()!;
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(idx), gl.STATIC_DRAW);
+        gl.bindVertexArray(null);
+        this.far = { vao: e.vao, count: idx.length, originX, originZ };
+        this.farData = null;
+        this.farState = 2;
     }
 
     private static newEntry(gl: WebGL2RenderingContext): Entry {
@@ -1404,7 +1497,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_pass', 'u_lx', 'u_ly', 'u_lz', 'u_lc', 'u_lr', 'u_look', 'u_shadow', 'u_haze', 'u_sun', 'u_skyTime', 'u_skyNight', 'u_skyDusk', 'u_sway', 'u_tilt', 'u_edgeUp', 'u_moodHaze', 'u_moodTint', 'u_wake', 'u_mood', 'u_moodFog']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_pass', 'u_lx', 'u_ly', 'u_lz', 'u_lc', 'u_lr', 'u_look', 'u_shadow', 'u_haze', 'u_sun', 'u_skyTime', 'u_skyNight', 'u_skyDusk', 'u_sway', 'u_tilt', 'u_edgeUp', 'u_moodHaze', 'u_moodTint', 'u_wake', 'u_far', 'u_mood', 'u_moodFog']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
         if (TERRAIN_LOOK > 0) {
@@ -1577,7 +1670,14 @@ export default class GpuWorld {
         gl.uniform3f(u.u_fog, fog[0], fog[1], fog[2]);
         // fade out before the edge of the drawn area (25 tiles = 3200 by default, more with a longer view distance)
         const fogEnd = Pix3D.drawEdge;
-        gl.uniform2f(u.u_fogRange, fogEnd * (0.84 - 0.1 * mk), fogEnd);
+        if (TERRAIN_LOOK > 0) {
+            this.loadFar(gl);
+        }
+        // with the far land, the haze reaches much further out: the drawn area no longer ends at the loaded ground
+        const far: boolean = TERRAIN_LOOK > 0 && this.far !== null;
+        const fadeEnd: number = far ? FAR_LAND_END : fogEnd;
+        gl.uniform2f(u.u_fogRange, fadeEnd * (0.84 - 0.1 * mk), fadeEnd);
+        gl.uniform4f(u.u_far, 0, 0, 0, 0);
         gl.uniform1f(u.u_night, night);
         gl.uniform1f(u.u_dusk, dusk);
         gl.uniform1f(u.u_grade, grade);
@@ -1618,10 +1718,10 @@ export default class GpuWorld {
         for (let i: number = 0; i < 8; i++) {
             mood[i] += (this.moodTarget[i] - mood[i]) * 0.03;
         }
-        gl.uniform1f(u.u_haze, fogEnd / mood[7]);
+        gl.uniform1f(u.u_haze, (far ? Math.max(fogEnd, 9000) : fogEnd) / mood[7]);
         gl.uniform3f(u.u_moodTint, mood[0], mood[1], mood[2]);
         gl.uniform4f(u.u_moodHaze, mood[3], mood[4], mood[5], mood[6]);
-        const edgeUp: number = -Math.max(64, this.seaLevel - this.eyeY) / fogEnd;
+        const edgeUp: number = -Math.max(64, this.seaLevel - this.eyeY) / fadeEnd;
         gl.uniform1f(u.u_edgeUp, edgeUp);
         gl.uniform3fv(u.u_wake, this.wake);
 
@@ -1659,6 +1759,18 @@ export default class GpuWorld {
             gl.drawArrays(gl.TRIANGLES, 0, 3);
             gl.enable(gl.DEPTH_TEST);
             gl.useProgram(this.prog);
+        }
+
+        // custom: far land, under the loaded ground where they overlap, and cut away inside the drawn part of the loaded area
+        if (far && this.far) {
+            gl.bindVertexArray(this.far.vao);
+            gl.uniform2f(u.u_yaw, 0, 1);
+            gl.uniform3f(u.u_off, (this.far.originX - this.sceneBaseX) * 128 - this.eyeX, 10 - this.eyeY, (this.far.originZ - this.sceneBaseZ) * 128 - this.eyeZ);
+            gl.uniform4f(u.u_far, 1, fogEnd - 2 * 128, this.waterW, this.waterH);
+            gl.disable(gl.CULL_FACE);
+            gl.drawElements(gl.TRIANGLES, this.far.count, gl.UNSIGNED_INT, 0);
+            gl.enable(gl.CULL_FACE);
+            gl.uniform4f(u.u_far, 0, 0, 0, 0);
         }
 
         // terrain

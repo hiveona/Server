@@ -4527,6 +4527,8 @@ export class Client extends GameShell {
     private pushNpcs(): void {
         GpuWorld.clearSpots();
         GpuFx.glowNpcs.clear(); // custom
+        GpuWorld.sceneBaseX = this.sceneBaseTileX; // custom: where the loaded area sits, for the far land
+        GpuWorld.sceneBaseZ = this.sceneBaseTileZ;
         for (let i: number = 0; i < this.npcCount; i++) {
             const npc: NpcEntity | null = this.npcs[this.npcIds[i]];
             const typecode: number = ((this.npcIds[i] << 14) + 0x1fff_ffff + 1) | 0;
