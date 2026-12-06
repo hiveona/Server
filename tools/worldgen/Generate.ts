@@ -3026,25 +3026,25 @@ for (let i = locs.length - 1; i >= 0; i--) {
 const TREE_VARIANTS: Record<number, number[]> = {
     1276: [3462, 3463, 3464], // tree
     1278: [3465, 3466, 3467], // tree2
-    1281: [3468, 3469, 3470], // oaktree
-    1308: [3471, 3472, 3473], // willow_tree
-    1307: [3474, 3475, 3476], // maple_tree
-    1309: [3477, 3478, 3479], // yew_tree
-    1306: [3480, 3481, 3482], // magic_tree
-    1315: [3483, 3484, 3485], // loc_1315
-    1316: [3486, 3487, 3488], // loc_1316
-    3404: [3489, 3490, 3491], // wm_redwood
-    3405: [3492, 3493, 3494], // wm_redwood_young
-    3406: [3495, 3496, 3497], // wm_red_tree
-    3407: [3498, 3499, 3500], // wm_red_oak
-    3408: [3501, 3502, 3503], // wm_birch
-    3409: [3504, 3505, 3506], // wm_birch2
-    3412: [3507, 3508, 3509] // wm_spore_willow
+    1281: [3468, 3469, 3471], // oaktree
+    1308: [3472, 3473, 3474], // willow_tree
+    1307: [3475, 3476, 3477], // maple_tree
+    1309: [3478, 3479, 3480], // yew_tree
+    1306: [3481, 3482, 3483], // magic_tree
+    1315: [3484, 3485, 3486], // loc_1315
+    1316: [3487, 3488, 3489], // loc_1316
+    3404: [3490, 3491, 3492], // wm_redwood
+    3405: [3493, 3494, 3495], // wm_redwood_young
+    3406: [3496, 3497, 3498], // wm_red_tree
+    3407: [3499, 3500, 3501], // wm_red_oak
+    3408: [3502, 3503, 3504], // wm_birch
+    3409: [3505, 3506, 3507], // wm_birch2
+    3412: [3508, 3509, 3510], // wm_spore_willow
 };
-const SAPLING = 3510;
-const BIG_FERNS = [3511, 3512, 3513];
-const BIG_BUSHES = [3514, 3515];
-const RED_FERN_BIG = 3516;
+const SAPLING = 3511;
+const BIG_FERNS = [3512, 3513, 3514];
+const BIG_BUSHES = [3515, 3516];
+const RED_FERN_BIG = 3517;
 const treeLook = (l: { x: number; z: number; id: number; shape: number; level?: number }) => {
     const fi = DECOR.ferns.indexOf(l.id), bi = DECOR.bushes.indexOf(l.id);
     if ((fi >= 0 || bi >= 0) && (l.level ?? 0) === 0 && forestDensity(l.x, l.z) > 0.3) return fi >= 0 ? BIG_FERNS[fi % 3] : BIG_BUSHES[bi];

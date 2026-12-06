@@ -7,6 +7,7 @@ import Party from '#/engine/Party.js';
 import Fog from '#/engine/Fog.js';
 import Island from '#/engine/Island.js';
 import Stations from '#/engine/Stations.js';
+import Boat from '#/engine/Boat.js';
 import WorkerServer from '#/server/worker/WorkerServer.js';
 
 const world = World as any;
@@ -40,6 +41,8 @@ Fog.onReply = reply => self.postMessage({ type: 'fog', reply });
 Island.onReply = reply => self.postMessage({ type: 'island', reply });
 // crafting stations: tap one for its make menu
 Stations.onReply = reply => self.postMessage({ type: 'station', reply });
+// the test sailing boat: board, step off (the sailing itself is in the client)
+Boat.onReply = reply => self.postMessage({ type: 'boat', reply });
 
 const serverHandler = self.onmessage!;
 self.onmessage = (e: MessageEvent) => {
@@ -65,6 +68,10 @@ self.onmessage = (e: MessageEvent) => {
     }
     if (e.data?.type === 'station') {
         Stations.command(e.data.cmd);
+        return;
+    }
+    if (e.data?.type === 'boat') {
+        Boat.command(e.data.cmd);
         return;
     }
     serverHandler.call(self, e);
