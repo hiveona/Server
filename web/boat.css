@@ -1,0 +1,35 @@
+/* The test sailing boat's wind vane (see boat.js): only shown at sea. Taps go straight through it. */
+#boat-vane {
+    position: fixed;
+    z-index: 30;
+    top: calc(max(10px, env(safe-area-inset-top)) + 58px);
+    right: max(12px, env(safe-area-inset-right));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    pointer-events: none;
+}
+#boat-vane[hidden] {
+    display: none;
+}
+#boat-vane canvas {
+    width: 48px;
+    height: 48px;
+    image-rendering: pixelated;
+    background: #3d3428;
+    box-shadow:
+        0 -2px 0 0 #0c0a07,
+        0 2px 0 0 #0c0a07,
+        -2px 0 0 0 #0c0a07,
+        2px 0 0 0 #0c0a07,
+        inset 2px 2px 0 0 #6d5d47,
+        inset -2px -2px 0 0 #211b13;
+}
+#boat-vane .boat-vane-label {
+    font-family: 'Pixelify Sans', monospace;
+    font-size: 12px;
+    color: #ffd54a;
+    text-shadow: 1px 1px 0 #0c0a07;
+    white-space: nowrap;
+}
