@@ -41,8 +41,12 @@ fs.writeFileSync(OUT, out);
 // ids: keep existing ones, new names go on the end
 const pack = fs.readFileSync(PACK, 'utf8').trimEnd().split('\n');
 const have = new Set(pack.map(l => l.split('=')[1]));
-let next = Math.max(...pack.map(l => Number(l.split('=')[0]))) + 1;
-for (const [, name] of names) if (!have.has(name)) pack.push(`${next++}=${name}`);
+// new names take the lowest free ids after the last one in use (the packer wants no gaps)
+const used = new Set(pack.map(l => Number(l.split('=')[0])));
+let next = 0;
+const nextFree = () => { while (used.has(next)) next++; used.add(next); return next; };
+for (const [, name] of names) if (!have.has(name)) pack.push(`${nextFree()}=${name}`);
+pack.sort((a, b) => Number(a.split('=')[0]) - Number(b.split('=')[0]));
 fs.writeFileSync(PACK, pack.join('\n') + '\n');
 
 // woodcutting table: each variant next to its original
