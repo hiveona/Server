@@ -2227,3 +2227,5 @@
 3755=model_waterfall
 3756=model_sea_stack
 3757=model_sea_rock
+3770=model_boat
+3771=model_boat_moored

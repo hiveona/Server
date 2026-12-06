@@ -107,6 +107,7 @@ import AutoPlay from '#/engine/AutoPlay.js';
 import Party from '#/engine/Party.js';
 import Fog from '#/engine/Fog.js';
 import Stations from '#/engine/Stations.js';
+import Boat from '#/engine/Boat.js';
 import RareSpots from '#/engine/RareSpots.js';
 import { convertRetiredGear } from '#/engine/GearConvert.js';
 import NullClientSocket from '#/server/NullClientSocket.js';
@@ -408,6 +409,7 @@ class World {
             RareSpots.tick(); // the wild island's moving rare spots
             Island.tick(); // island projects and the upgrade board
             Stations.tick(); // tap a crafting station: its make menu, then making
+            Boat.tick(); // the test sailing boat: moored at the cove, the character follows it at sea
 
             // Spawn triggers, despawn triggers
             this.processNpcEventQueue();
