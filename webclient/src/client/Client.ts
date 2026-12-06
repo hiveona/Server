@@ -2,7 +2,7 @@ import { playWave, setWaveVolume, BZip2, playMidi, stopMidi, setMidiVolume, Mobi
 
 import GameShell from '#/client/GameShell.js';
 import InputTracking from '#/client/InputTracking.js';
-import Boat, { BOAT_FLOOR, BOAT_HELM, type WaterField } from '#/client/Boat.js';
+import Boat, { BOAT_BOW, BOAT_FLOOR, BOAT_HELM, BOAT_STERN, type WaterField } from '#/client/Boat.js';
 import { ClientCode } from '#/client/ClientCode.ts';
 
 import FloType from '#/config/FloType.js';
@@ -188,6 +188,7 @@ export class Client extends GameShell {
     // custom: the test sailing boat (client/Boat.ts); web/boat.js hooks it up to the world
     boat: Boat = new Boat();
     private boatY: number = 0;
+    private boatPlayerLift: number = 0;
     pendingRunMode: number = -1; // custom: the phone HUD's run button sets this (0 walk, 1 run)
     private orbitCameraFineX: number = 0; // custom: smooth camera follow
     private orbitCameraFineZ: number = 0;
@@ -4483,7 +4484,7 @@ export class Client extends GameShell {
 
             if (i === -1 && this.boat.active) {
                 // custom: standing at the tiller of the boat
-                player.y = this.boatY + BOAT_FLOOR;
+                player.y = this.boatY + BOAT_FLOOR + this.boatPlayerLift;
                 this.scene?.addTemporary(this.currentLevel, player.x, player.y, player.z, null, player, id, player.yaw, 60, player.seqStretches);
                 this.pushBoat();
                 continue;
@@ -5225,9 +5226,22 @@ export class Client extends GameShell {
         player.z = Math.round(boat.z - Math.cos(boat.heading) * BOAT_HELM) - (this.sceneBaseTileZ << 7);
         player.yaw = player.dstYaw = (boat.yaw() + 1024) & 0x7ff;
         player.routeLength = 0;
-        // the water's surface, or the sand where it's beached (y grows downwards)
-        const ground: number = this.getHeightmapY(this.currentLevel, Math.round(boat.x) - (this.sceneBaseTileX << 7), Math.round(boat.z) - (this.sceneBaseTileZ << 7));
-        this.boatY = Math.min(Boat.surface(field, boat.x, boat.z), ground) + boat.bob();
+        // the hull rides on the water, or up the sand at the bow or stern where it's nosed in (y grows downwards):
+        // the height under the bow and stern sets its tilt, so the ground never shows through the hull
+        const sea: number = Boat.surface(field, boat.x, boat.z);
+        const under = (along: number): number => {
+            const x: number = Math.round(boat.x + Math.sin(boat.heading) * along) - (this.sceneBaseTileX << 7);
+            const z: number = Math.round(boat.z + Math.cos(boat.heading) * along) - (this.sceneBaseTileZ << 7);
+            return Math.min(sea, this.getHeightmapY(this.currentLevel, x, z));
+        };
+        const bow: number = under(BOAT_BOW);
+        const stern: number = under(-BOAT_STERN);
+        const mid: number = Math.min(sea, under(0), (bow * BOAT_STERN + stern * BOAT_BOW) / (BOAT_BOW + BOAT_STERN));
+        const pitch: number = Math.atan2(stern - bow, BOAT_BOW + BOAT_STERN);
+        boat.groundPitch += (pitch - boat.groundPitch) * 0.15;
+        boat.afloat += ((mid >= sea - 1 && Math.abs(pitch) < 0.01 ? 1 : 0) - boat.afloat) * 0.05;
+        this.boatY = mid - 3 + boat.bob(); // a few units of freeboard so the floor never dips under
+        this.boatPlayerLift = Math.round(Math.sin(boat.groundPitch) * BOAT_HELM); // the helm is aft: lower when bow-up
         GpuWorld.setWake(boat.wake, this.sceneBaseTileX, this.sceneBaseTileZ);
     }
 

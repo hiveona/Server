@@ -9,3 +9,5 @@ op1=Board
 blockwalk=no
 blockrange=no
 active=yes
+// the hull follows the ground, so a boat pulled up on the beach rides up the sand instead of sinking into it
+hillskew=yes

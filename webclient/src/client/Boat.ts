@@ -26,6 +26,8 @@ const HEAD_Y = -472;
 const BOOM_LEN = 248;
 export const BOAT_FLOOR = -16; // where the character stands
 export const BOAT_HELM = 88; // how far aft of the middle the character stands
+export const BOAT_BOW = 180; // how far the bow and stern reach from the middle
+export const BOAT_STERN = 200;
 
 const MAX_SPEED = 6; // units a cycle, downwind (walking is 4)
 const CLOSE = 0.82; // how close to the wind it sails, radians (47 degrees)
@@ -461,15 +463,23 @@ export default class Boat {
         if (this.speed > 0.01) {
             const vx = Math.sin(this.heading) * this.speed;
             const vz = Math.cos(this.heading) * this.speed;
-            const here = Boat.depth(f, this.x, this.z);
-            const ok = (d: number): boolean => d >= CLEAR || d > here; // never onto the shore, but always out from it
-            if (ok(Boat.depth(f, this.x + vx, this.z + vz))) {
+            // the middle keeps CLEAR off the shore and the bow and stern stay in the water; a move that gets further
+            // out is always allowed, so a boat that's nosed in can always leave
+            const sx = Math.sin(this.heading);
+            const sz = Math.cos(this.heading);
+            const room = (x: number, z: number): number => Math.min(Boat.depth(f, x, z) - CLEAR, Boat.depth(f, x + sx * BOAT_BOW, z + sz * BOAT_BOW), Boat.depth(f, x - sx * BOAT_STERN, z - sz * BOAT_STERN));
+            const here = room(this.x, this.z);
+            const ok = (x: number, z: number): boolean => {
+                const r = room(x, z);
+                return r >= 0 || r > here;
+            };
+            if (ok(this.x + vx, this.z + vz)) {
                 this.x += vx;
                 this.z += vz;
-            } else if (ok(Boat.depth(f, this.x + vx, this.z))) {
+            } else if (ok(this.x + vx, this.z)) {
                 this.x += vx;
                 this.speed *= 0.97;
-            } else if (ok(Boat.depth(f, this.x, this.z + vz))) {
+            } else if (ok(this.x, this.z + vz)) {
                 this.z += vz;
                 this.speed *= 0.97;
             } else {
@@ -579,10 +589,11 @@ export default class Boat {
         const cosB = Math.cos(Math.abs(boom));
         const s = boom >= 0 ? 1 : -1;
         const luff = this.fill < 0.5 ? (0.5 - this.fill) * 2 : 0;
+        const pitchGround = this.groundPitch;
         const roll = this.heel + clamp(this.turn * 6, -0.05, 0.05) + Math.sin(t * 1.3) * 0.012; // and leans into turns
         const sinT = Math.sin(this.tiller);
         const cosT = Math.cos(this.tiller);
-        const pitch = Math.sin(t * 1.7 + 0.6) * 0.018;
+        const pitch = pitchGround + Math.sin(t * 1.7 + 0.6) * 0.018 * this.afloat;
         const sr = Math.sin(roll);
         const cr = Math.cos(roll);
         const sp = Math.sin(pitch);
@@ -627,8 +638,12 @@ export default class Boat {
         return m;
     }
 
+    // set by the client each frame: the hull's tilt up a beach (bow up +), and 1 afloat .. 0 on the sand
+    groundPitch: number = 0;
+    afloat: number = 1;
+
     // how high the deck rides this frame (y is negative upwards)
     bob(): number {
-        return Math.sin((this.cycle / 50) * 1.1) * 2.5;
+        return Math.sin((this.cycle / 50) * 1.1) * 2.5 * this.afloat;
     }
 }
