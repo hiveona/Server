@@ -358,3 +358,66 @@ resizey=40
 resizez=42
 blockwalk=no
 blockrange=no
+
+// big ferns and bushes for the forest floor (same models as the small ones, grown up)
+[wm_fern_big]
+name=Fern
+desc=A big fern, taller than your knees.
+model=model_loc_1298
+resizex=320
+resizey=300
+resizez=320
+blockwalk=no
+blockrange=no
+
+[wm_fern_big2]
+name=Fern
+desc=Fronds as long as your arm.
+model=model_loc_1299
+resizex=340
+resizey=310
+resizez=340
+mirror=yes
+blockwalk=no
+blockrange=no
+
+[wm_fern_big3]
+name=Fern
+desc=A thick clump of ferns.
+model=model_loc_1300
+resizex=300
+resizey=280
+resizez=300
+blockwalk=no
+blockrange=no
+
+[wm_bush_big]
+name=Bush
+desc=A big, leafy bush.
+model=model_loc_1124
+resizex=170
+resizey=150
+resizez=170
+blockrange=no
+
+[wm_bush_big2]
+name=Bush
+desc=A dense thicket.
+model=model_loc_1125
+resizex=180
+resizey=140
+resizez=180
+mirror=yes
+blockrange=no
+
+[wm_red_fern_big]
+name=Fern
+desc=A big fern, red as the grove.
+model=model_loc_1298
+resizex=320
+resizey=300
+resizez=320
+recol1s=288
+recol1d=20579
+blockwalk=no
+blockrange=no

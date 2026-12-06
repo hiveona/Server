@@ -3042,7 +3042,12 @@ const TREE_VARIANTS: Record<number, number[]> = {
     3412: [3507, 3508, 3509] // wm_spore_willow
 };
 const SAPLING = 3510;
+const BIG_FERNS = [3511, 3512, 3513];
+const BIG_BUSHES = [3514, 3515];
+const RED_FERN_BIG = 3516;
 const treeLook = (l: { x: number; z: number; id: number; shape: number; level?: number }) => {
+    const fi = DECOR.ferns.indexOf(l.id), bi = DECOR.bushes.indexOf(l.id);
+    if ((fi >= 0 || bi >= 0) && (l.level ?? 0) === 0 && forestDensity(l.x, l.z) > 0.3) return fi >= 0 ? BIG_FERNS[fi % 3] : BIG_BUSHES[bi];
     const v = TREE_VARIANTS[l.id];
     if (!v || l.shape !== 10 || (l.level ?? 0) !== 0) return l.id;
     let h = Math.imul(l.x * 73856093 ^ l.z * 19349663, 0x27d4eb2d);
@@ -3083,6 +3088,23 @@ const treeLook = (l: { x: number; z: number; id: number; shape: number; level?: 
             if (putLoc(x, z, t.id, Math.floor(frand() * 4))) grown++;
         }
     }
+    // undergrowth: big ferns and bushes on the forest floor, thickest round the trees' feet
+    const treeAt = new Set<number>();
+    for (const l of locs) if (TREE_VARIANTS[l.id] && l.shape === 10 && (l.level ?? 0) === 0) for (let dx = -2; dx <= 3; dx++) for (let dz = -2; dz <= 3; dz++) treeAt.add((l.x + dx) * N + l.z + dz);
+    let under = 0;
+    for (let x = 2; x < N - 3; x++)
+        for (let z = 2; z < N - 3; z++) {
+            const f = forestDensity(x, z);
+            if (f < 0.2) continue;
+            if (borderKind[x][z] || overlay[x][z] || isWater(x, z) || nearCamp(x, z) || slope[x][z] >= 10) continue;
+            const r = frand();
+            const near = treeAt.has(x * N + z);
+            const fern = (near ? 0.22 : 0.08) * Math.min(1, f + 0.4);
+            const bush = (near ? 0.035 : 0.01) * Math.min(1, f + 0.4);
+            if (r < fern) {
+                if (putLoc(x, z, regionAt(x, z) === 'redwood' ? RED_FERN_BIG : pick2(frand, BIG_FERNS), Math.floor(frand() * 4))) under++;
+            } else if (r < fern + bush && putLoc(x, z, pick2(frand, BIG_BUSHES), Math.floor(frand() * 4))) under++;
+        }
     // soft edges: where the woods thin out, saplings and bushes on open ground
     for (let x = 2; x < N - 3; x++)
         for (let z = 2; z < N - 3; z++) {
@@ -3096,7 +3118,7 @@ const treeLook = (l: { x: number; z: number; id: number; shape: number; level?: 
                 if (putLoc(x, z, SAPLING, Math.floor(frand() * 4))) edges++;
             } else if (r < 0.05 && putLoc(x, z, pick2(frand, DECOR.bushes), Math.floor(frand() * 4))) edges++;
         }
-    console.log(`forests: ${glades} trees cleared for glades, ${grown} grove trees, ${edges} saplings and bushes on the edges`);
+    console.log(`forests: ${glades} trees cleared for glades, ${grown} grove trees, ${under} big ferns and bushes, ${edges} saplings and bushes on the edges`);
 }
 function pick2<T>(r: () => number, list: T[]) {
     return list[Math.floor(r() * list.length)];
