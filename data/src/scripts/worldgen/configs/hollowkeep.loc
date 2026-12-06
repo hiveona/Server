@@ -1,0 +1,44 @@
+// The Hollow King's arena in the heart of the Hollow Keep (models: tools/models/boss-models.mjs).
+
+[wm_heartroot]
+name=Heartroot
+desc=A great arch of roots over a hollow in the rock. Something slept here.
+model=model_wm_heartroot
+width=5
+length=3
+
+[wm_rootpillar]
+name=Strangled pillar
+desc=An old column, roots wound tight around it.
+model=model_wm_rootpillar
+
+[wm_rootpillar2]
+name=Strangled pillar
+desc=An old column, roots wound tight around it.
+model=model_wm_rootpillar2
+
+[wm_brazier]
+name=Brazier
+desc=Coals that never seem to burn down.
+model=model_wm_brazier
+
+[wm_floorroot]
+name=Roots
+desc=Roots, pushing up through the flagstones.
+model=model_wm_floorroot
+blockwalk=no
+blockrange=no
+
+[wm_floorroot2]
+name=Roots
+desc=Roots, pushing up through the flagstones.
+model=model_wm_floorroot2
+blockwalk=no
+blockrange=no
+
+[wm_arenaring]
+name=Carved ring
+desc=A great ring cut into the floor, inlaid with something that still glows.
+model=model_wm_arenaring
+blockwalk=no
+blockrange=no
