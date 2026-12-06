@@ -232,9 +232,9 @@ const NPC = {
     scorpion: 107,
     skeleton: 91,
     zombie: 73,
-    capling: 1043, // wm_capling, wm_capwarden, wm_sporewyrm (capwood.npc)
-    capwarden: 1044,
-    sporewyrm: 1045,
+    capling: 1046, // wm_capling, wm_capwarden, wm_sporewyrm (capwood.npc)
+    capwarden: 1047,
+    sporewyrm: 1048,
     hobgoblin: 123,
     skeletonArmed: 92,
     hillgiant: 117,
@@ -1489,6 +1489,27 @@ const oldCampDraws = (v: P) => {
     for (const [px, pz] of [[2, 2], [14, 2], [2, 14], [14, 14]] as P[]) scatter(kx + px, kz + pz, pick([LM.pillar, LM.brokenPillar]));
     prop(kx + 6, kz + 6, RUNE_ALTARS.death, 0, 3, 3); // an old shrine, in the heart of the keep
     for (let i = 0; i < 6; i++) putNpc(C + kx + 2 + ((i * 5) % 13), C + kz + 3 + ((i * 7) % 11), i < 2 ? NPC.greaterDemon : i < 4 ? NPC.lesserDemon : NPC.blackKnight);
+
+    // The Hollow King's arena fills the keep's heart. The old inner ruin and shrine above are cleared away again
+    // afterwards (not removed) so the island's random numbers, and everything placed after this, stay the same.
+    const inside = (x: number, z: number) => x > C + kx && x < C + kx + 16 && z > C + kz && z < C + kz + 16;
+    const [ax, az] = [C + kx + 8, C + kz + 8]; // arena centre
+    // (and the south wall falls away in front of it, so the fight can be seen from the way in)
+    for (let i = locs.length - 1; i >= 0; i--) if (inside(locs[i].x, locs[i].z) || (locs[i].z === C + kz && Math.abs(locs[i].x - ax) <= 5)) locs.splice(i, 1);
+    for (let x = C + kx + 1; x < C + kx + 16; x++) for (let z = C + kz + 1; z < C + kz + 16; z++) overlay[x][z] = `o${FLOOR.oldbrick}`;
+    const HK = { heartroot: 3540, pillar: 3541, pillar2: 3542, brazier: 3543, root: 3544, root2: 3545, ring: 3546, king: 1043 };
+    locs.push({ x: ax, z: az, id: HK.ring, shape: 10, angle: 0 });
+    locs.push({ x: ax - 2, z: az + 5, id: HK.heartroot, shape: 10, angle: 0 }); // north side, facing the ring
+    // strangled pillars round the ring, a gap to the south where you come in
+    for (const [i, a] of [0.5, 1.5, 2.5, 3.5, 5.5, 6.5, 7.5].map((k, i) => [i, (k / 8) * Math.PI * 2 - Math.PI / 2] as P)) {
+        const px = Math.round(ax + Math.cos(a) * 7), pz = Math.round(az + Math.sin(a) * 7);
+        if (Math.abs(px - ax) <= 3 && pz > az) continue; // not in front of the heartroot
+        locs.push({ x: px, z: pz, id: i % 2 ? HK.pillar2 : HK.pillar, shape: 10, angle: i % 4 });
+    }
+    for (const [dx, dz] of [[-6, -6], [6, -6], [-6, 4], [6, 4]] as P[]) locs.push({ x: ax + dx, z: az + dz, id: HK.brazier, shape: 10, angle: 0 });
+    // roots creeping out from the heartroot over the floor
+    for (const [dx, dz, ang, v] of [[-4, 3, 3, 0], [3, 3, 1, 1], [-6, 0, 0, 1], [5, -1, 2, 0], [0, -6, 1, 0], [-3, -4, 2, 1]]) locs.push({ x: ax + dx, z: az + dz, id: v ? HK.root2 : HK.root, shape: 10, angle: ang });
+    npcs.push({ x: ax - 2, z: az - 1, id: HK.king });
 }
 
 // ---- more places to find, each with its name on the world map
@@ -3203,11 +3224,11 @@ function pick2<T>(r: () => number, list: T[]) {
             }
             return false;
         };
-        const HUGE = [3522, 3523, 3524, 3525]; // wm_capwood_huge_* (biomes.loc)
-        const TALL = [3518, 3519, 3520, 3521]; // wm_capwood_tall_*
+        const HUGE = [3551, 3552, 3553, 3554]; // wm_capwood_huge_* (biomes.loc)
+        const TALL = [3547, 3548, 3549, 3550]; // wm_capwood_tall_*
         let n = 1;
         // the elder mushroom in the middle, in a clearing of its own, with a fairy ring of glowing fungus round it
-        locs.push({ x: gx - 1, z: gz - 1, id: 3526, shape: 10, angle: 0 }); // wm_capwood_elder
+        locs.push({ x: gx - 1, z: gz - 1, id: 3555, shape: 10, angle: 0 }); // wm_capwood_elder
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) used[gx + a][gz + b] = true;
         for (let a = -7; a <= 7; a++) for (let b = -7; b <= 7; b++) if (Math.hypot(a, b) <= 7) taken.add((gx + a) * N + gz + b);
         for (let i = 0; i < 14; i++) {

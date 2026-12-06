@@ -1137,14 +1137,14 @@
                     return;
                 }
                 const now = fx.now();
-                const seen = fx.bossSeen >= 0 && now - fx.bossSeen < 0.5;
+                const seen = fx.wyrmSeen >= 0 && now - fx.wyrmSeen < 0.5;
                 if (bar.hidden === seen) bar.hidden = !seen;
                 if (seen) {
-                    if (name.textContent !== fx.bossName) name.textContent = fx.bossName;
-                    fill.style.width = `${Math.max(0, Math.min(1, fx.bossHp)) * 100}%`;
-                    bar.classList.toggle('low', fx.bossHp <= 0.34);
+                    if (name.textContent !== fx.wyrmName) name.textContent = fx.wyrmName;
+                    fill.style.width = `${Math.max(0, Math.min(1, fx.wyrmHp)) * 100}%`;
+                    bar.classList.toggle('low', fx.wyrmHp <= 0.34);
                 }
-                const left = fx.shakeUntil - now;
+                const left = fx.wyrmShakeUntil - now;
                 canvas.style.translate = left > 0 ? `${(Math.random() - 0.5) * 14 * left}px ${(Math.random() - 0.5) * 14 * left}px` : '';
             };
             tick();

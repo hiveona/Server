@@ -1,0 +1,77 @@
+// The Hollow King: Wenmoor's final boss, a stone-and-root giant woken under the Hollow Keep. One npc per phase
+// (1 maul, 2 thorns, 3 burning core); models from tools/models/boss-models.mjs on the giant's skeleton.
+
+[wm_hollowking1]
+size=5
+resizeh=300
+resizev=300
+walkanim=wm_king_walk
+readyanim=wm_king_ready
+name=Hollow King
+desc=Stone and root, woken by something burning in its chest.
+op2=Attack
+vislevel=300
+model1=model_wm_hollowking1
+wanderrange=0
+timer=8
+maxrange=10
+hitpoints=500
+attack=200
+strength=200
+defence=200
+param=attack_anim,wm_king_slam
+param=defend_anim,wm_king_flinch
+param=death_anim,wm_king_death
+param=attack_sound,giant_attack
+param=defend_sound,giant_hit
+param=death_sound,giant_death
+
+[wm_hollowking2]
+size=5
+resizeh=300
+resizev=300
+walkanim=wm_king_walk
+readyanim=wm_king_ready
+name=Hollow King
+desc=Stone and root, woken by something burning in its chest.
+op2=Attack
+vislevel=300
+model1=model_wm_hollowking2
+wanderrange=0
+timer=8
+maxrange=10
+hitpoints=500
+attack=200
+strength=200
+defence=200
+param=attack_anim,wm_king_throw
+param=defend_anim,wm_king_flinch
+param=death_anim,wm_king_death
+param=attack_sound,giant_attack
+param=defend_sound,giant_hit
+param=death_sound,giant_death
+
+[wm_hollowking3]
+size=5
+resizeh=300
+resizev=300
+walkanim=wm_king_walk
+readyanim=wm_king_ready
+name=Hollow King
+desc=Stone and root, woken by something burning in its chest.
+op2=Attack
+vislevel=300
+model1=model_wm_hollowking3
+wanderrange=0
+timer=8
+maxrange=10
+hitpoints=500
+attack=200
+strength=200
+defence=200
+param=attack_anim,wm_king_cast
+param=defend_anim,wm_king_flinch
+param=death_anim,wm_king_death
+param=attack_sound,giant_attack
+param=defend_sound,giant_hit
+param=death_sound,giant_death
