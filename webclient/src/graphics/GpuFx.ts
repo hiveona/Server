@@ -16,7 +16,8 @@ export const enum LocKind {
     FIRE = 3,
     ANVIL = 4,
     FLOWER = 5,
-    ROCK = 6
+    ROCK = 6,
+    SHROOM = 7 // great mushrooms and glowing fungus: they glow, and spores drift off them
 }
 
 const enum Fx {
@@ -53,11 +54,12 @@ export default class GpuFx {
     private static kinds: Uint8Array = new Uint8Array(32768);
 
     // locs of interest drawn this frame: x, y, z (scene units)
-    private static points: Float32Array[] = [new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3)];
-    private static pointCount: Int32Array = new Int32Array(7);
+    private static points: Float32Array[] = [new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3)];
+    private static pointCount: Int32Array = new Int32Array(8);
     private static treeH: Float32Array = new Float32Array(MAX_POINTS); // tree heights, for falling leaves
+    private static shroomH: Float32Array = new Float32Array(MAX_POINTS); // mushroom heights, for drifting spores
     private static lastPoints: Float32Array[] = GpuFx.points.map(p => new Float32Array(p.length));
-    private static lastPointCount: Int32Array = new Int32Array(7);
+    private static lastPointCount: Int32Array = new Int32Array(8);
 
     // particles
     private static px: Float32Array = new Float32Array(MAX);
@@ -113,6 +115,8 @@ export default class GpuFx {
                 k = LocKind.ANVIL;
             } else if (/flower|daisies|daisy/.test(name)) {
                 k = LocKind.FLOWER;
+            } else if (/mushroom|fungus/.test(name)) {
+                k = LocKind.SHROOM;
             } else if (/rock/.test(name)) {
                 k = LocKind.ROCK;
             } else {
@@ -125,7 +129,7 @@ export default class GpuFx {
 
     static beginFrame(): void {
         // keep last frame's points for effects that look things up between frames
-        for (let k: number = 0; k < 7; k++) {
+        for (let k: number = 0; k < 8; k++) {
             this.lastPoints[k].set(this.points[k].subarray(0, this.pointCount[k] * 3));
             this.lastPointCount[k] = this.pointCount[k];
         }
@@ -146,6 +150,8 @@ export default class GpuFx {
         }
         if (kind === LocKind.TREE) {
             this.treeH[n] = h;
+        } else if (kind === LocKind.SHROOM) {
+            this.shroomH[n] = h;
         }
         p[n * 3] = x;
         p[n * 3 + 1] = y;
@@ -356,11 +362,35 @@ export default class GpuFx {
             this.pz[i] += this.vz[i] * dt;
         }
 
+        this.stepSpores(dt);
         this.stepLeaves(dt);
         this.stepFish(dt);
         this.stepBirds(dt);
         this.stepFlies(dt);
         return dt;
+    }
+
+    // glowing spores drift up from under the caps of mushrooms near you; the bigger the mushroom, the more
+    private static stepSpores(dt: number): void {
+        const n: number = this.pointCount[LocKind.SHROOM];
+        if (n === 0 || this.focusX < 0) {
+            return;
+        }
+        const p: Float32Array = this.points[LocKind.SHROOM];
+        const COLS: number[] = [0xffffc0, 0xf0c8ff, 0xc0ffd8, 0xffffff];
+        let budget: number = Math.min(3, Math.floor(dt * 45 + Math.random()));
+        for (let tries: number = 0; tries < 10 && budget > 0; tries++) {
+            const i: number = (Math.random() * n) | 0;
+            const h: number = this.shroomH[i];
+            if (Math.hypot(p[i * 3] - this.focusX, p[i * 3 + 2] - this.focusZ) > 14 * 128 || Math.random() * 900 > h + 150) {
+                continue;
+            }
+            const a: number = Math.random() * 6.283;
+            const r: number = h * (0.15 + Math.random() * 0.4);
+            this.spawn(p[i * 3] + Math.cos(a) * r, p[i * 3 + 1] - h * (0.25 + Math.random() * 0.35), p[i * 3 + 2] + Math.sin(a) * r, (Math.random() - 0.5) * 10, -8 - Math.random() * 14, (Math.random() - 0.5) * 10, 4 + Math.random() * 3, 3.2, 1.2, COLS[(Math.random() * COLS.length) | 0], 0.9, 0);
+            this.flut[this.count - 1] = Math.random() * 6 + 0.1;
+            budget--;
+        }
     }
 
     private static stepBirds(dt: number): void {

@@ -1102,17 +1102,20 @@
             'Highland Moors': [0.96, 0.97, 1.03, 0.8, 0.82, 0.9, 0.35, 1.15],
             Greyspine: [0.93, 0.99, 1.09, 0.92, 0.95, 1.0, 0.6, 1.3],
             'Ash Fields': [1.1, 0.93, 0.82, 0.62, 0.48, 0.4, 0.65, 1.5],
-            'The Hollow Keep': [0.88, 0.86, 0.98, 0.36, 0.34, 0.44, 0.7, 1.6]
+            'The Hollow Keep': [0.88, 0.86, 0.98, 0.36, 0.34, 0.44, 0.7, 1.6],
+            // a small place inside the marsh: dim violet light so the mushrooms' glow carries (9th value: how far it reaches)
+            'The Capwood': [0.7, 0.7, 0.95, 0.4, 0.3, 0.6, 0.8, 1.8, 14]
         };
         setInterval(() => {
             const t = island && window.GpuWorld?.setMood && playerTile();
             if (!t) return;
             const mood = [0, 0, 0, 0, 0, 0, 0, 0];
             let total = 0;
-            for (const place of island.places) {
+            for (const place of [...island.places, ...(island.labels || [])]) {
                 const m = MOODS[place.name];
                 if (!m) continue;
-                const w = 1 / (1 + Math.pow(Math.hypot(t.x - place.x, t.z - place.z) / 40, 4));
+                // small places (9th value) count for far more than the area round them while you stand in them
+                const w = (m[8] ? 12 : 1) / (1 + Math.pow(Math.hypot(t.x - place.x, t.z - place.z) / (m[8] || 40), 4));
                 total += w;
                 for (let i = 0; i < 8; i++) mood[i] += m[i] * w;
             }

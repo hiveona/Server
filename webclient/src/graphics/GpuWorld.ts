@@ -235,6 +235,7 @@ uniform float u_look;      // 0 classic, 1 modern light, 2 modern terrain
 uniform sampler2DShadow u_shadow;
 uniform float u_haze;      // distance where far ground is mostly haze
 uniform vec3 u_moodTint;   // the area's light colour
+uniform vec2 u_sway;       // x < 0: this model glows (mushrooms), y its own phase
 ${SKY}
 out vec4 o_col;
 
@@ -364,6 +365,7 @@ void main() {
             c = mix(c, rock, smoothstep(0.3, 0.42, edge));
         }
     }
+    vec3 self = c;
     if (u_look > 0.5) {
         // sun shadows, a little blue from the sky; lit ground a touch warmer
         float sh = sunShadow();
@@ -374,6 +376,11 @@ void main() {
     float glow = smoothstep(0.65, 0.95, lum);
     c = mix(c, c * vec3(0.5, 0.6, 0.9) * 0.75 + c * glow * 0.6, u_night);
     c *= 1.0 + u_dusk * vec3(0.12, 0.02, -0.1);
+    if (u_sway.x < 0.0) {
+        // glowing things keep their own colour in shade and at night, brighter than daylight would make them
+        float pulse = 1.12 + 0.1 * sin(u_time * 1.3 + u_sway.y);
+        c = mix(c, grade(self, u_grade) * pulse, -u_sway.x * (1.0 + 0.6 * u_night));
+    }
     float alpha = u_terrain > 0.5 ? 1.0 : v_col.a;
     if (u_look > 0.5) {
         // aerial haze: far ground fades into the horizon in its direction, so the drawn area ends in sky
@@ -866,8 +873,13 @@ export default class GpuWorld {
                 snap.h = model.maxY;
                 snap.frame = this.frame;
             }
+            if (kind === LocKind.SHROOM) {
+                // a negative sway means glow: lit from within, pulsing slowly, each to its own beat
+                d.sway = -0.5;
+                d.phase = (relX + this.eyeX) * 0.0031 + (relZ + this.eyeZ) * 0.0023;
+            }
             if (kind !== LocKind.NONE) {
-                GpuFx.point(kind, relX + this.eyeX, relY + this.eyeY, relZ + this.eyeZ, kind === LocKind.TREE ? model.maxY : 0);
+                GpuFx.point(kind, relX + this.eyeX, relY + this.eyeY, relZ + this.eyeZ, kind === LocKind.TREE || kind === LocKind.SHROOM ? model.maxY : 0);
             }
         }
     }

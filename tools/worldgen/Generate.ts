@@ -231,6 +231,8 @@ const NPC = {
     scorpion: 107,
     skeleton: 91,
     zombie: 73,
+    capling: 1043, // wm_capling, wm_capwarden (capwood.npc)
+    capwarden: 1044,
     hobgoblin: 123,
     skeletonArmed: 92,
     hillgiant: 117,
@@ -3042,7 +3044,7 @@ for (let i = locs.length - 1; i >= 0; i--) {
     const crand = rng(SEED ^ 0xca93);
     const MARSH = AREAS.findIndex(a => a.id === 'marsh');
     const heart: P = [C + AREAS[MARSH].at[0], C + AREAS[MARSH].at[1]];
-    const R = 16;
+    const R = 18;
     const dryMarsh = (x: number, z: number) => inBounds(x, z) && areaOf[x][z] === MARSH && !isWater(x, z) && !borderKind[x][z] && !gateAt.has(x * N + z) && !overlay[x][z] && !campFloor.has(x * N + z);
     // the nearest spot to the marsh's heart where the whole grove fits on dry ground
     let at: P | null = null;
@@ -3086,11 +3088,30 @@ for (let i = locs.length - 1; i >= 0; i--) {
         };
         const HUGE = [3466, 3467, 3468, 3469]; // wm_capwood_huge_* (biomes.loc)
         const TALL = [3462, 3463, 3464, 3465]; // wm_capwood_tall_*
-        let n = 0;
-        for (let i = 0; i < 3; i++) if (plant(HUGE[i], 3, 4, 3, 9)) n++;
-        for (let i = 0; i < 7; i++) if (plant(TALL[(i + 3) % 4], 2, 3, 4, R - 1)) n++;
-        for (let i = 0; i < 8; i++) plant(BIO.giantMushroom, 1, 1, 3, R); // the ones you can pick spores from
-        for (let i = 0; i < 10; i++) plant(BIO.glowFungus, 1, 0, 2, R);
+        let n = 1;
+        // the elder mushroom in the middle, in a clearing of its own, with a fairy ring of glowing fungus round it
+        locs.push({ x: gx - 1, z: gz - 1, id: 3470, shape: 10, angle: 0 }); // wm_capwood_elder
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) used[gx + a][gz + b] = true;
+        for (let a = -7; a <= 7; a++) for (let b = -7; b <= 7; b++) if (Math.hypot(a, b) <= 7) taken.add((gx + a) * N + gz + b);
+        for (let i = 0; i < 14; i++) {
+            const x = Math.round(gx + Math.cos((i / 14) * Math.PI * 2) * 6);
+            const z = Math.round(gz + Math.sin((i / 14) * Math.PI * 2) * 6);
+            if (dryMarsh(x, z)) locs.push({ x, z, id: BIO.glowFungus, shape: 10, angle: i % 4 });
+        }
+        for (let i = 0; i < 4; i++) if (plant(HUGE[(i + 1) % 4], 3, 4, 10, 14)) n++;
+        for (let i = 0; i < 8; i++) if (plant(TALL[(i + 3) % 4], 2, 3, 9, R - 1)) n++;
+        for (let i = 0; i < 8; i++) plant(BIO.giantMushroom, 1, 1, 8, R); // the ones you can pick spores from
+        for (let i = 0; i < 8; i++) plant(BIO.glowFungus, 1, 0, 8, R);
+        // mushroom folk: caplings wander the grove and two wardens stand by the elder
+        for (let i = 0, put = 0; i < 60 && put < 6; i++) {
+            const ang = crand() * Math.PI * 2;
+            const r = 4 + crand() * (R - 6);
+            const x = Math.round(gx + Math.cos(ang) * r);
+            const z = Math.round(gz + Math.sin(ang) * r);
+            if (dryMarsh(x, z) && putNpc(x, z, NPC.capling)) put++;
+        }
+        putNpc(gx - 4, gz - 4, NPC.capwarden);
+        putNpc(gx + 3, gz + 4, NPC.capwarden);
         // a carpet of spore moss, ragged at the edge
         for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) if (Math.hypot(a, b) <= R - 1 + crand() * 2 && dryMarsh(gx + a, gz + b)) capwoodFloor.set((gx + a) * N + gz + b, crand() < 0.6 ? UNDER.sporemoss : UNDER.sporemoss2);
         label(gx - C, gz - C + 4, 'The Capwood');

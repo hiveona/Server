@@ -440,6 +440,24 @@ recol3d=27445
 recol4s=3170
 recol4d=31674
 
+[wm_capwood_elder]
+name=Elder mushroom
+desc=The oldest mushroom in the Capwood. The whole grove grew from it.
+model=model_loc_1166
+width=3
+length=3
+resizex=1344
+resizey=3072
+resizez=1344
+recol1s=18594
+recol1d=25764
+recol2s=21764
+recol2d=30617
+recol3s=22855
+recol3d=27445
+recol4s=3170
+recol4d=31674
+
 [wm_capwood_huge_violet]
 name=Towering mushroom
 desc=A mushroom as tall as a house. You could shelter under its cap.
