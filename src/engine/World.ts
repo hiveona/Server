@@ -1,5 +1,6 @@
 // stdlib
 import { campfireTick } from '#/engine/Campfire.js';
+import { doorsTick } from '#/engine/Doors.js';
 import fs from 'fs';
 import { Worker as NodeWorker } from 'worker_threads';
 
@@ -437,6 +438,9 @@ class World {
 
             // player login, good spot for it (before packets so they immediately load but after processing so nothing hits them)
             this.processLogins();
+
+            // automatic doors swing open for whoever is walking through (Doors.ts)
+            doorsTick();
 
             // process zones
             // - build list of active zones around players
