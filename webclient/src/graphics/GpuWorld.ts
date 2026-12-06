@@ -346,6 +346,11 @@ void main() {
     }
     // far land: hidden where the loaded ground is drawn, so the two meet at the edge of the drawn area
     if (u_far.x > 0.5 && v_dist < u_far.y && v_tile.x > 1.0 && v_tile.y > 1.0 && v_tile.x < u_far.z - 1.0 && v_tile.y < u_far.w - 1.0) discard;
+    // a low camera can end up inside a bush or tree: dither away scenery right in front of the lens
+    if (u_terrain < 0.5) {
+        float nearK = smoothstep(170.0, 300.0, length(v_rel));
+        if (nearK < 1.0 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) > nearK) discard;
+    }
     vec3 c = v_col.rgb;
     bool wet = false; // drawn as water or shore ground here, not with its texture
     if (u_terrain > 0.5) {
