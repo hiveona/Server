@@ -4196,3 +4196,22 @@ html.hud-on .bot.in-hud.portrait-cards .bot-paint {
 #hud .hud-pick-foot .hud-pick-more {
     flex: 1;
 }
+
+/* an item you got arcing into the bag button (hud.js flyToBag) */
+.hud-fly {
+    position: fixed;
+    left: -18px;
+    top: -16px;
+    width: 36px;
+    height: auto;
+    image-rendering: pixelated;
+    pointer-events: none;
+    z-index: 60;
+    filter: drop-shadow(0 2px 0 rgba(0, 0, 0, 0.5));
+}
+.hud-tab.hud-bump {
+    animation: hud-bump 0.28s ease-out;
+}
+@keyframes hud-bump {
+    40% { transform: scale(1.18); }
+}

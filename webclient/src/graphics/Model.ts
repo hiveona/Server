@@ -1688,7 +1688,7 @@ export default class Model extends DoublyLinkable {
     // todo: better name, Java relies on overloads
     draw(yaw: number, sinEyePitch: number, cosEyePitch: number, sinEyeYaw: number, cosEyeYaw: number, relativeX: number, relativeY: number, relativeZ: number, typecode: number): void {
         if (GpuWorld.recording) {
-            GpuWorld.addModel(this, yaw, relativeX, relativeY, relativeZ); // custom: GPU renderer
+            GpuWorld.addModel(this, yaw, relativeX, relativeY, relativeZ, typecode); // custom: GPU renderer
         }
         const zPrime: number = (relativeZ * cosEyeYaw - relativeX * sinEyeYaw) >> 16;
         const midZ: number = (relativeY * sinEyePitch + zPrime * cosEyePitch) >> 16;
