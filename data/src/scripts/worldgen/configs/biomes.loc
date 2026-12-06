@@ -347,3 +347,14 @@ op3=hidden
 category=tree
 param=next_loc_stage,wm_stump_oak
 param=ent,macro_ent_oak
+
+// a young tree at the edge of the woods: walk past it, nothing to chop yet
+[wm_sapling]
+name=Sapling
+desc=A young tree, too thin to chop.
+model=model_treefix_normal
+resizex=42
+resizey=40
+resizez=42
+blockwalk=no
+blockrange=no
