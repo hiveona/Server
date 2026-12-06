@@ -3063,7 +3063,7 @@ for (let i = locs.length - 1; i >= 0; i--) {
     }
     if (at) {
         const [gx, gz] = at;
-        const small = new Set<number>([...TREES, ...Object.values(DECOR).flat(), ...Object.values(BIO)]);
+        const small = new Set<number>([...TREES, ...Object.values(DECOR).flat(), ...Object.values(BIO).flat()]);
         for (let i = locs.length - 1; i >= 0; i--) if (small.has(locs[i].id) && Math.hypot(locs[i].x - gx, locs[i].z - gz) <= R + 1) locs.splice(i, 1);
         flatSites.push({ x: gx, z: gz, r: R - 4 });
         // nothing hostile under the caps: it is a place to look at
