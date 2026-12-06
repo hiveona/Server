@@ -3039,6 +3039,112 @@ for (let i = locs.length - 1; i >= 0; i--) {
     console.log(`cove: pond and stream ${pondTiles} tiles; ${clumps} tree clumps, ${patchSeeds.length} flower patches, ${rocks} boulders on steep ground, ${stacks} sea stacks, ${grove} grove trees`);
 }
 
+// ---- forests that look grown rather than stamped: glades open in the thick woods, saplings and bushes soften the
+// edges, and each tree is drawn small, large or mirrored (configs from tools/worldgen/tree-variants.mjs), bigger deep
+// in the woods and smaller at the edges. Own random stream and done last, so the rest of the island stays as it was;
+// the variant is only swapped in when the maps are written, so every report and map symbol still sees the plain tree.
+// [small, large, mirrored] per tree
+const TREE_VARIANTS: Record<number, number[]> = {
+    1276: [3462, 3463, 3464], // tree
+    1278: [3465, 3466, 3467], // tree2
+    1281: [3468, 3469, 3471], // oaktree
+    1308: [3472, 3473, 3474], // willow_tree
+    1307: [3475, 3476, 3477], // maple_tree
+    1309: [3478, 3479, 3480], // yew_tree
+    1306: [3481, 3482, 3483], // magic_tree
+    1315: [3484, 3485, 3486], // loc_1315
+    1316: [3487, 3488, 3489], // loc_1316
+    3404: [3490, 3491, 3492], // wm_redwood
+    3405: [3493, 3494, 3495], // wm_redwood_young
+    3406: [3496, 3497, 3498], // wm_red_tree
+    3407: [3499, 3500, 3501], // wm_red_oak
+    3408: [3502, 3503, 3504], // wm_birch
+    3409: [3505, 3506, 3507], // wm_birch2
+    3412: [3508, 3509, 3510], // wm_spore_willow
+};
+const SAPLING = 3511;
+const BIG_FERNS = [3512, 3513, 3514];
+const BIG_BUSHES = [3515, 3516];
+const RED_FERN_BIG = 3517;
+const treeLook = (l: { x: number; z: number; id: number; shape: number; level?: number }) => {
+    const fi = DECOR.ferns.indexOf(l.id), bi = DECOR.bushes.indexOf(l.id);
+    if ((fi >= 0 || bi >= 0) && (l.level ?? 0) === 0 && forestDensity(l.x, l.z) > 0.3) return fi >= 0 ? BIG_FERNS[fi % 3] : BIG_BUSHES[bi];
+    const v = TREE_VARIANTS[l.id];
+    if (!v || l.shape !== 10 || (l.level ?? 0) !== 0) return l.id;
+    let h = Math.imul(l.x * 73856093 ^ l.z * 19349663, 0x27d4eb2d);
+    h = ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+    const deep = forestDensity(l.x, l.z);
+    const small = deep < 0.3 ? 0.35 : deep < 0.6 ? 0.18 : 0.08;
+    const large = deep > 0.6 ? 0.4 : deep > 0.3 ? 0.25 : 0.12;
+    if (h < small) return v[0];
+    if (h > 1 - large) return v[1];
+    return h < 0.5 ? v[2] : l.id;
+};
+{
+    const frand = rng(SEED + 703);
+    const glade = valueNoise(SEED + 704);
+    const nearCamp = (x: number, z: number) => Math.hypot(x - HEARTH[0], z - HEARTH[1]) < 14;
+    let glades = 0;
+    let edges = 0;
+    // glades: a few open clearings in the thick woods
+    for (let i = locs.length - 1; i >= 0; i--) {
+        const l = locs[i];
+        if (!TREE_VARIANTS[l.id] || l.shape !== 10 || (l.level ?? 0) !== 0) continue;
+        if (forestDensity(l.x, l.z) > 0.5 && glade(l.x / 10, l.z / 10) > 0.77) {
+            locs.splice(i, 1);
+            glades++;
+        }
+    }
+    // groves: the thick woods fill in round the trees already there (same kind), so they stand in clumps
+    const trees = locs.filter(l => TREE_VARIANTS[l.id] && l.shape === 10 && (l.level ?? 0) === 0);
+    let grown = 0;
+    for (const t of trees) {
+        if (forestDensity(t.x, t.z) < 0.55 || glade(t.x / 10, t.z / 10) > 0.6 || nearCamp(t.x, t.z)) continue;
+        const n = Math.floor(frand() * 4);
+        for (let k = 0; k < n; k++) {
+            const a = frand() * Math.PI * 2;
+            const d = 3 + frand() * 2;
+            const x = Math.round(t.x + Math.cos(a) * d), z = Math.round(t.z + Math.sin(a) * d);
+            if (!inBounds(x, z) || borderKind[x][z] || overlay[x][z] || isWater(x, z) || slope[x][z] >= 10) continue;
+            if (putLoc(x, z, t.id, Math.floor(frand() * 4))) grown++;
+        }
+    }
+    // undergrowth: big ferns and bushes on the forest floor, thickest round the trees' feet
+    const treeAt = new Set<number>();
+    for (const l of locs) if (TREE_VARIANTS[l.id] && l.shape === 10 && (l.level ?? 0) === 0) for (let dx = -2; dx <= 3; dx++) for (let dz = -2; dz <= 3; dz++) treeAt.add((l.x + dx) * N + l.z + dz);
+    let under = 0;
+    for (let x = 2; x < N - 3; x++)
+        for (let z = 2; z < N - 3; z++) {
+            const f = forestDensity(x, z);
+            if (f < 0.2) continue;
+            if (borderKind[x][z] || overlay[x][z] || isWater(x, z) || nearCamp(x, z) || slope[x][z] >= 10) continue;
+            const r = frand();
+            const near = treeAt.has(x * N + z);
+            const fern = (near ? 0.22 : 0.08) * Math.min(1, f + 0.4);
+            const bush = (near ? 0.035 : 0.01) * Math.min(1, f + 0.4);
+            if (r < fern) {
+                if (putLoc(x, z, regionAt(x, z) === 'redwood' ? RED_FERN_BIG : pick2(frand, BIG_FERNS), Math.floor(frand() * 4))) under++;
+            } else if (r < fern + bush && putLoc(x, z, pick2(frand, BIG_BUSHES), Math.floor(frand() * 4))) under++;
+        }
+    // soft edges: where the woods thin out, saplings and bushes on open ground
+    for (let x = 2; x < N - 3; x++)
+        for (let z = 2; z < N - 3; z++) {
+            const f = forestDensity(x, z);
+            if (f < 0.1 || f > 0.35) continue;
+            const b = biome(x, z);
+            if (b !== 'grass' && b !== 'forest' && b !== 'hills') continue;
+            if (borderKind[x][z] || overlay[x][z] || isWater(x, z) || nearCamp(x, z) || slope[x][z] >= 8) continue;
+            const r = frand();
+            if (r < 0.03) {
+                if (putLoc(x, z, SAPLING, Math.floor(frand() * 4))) edges++;
+            } else if (r < 0.05 && putLoc(x, z, pick2(frand, DECOR.bushes), Math.floor(frand() * 4))) edges++;
+        }
+    console.log(`forests: ${glades} trees cleared for glades, ${grown} grove trees, ${under} big ferns and bushes, ${edges} saplings and bushes on the edges`);
+}
+function pick2<T>(r: () => number, list: T[]) {
+    return list[Math.floor(r() * list.length)];
+}
+
 for (let sx = 0; sx < SQUARES; sx++) {
     for (let sz = 0; sz < SQUARES; sz++) {
         const lines: string[] = ['==== MAP ===='];
@@ -3073,7 +3179,7 @@ for (let sx = 0; sx < SQUARES; sx++) {
             }
         const inSquare = (p: { x: number; z: number }) => p.x >= sx * 64 && p.x < sx * 64 + 64 && p.z >= sz * 64 && p.z < sz * 64 + 64;
         lines.push('==== LOC ====');
-        for (const l of locs.filter(inSquare)) lines.push(`${l.level ?? 0} ${l.x - sx * 64} ${l.z - sz * 64}: ${l.id} ${l.shape} ${l.angle}`);
+        for (const l of locs.filter(inSquare)) lines.push(`${l.level ?? 0} ${l.x - sx * 64} ${l.z - sz * 64}: ${treeLook(l)} ${l.shape} ${l.angle}`);
         lines.push('==== NPC ====');
         for (const n of npcs.filter(inSquare)) lines.push(`0 ${n.x - sx * 64} ${n.z - sz * 64}: ${n.id}`);
         lines.push('==== OBJ ====');

@@ -1,0 +1,13 @@
+// The test sailing boat (tools/models/boat-models.mjs). It isn't in the map: src/engine/Boat.ts moors it at
+// Driftwood Cove when the world starts, takes it away while you sail and leaves it wherever you step off.
+// Board has no script on purpose: Player.defaultOp hands it to Boat.ts.
+[wm_boat]
+name=Sailing boat
+desc=A little sailing boat, pulled up on the sand.
+model=model_boat_moored
+op1=Board
+blockwalk=no
+blockrange=no
+active=yes
+// the hull follows the ground, so a boat pulled up on the beach rides up the sand instead of sinking into it
+hillskew=yes

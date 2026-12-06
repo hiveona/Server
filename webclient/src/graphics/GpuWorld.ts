@@ -43,6 +43,7 @@ type Draw = { e: Entry; sin: number; cos: number; x: number; y: number; z: numbe
 
 const WATER = 1; // the water texture (texture.pack); tiles drawn with it get the animated water below
 const SPOTS = 16; // fishing spots the water shader can show at once
+const WAKE = 80; // wake dots behind the sailing boat (client/Boat.ts, WAKE_SPOTS): two per spot the boat passed
 const NEAR = 50;
 const DETAIL_TILES = 4; // the ground detail texture repeats every 4 tiles
 const GROUND = -2; // texture layer marking smooth ground, which gets the detail texture
@@ -110,6 +111,7 @@ uniform float u_time;      // seconds
 uniform float u_sea;       // sea level (rivers and lakes sit higher)
 uniform vec2 u_spots[${SPOTS}]; // fishing spots, in tiles
 uniform int u_spotCount;
+uniform vec3 u_wake[${WAKE}]; // the boat's wake: dot centre (tiles), strength
 uniform sampler2D u_detail;
 uniform vec3 u_fog;
 uniform vec2 u_fogRange;
@@ -169,6 +171,19 @@ float fishingSpots(vec2 p, float t) {
     return f;
 }
 
+// the boat's wake: two lines of small white dots spreading out behind the stern in a V, fading as they go
+float boatWake(vec2 p) {
+    float f = 0.0;
+    for (int i = 0; i < ${WAKE}; i++) {
+        vec3 w = u_wake[i];
+        if (w.z <= 0.0) continue;
+        float r = length(p - w.xy);
+        if (r > 0.2) continue;
+        f = max(f, (1.0 - smoothstep(0.05, 0.11, r)) * w.z);
+    }
+    return step(0.35, f);
+}
+
 // Water in the classic style: two layers of the old texture drifting across each other so it shimmers,
 // tinted a little bluer, lighter green-blue in the shallows, and a soft white line at the shore.
 // 'd' is the distance out from the shore, 'edge' the same with the waterline's wobble.
@@ -181,7 +196,7 @@ vec3 water(float d, float edge, float fresh) {
     vec3 lagoon = mix(vec3(0.22, 0.38, 0.62), vec3(0.36, 0.62, 0.7), shallow) * (0.7 + 0.6 * lum);
     vec3 col = mix(tex * mix(0.85, 1.05, shallow), lagoon, 0.6);
     col *= mix(vec3(1.0), vec3(0.92, 1.0, 0.95), fresh);
-    float foam = max(1.0 - smoothstep(0.0, 0.14, edge), fishingSpots(p, t));
+    float foam = max(max(1.0 - smoothstep(0.0, 0.14, edge), fishingSpots(p, t)), boatWake(p) * 0.6);
     return mix(col, vec3(0.9, 0.94, 0.96), foam * 0.85);
 }
 
@@ -935,6 +950,39 @@ export default class GpuWorld {
     private static spots: Float32Array = new Float32Array(SPOTS * 2);
     private static spotCount: number = 0;
 
+    private static wake: Float32Array = new Float32Array(WAKE * 3);
+
+    // the sailing boat's wake (client/Boat.ts): per spot the stern passed, x, z (absolute tiles), when (s), strength
+    // and the boat's heading then. Each spot leaves a dot either side that drifts outwards. base = the scene's corner
+    static setWake(points: Float32Array | null, baseX: number, baseZ: number): void {
+        const now: number = performance.now() / 1000;
+        this.wake.fill(0);
+        if (!points) {
+            return;
+        }
+        for (let i: number = 0; i < WAKE / 2; i++) {
+            const k: number = i * 5;
+            const age: number = now - points[k + 2];
+            if (points[k + 3] <= 0 || age > 3) {
+                continue;
+            }
+            const spread: number = 0.1 + age * 0.3;
+            const px: number = Math.cos(points[k + 4]) * spread;
+            const pz: number = -Math.sin(points[k + 4]) * spread;
+            const a: number = points[k + 3] * (1 - age / 3);
+            for (const [o, s] of [[i * 6, 1], [i * 6 + 3, -1]]) {
+                this.wake[o] = points[k] - baseX + px * s;
+                this.wake[o + 1] = points[k + 1] - baseZ + pz * s;
+                this.wake[o + 2] = a;
+            }
+        }
+    }
+
+    // the water as the boat sees it: per tile, distance to the shore in tiles (+ at sea) and the water's height
+    static waterField(): { data: Float32Array; w: number; h: number } {
+        return { data: this.water, w: this.waterW, h: this.waterH };
+    }
+
     // fishing spots (Client.pushNpcs, each frame), in scene units
     static clearSpots(): void {
         this.spotCount = 0;
@@ -1154,7 +1202,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_sway', 'u_tilt', 'u_mood', 'u_moodFog']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_sway', 'u_tilt', 'u_wake', 'u_mood', 'u_moodFog']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -1233,6 +1281,7 @@ export default class GpuWorld {
         gl.uniform1f(u.u_sea, this.seaLevel);
         gl.uniform2fv(u.u_spots, this.spots);
         gl.uniform1i(u.u_spotCount, this.spotCount);
+        gl.uniform3fv(u.u_wake, this.wake);
 
         // terrain
         if (this.terrainCount > 0) {

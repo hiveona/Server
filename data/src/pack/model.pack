@@ -2227,6 +2227,8 @@
 3755=model_waterfall
 3756=model_sea_stack
 3757=model_sea_rock
+3770=model_boat
+3771=model_boat_moored
 3800=model_wm_hollowking1
 3801=model_wm_hollowking2
 3802=model_wm_hollowking3

@@ -2,6 +2,7 @@ import { playWave, setWaveVolume, BZip2, playMidi, stopMidi, setMidiVolume, Mobi
 
 import GameShell from '#/client/GameShell.js';
 import InputTracking from '#/client/InputTracking.js';
+import Boat, { BOAT_BOW, BOAT_FLOOR, BOAT_HELM, BOAT_STERN, type WaterField } from '#/client/Boat.js';
 import { ClientCode } from '#/client/ClientCode.ts';
 
 import FloType from '#/config/FloType.js';
@@ -185,6 +186,10 @@ export class Client extends GameShell {
     private crossY: number = 0;
     private crossCycle: number = 0;
     private crossMode: number = 0;
+    // custom: the test sailing boat (client/Boat.ts); web/boat.js hooks it up to the world
+    boat: Boat = new Boat();
+    private boatY: number = 0;
+    private boatPlayerLift: number = 0;
     pendingRunMode: number = -1; // custom: the phone HUD's run button sets this (0 walk, 1 run)
     private orbitCameraFineX: number = 0; // custom: smooth camera follow
     private orbitCameraFineZ: number = 0;
@@ -1588,6 +1593,7 @@ export class Client extends GameShell {
             }
 
             this.updatePlayers();
+            this.updateBoat();
             this.updateNpcs();
             this.updateEntityChats();
 
@@ -1693,7 +1699,7 @@ export class Client extends GameShell {
                 if (this.localPlayer) {
                     const x: number = World3D.clickTileX;
                     const z: number = World3D.clickTileZ;
-                    const success: boolean = this.tryMove(this.localPlayer.routeFlagX[0], this.localPlayer.routeFlagZ[0], x, z, 0, 0, 0, 0, 0, 0, true);
+                    const success: boolean = this.boat.active ? this.boatTap(x, z) : this.tryMove(this.localPlayer.routeFlagX[0], this.localPlayer.routeFlagZ[0], x, z, 0, 0, 0, 0, 0, 0, true);
                     World3D.clickTileX = -1;
 
                     if (success) {
@@ -2366,6 +2372,15 @@ export class Client extends GameShell {
     }
 
     private handleViewportOptions(): void {
+        if (this.boat.active) {
+            // custom: at sea a tap anywhere sets the boat's course (or lands it, on the shore)
+            this.menuOption[this.menuSize] = 'Sail here';
+            this.menuAction[this.menuSize] = 660;
+            this.menuParamB[this.menuSize] = this.mouseX;
+            this.menuParamC[this.menuSize] = this.mouseY;
+            this.menuSize++;
+            return;
+        }
         if (this.objSelected === 0 && this.spellSelected === 0) {
             this.menuOption[this.menuSize] = 'Walk here';
             this.menuAction[this.menuSize] = 660;
@@ -2712,7 +2727,9 @@ export class Client extends GameShell {
                 const tileX: number = (this.localPlayer.x + relX) >> 7;
                 const tileZ: number = (this.localPlayer.z - relY) >> 7;
 
-                if (this.tryMove(this.localPlayer.routeFlagX[0], this.localPlayer.routeFlagZ[0], tileX, tileZ, 1, 0, 0, 0, 0, 0, true)) {
+                if (this.boat.active) {
+                    this.boatTap(tileX, tileZ); // custom: set the boat's course
+                } else if (this.tryMove(this.localPlayer.routeFlagX[0], this.localPlayer.routeFlagZ[0], tileX, tileZ, 1, 0, 0, 0, 0, 0, true)) {
                     // the additional 14-bytes in MOVE_MINIMAPCLICK
                     this.out.p1(x);
                     this.out.p1(y);
@@ -2900,9 +2917,10 @@ export class Client extends GameShell {
         if (!this.localPlayer) {
             return; // custom
         }
-        let orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX;
-        let orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ;
-        // custom (mockup): boss camera. Facing the Hollow King, the camera looks between you and him so both fit
+        // custom: at sea the camera looks a little ahead of the boat
+        let orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX + (this.boat.active ? Math.round(this.boat.leadX) : 0);
+        let orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ + (this.boat.active ? Math.round(this.boat.leadZ) : 0);
+        // custom: boss camera. Facing the Hollow King, the camera looks between you and him so both fit
         const boss: number[] | null = GpuFx.bossAt;
         if (boss && GpuFx.mood > 0.01) {
             const k: number = 0.45 * Math.min(1, GpuFx.mood);
@@ -4429,6 +4447,7 @@ export class Client extends GameShell {
         this.drawGroundItemLabels();
         this.drawDestinationMarker();
         this.drawTapRing();
+        this.drawBoatCourse();
         this.updateTextures(jitter);
         this.draw3DEntityElements();
         this.areaViewport?.draw(8, 11);
@@ -4475,6 +4494,14 @@ export class Client extends GameShell {
             const stz: number = player.z >> 7;
 
             if (stx < 0 || stx >= CollisionConstants.SIZE || stz < 0 || stz >= CollisionConstants.SIZE) {
+                continue;
+            }
+
+            if (i === -1 && this.boat.active) {
+                // custom: standing at the tiller of the boat
+                player.y = this.boatY + BOAT_FLOOR + this.boatPlayerLift;
+                this.scene?.addTemporary(this.currentLevel, player.x, player.y, player.z, null, player, id, player.yaw, 60, player.seqStretches);
+                this.pushBoat();
                 continue;
             }
 
@@ -5190,6 +5217,120 @@ export class Client extends GameShell {
             Pix2D.drawLine(ax, ay - 1, bx, by - 1, color);
             Pix2D.drawLine(ax + 1, ay - 1, bx + 1, by - 1, color);
         }
+    }
+
+    // custom: the test sailing boat. The water as the boat sees it, in this scene
+    private boatField(): WaterField | null {
+        const w: { data: Float32Array; w: number; h: number } = GpuWorld.waterField();
+        if (w.w < 2 || w.h < 2) {
+            return null;
+        }
+        return { data: w.data, w: w.w, h: w.h, baseX: this.sceneBaseTileX, baseZ: this.sceneBaseTileZ };
+    }
+
+    // once a cycle, after the players moved: sail, and keep the character in the boat
+    private updateBoat(): void {
+        const boat: Boat = this.boat;
+        if (!boat.active || !this.localPlayer || this.sceneState !== 2) {
+            GpuWorld.setWake(null, 0, 0);
+            return;
+        }
+        const field: WaterField | null = this.boatField();
+        if (!field) {
+            return;
+        }
+        if (!boat.say) {
+            boat.say = (text: string): void => this.addMessage(0, text, '');
+        }
+        boat.step(field);
+        const player: PlayerEntity = this.localPlayer;
+        player.x = Math.round(boat.x - Math.sin(boat.heading) * BOAT_HELM) - (this.sceneBaseTileX << 7);
+        player.z = Math.round(boat.z - Math.cos(boat.heading) * BOAT_HELM) - (this.sceneBaseTileZ << 7);
+        player.yaw = player.dstYaw = (boat.yaw() + 1024) & 0x7ff;
+        player.routeLength = 0;
+        // the hull rides on the water, or up the sand at the bow or stern where it's nosed in (y grows downwards):
+        // the height under the bow and stern sets its tilt, so the ground never shows through the hull
+        const sea: number = Boat.surface(field, boat.x, boat.z);
+        const under = (along: number): number => {
+            const x: number = Math.round(boat.x + Math.sin(boat.heading) * along) - (this.sceneBaseTileX << 7);
+            const z: number = Math.round(boat.z + Math.cos(boat.heading) * along) - (this.sceneBaseTileZ << 7);
+            return Math.min(sea, this.getHeightmapY(this.currentLevel, x, z));
+        };
+        const bow: number = under(BOAT_BOW);
+        const stern: number = under(-BOAT_STERN);
+        const mid: number = Math.min(sea, under(0), (bow * BOAT_STERN + stern * BOAT_BOW) / (BOAT_BOW + BOAT_STERN));
+        const pitch: number = Math.atan2(stern - bow, BOAT_BOW + BOAT_STERN);
+        boat.groundPitch += (pitch - boat.groundPitch) * 0.15;
+        boat.afloat += ((mid >= sea - 1 && Math.abs(pitch) < 0.01 ? 1 : 0) - boat.afloat) * 0.05;
+        this.boatY = mid - 3 + boat.bob(); // a few units of freeboard so the floor never dips under
+        this.boatPlayerLift = Math.round(Math.sin(boat.groundPitch) * BOAT_HELM); // the helm is aft: lower when bow-up
+        GpuWorld.setWake(boat.wake, this.sceneBaseTileX, this.sceneBaseTileZ);
+    }
+
+    private pushBoat(): void {
+        const boat: Boat = this.boat;
+        const model: Model | null = boat.posed();
+        if (!model) {
+            return;
+        }
+        const x: number = Math.round(boat.x) - (this.sceneBaseTileX << 7);
+        const z: number = Math.round(boat.z) - (this.sceneBaseTileZ << 7);
+        if (x < 128 || z < 128 || x >= 13056 || z >= 13056) {
+            return;
+        }
+        this.scene?.addTemporary(this.currentLevel, x, this.boatY, z, model, null, -1, boat.yaw(), 256, false);
+    }
+
+    // a tap on scene tile x, z while sailing
+    private boatTap(x: number, z: number): boolean {
+        const field: WaterField | null = this.boatField();
+        const collision: CollisionMap | null = this.levelCollisionMap[this.currentLevel];
+        if (!field || !collision) {
+            return false;
+        }
+        const flags: Int32Array = collision.flags;
+        return this.boat.tap(field, x, z, (lx: number, lz: number): boolean => lx >= 0 && lz >= 0 && lx < CollisionConstants.SIZE && lz < CollisionConstants.SIZE && (flags[CollisionMap.index(lx, lz)] & CollisionFlag.WALK_BLOCKED) === 0);
+    }
+
+    // the course as a soft dotted line over the water, with a small ring where it ends
+    private drawBoatCourse(): void {
+        const boat: Boat = this.boat;
+        if (!boat.active || boat.course.length === 0) {
+            return;
+        }
+        const ox: number = this.sceneBaseTileX << 7;
+        const oz: number = this.sceneBaseTileZ << 7;
+        const pts: number[][] = [[boat.x, boat.z], ...boat.course];
+        let carry: number = 150; // start ahead of the bow
+        const dot = (x: number, z: number, size: number): void => {
+            this.projectFromGround((x - ox) | 0, 0, (z - oz) | 0);
+            if (this.projectX >= 0) {
+                Pix2D.fillRect2d(this.projectX - (size >> 1), this.projectY - (size >> 1), size, size, 0xf2ead2);
+            }
+        };
+        for (let i: number = 0; i < pts.length - 1; i++) {
+            const [ax, az] = pts[i];
+            const [bx, bz] = pts[i + 1];
+            const len: number = Math.hypot(bx - ax, bz - az);
+            let d: number = carry;
+            for (; d < len - 40; d += 40) {
+                dot(ax + ((bx - ax) * d) / len, az + ((bz - az) * d) / len, 2);
+            }
+            carry = Math.max(0, d - len);
+        }
+        const [ex, ez] = pts[pts.length - 1];
+        if (Math.hypot(ex - boat.x, ez - boat.z) < 160) {
+            return; // nearly there: the ring would sit on the boat
+        }
+        for (let k: number = 0; k < 10; k++) {
+            const a: number = (k / 10) * Math.PI * 2 + this.loopCycle * 0.01;
+            dot(ex + Math.cos(a) * 40, ez + Math.sin(a) * 40, 2);
+        }
+    }
+
+    // for web/boat.js: the wind vane and what the boat is doing
+    boatState(): { active: boolean; windFrom: number; heading: number; cameraYaw: number; label: string } {
+        return { active: this.boat.active, windFrom: Boat.windFrom(), heading: this.boat.heading, cameraYaw: this.orbitCameraYaw, label: this.boat.pointOfSail() };
     }
 
     // custom: an expanding ring where you tapped. Yellow for walking, red for an action on something
