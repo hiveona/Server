@@ -48,6 +48,10 @@
             window.dispatchEvent(new CustomEvent('sp-station', { detail: msg.reply }));
             return;
         }
+        if (msg.type === 'boat') {
+            window.dispatchEvent(new CustomEvent('sp-boat', { detail: msg.reply }));
+            return;
+        }
         const sock = sockets.get(msg.id);
         if (!sock) return;
         if (msg.type === 'data') {
@@ -68,6 +72,8 @@
     window.singlePlayerIsland = cmd => ready && world.postMessage({ type: 'island', cmd });
     // crafting stations: the make menu a tap on one opens (web/hud.js)
     window.singlePlayerStation = cmd => ready && world.postMessage({ type: 'station', cmd });
+    // the test sailing boat (web/boat.js)
+    window.singlePlayerBoat = cmd => ready && world.postMessage({ type: 'boat', cmd });
 
     world.onerror = e => {
         console.error('[single-player] world error', e.message || e);
