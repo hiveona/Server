@@ -1470,7 +1470,7 @@ const oldCampDraws = (v: P) => {
     // (and the south wall falls away in front of it, so the fight can be seen from the way in)
     for (let i = locs.length - 1; i >= 0; i--) if (inside(locs[i].x, locs[i].z) || (locs[i].z === C + kz && Math.abs(locs[i].x - ax) <= 5)) locs.splice(i, 1);
     for (let x = C + kx + 1; x < C + kx + 16; x++) for (let z = C + kz + 1; z < C + kz + 16; z++) overlay[x][z] = `o${FLOOR.oldbrick}`;
-    const HK = { heartroot: 3480, pillar: 3481, pillar2: 3482, brazier: 3483, root: 3484, root2: 3485, ring: 3486, king: 1043 };
+    const HK = { heartroot: 3540, pillar: 3541, pillar2: 3542, brazier: 3543, root: 3544, root2: 3545, ring: 3546, king: 1043 };
     locs.push({ x: ax, z: az, id: HK.ring, shape: 10, angle: 0 });
     locs.push({ x: ax - 2, z: az + 5, id: HK.heartroot, shape: 10, angle: 0 }); // north side, facing the ring
     // strangled pillars round the ring, a gap to the south where you come in
