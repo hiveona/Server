@@ -2900,8 +2900,15 @@ export class Client extends GameShell {
         if (!this.localPlayer) {
             return; // custom
         }
-        const orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX;
-        const orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ;
+        let orbitX: number = this.localPlayer.x + this.cameraAnticheatOffsetX;
+        let orbitZ: number = this.localPlayer.z + this.cameraAnticheatOffsetZ;
+        // custom (mockup): boss camera. Facing the Hollow King, the camera looks between you and him so both fit
+        const boss: number[] | null = GpuFx.bossAt;
+        if (boss && GpuFx.mood > 0.01) {
+            const k: number = 0.45 * Math.min(1, GpuFx.mood);
+            orbitX += (boss[0] - orbitX) * k;
+            orbitZ += (boss[2] - orbitZ) * k;
+        }
         // custom: smooth follow. Ease a float position and publish it rounded, instead of
         // integer steps that made the camera twitch. Resync if something else moved the camera.
         let camX: number = this.orbitCameraFineX;
@@ -4333,7 +4340,7 @@ export class Client extends GameShell {
 
             const yaw: number = (this.orbitCameraYaw + this.cameraAnticheatAngle) & 0x7ff;
             if (this.localPlayer) {
-                this.orbitCamera(this.orbitCameraX, this.getHeightmapY(this.currentLevel, this.localPlayer.x, this.localPlayer.z) - 50, this.orbitCameraZ, yaw, pitch, ((pitch * 3 + 600) * this.cameraZoom) | 0); // custom: zoom
+                this.orbitCamera(this.orbitCameraX, this.getHeightmapY(this.currentLevel, this.localPlayer.x, this.localPlayer.z) - 50 - ((Math.min(1, GpuFx.mood) * 220) | 0), this.orbitCameraZ, yaw, pitch, ((pitch * 3 + 600) * this.cameraZoom) | 0); // custom: zoom
             }
 
             Client.cyclelogic2++;
@@ -4502,6 +4509,11 @@ export class Client extends GameShell {
 
             if (npc.npcType?.name === 'Fishing spot') {
                 GpuWorld.addSpot(npc.x, npc.z); // custom: GPU renderer draws ripples and bubbles there
+            }
+            if (GpuWorld.enabled && npc.npcType?.name === 'Hollow King') {
+                // custom (mockup): the boss's embers, telegraphs and arena mood (GpuFx)
+                const seq: SeqType | undefined = npc.primarySeqId >= 0 && npc.primarySeqDelay === 0 ? SeqType.instances[npc.primarySeqId] : undefined;
+                GpuFx.bossSeen(npc.x, this.getHeightmapY(this.currentLevel, npc.x, npc.z), npc.z, npc.yaw, npc.npcType.id - 1042, seq ? npc.primarySeqId : -1, npc.primarySeqFrame, seq?.seqFrameCount ?? 0);
             }
 
             const x: number = npc.x >> 7;

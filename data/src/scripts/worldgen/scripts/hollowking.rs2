@@ -1,0 +1,23 @@
+// The Hollow King (mockup): dev helpers to stage the fight for screenshots.
+//   ::~king 2                  switch the king near you to phase 2 (1 maul, 2 thorns, 3 burning core)
+//   ::~kinganim giant_attack   play an animation on him
+[debugproc,king](int $phase)
+def_npc $type = wm_hollowking1;
+if ($phase = 2) $type = wm_hollowking2;
+if ($phase = 3) $type = wm_hollowking3;
+if (npc_find(coord, wm_hollowking1, 15, 0) = true) {
+    npc_changetype($type, 60000);
+} else if (npc_find(coord, wm_hollowking2, 15, 0) = true) {
+    npc_changetype($type, 60000);
+} else if (npc_find(coord, wm_hollowking3, 15, 0) = true) {
+    npc_changetype($type, 60000);
+}
+
+[debugproc,kinganim](seq $seq)
+if (npc_find(coord, wm_hollowking1, 15, 0) = true) {
+    npc_anim($seq, 0);
+} else if (npc_find(coord, wm_hollowking2, 15, 0) = true) {
+    npc_anim($seq, 0);
+} else if (npc_find(coord, wm_hollowking3, 15, 0) = true) {
+    npc_anim($seq, 0);
+}

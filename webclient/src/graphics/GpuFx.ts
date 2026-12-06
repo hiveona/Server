@@ -16,7 +16,8 @@ export const enum LocKind {
     FIRE = 3,
     ANVIL = 4,
     FLOWER = 5,
-    ROCK = 6
+    ROCK = 6,
+    BRAZIER = 7
 }
 
 const enum Fx {
@@ -26,7 +27,7 @@ const enum Fx {
     MINE = 4
 }
 
-const MAX = 700; // particles
+const MAX = 1400; // particles
 const MAX_POINTS = 256; // locs of interest seen per frame
 
 // seq ids (data/src/pack/seq.pack) of the gathering and making animations
@@ -53,11 +54,11 @@ export default class GpuFx {
     private static kinds: Uint8Array = new Uint8Array(32768);
 
     // locs of interest drawn this frame: x, y, z (scene units)
-    private static points: Float32Array[] = [new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3)];
-    private static pointCount: Int32Array = new Int32Array(7);
+    private static points: Float32Array[] = [new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3), new Float32Array(MAX_POINTS * 3)];
+    private static pointCount: Int32Array = new Int32Array(8);
     private static treeH: Float32Array = new Float32Array(MAX_POINTS); // tree heights, for falling leaves
     private static lastPoints: Float32Array[] = GpuFx.points.map(p => new Float32Array(p.length));
-    private static lastPointCount: Int32Array = new Int32Array(7);
+    private static lastPointCount: Int32Array = new Int32Array(8);
 
     // particles
     private static px: Float32Array = new Float32Array(MAX);
@@ -109,6 +110,8 @@ export default class GpuFx {
                 k = LocKind.TREE;
             } else if (name === 'fire') {
                 k = LocKind.FIRE;
+            } else if (name === 'brazier') {
+                k = LocKind.BRAZIER;
             } else if (name === 'anvil') {
                 k = LocKind.ANVIL;
             } else if (/flower|daisies|daisy/.test(name)) {
@@ -125,7 +128,7 @@ export default class GpuFx {
 
     static beginFrame(): void {
         // keep last frame's points for effects that look things up between frames
-        for (let k: number = 0; k < 7; k++) {
+        for (let k: number = 0; k < 8; k++) {
             this.lastPoints[k].set(this.points[k].subarray(0, this.pointCount[k] * 3));
             this.lastPointCount[k] = this.pointCount[k];
         }
@@ -356,6 +359,7 @@ export default class GpuFx {
             this.pz[i] += this.vz[i] * dt;
         }
 
+        this.stepBoss(dt);
         this.stepLeaves(dt);
         this.stepFish(dt);
         this.stepBirds(dt);
@@ -545,7 +549,7 @@ export default class GpuFx {
 
     // ---- geometry
 
-    private static buf: ArrayBuffer = new ArrayBuffer(28 * 6 * 1200);
+    private static buf: ArrayBuffer = new ArrayBuffer(28 * 6 * 2600);
     private static f32: Float32Array = new Float32Array(GpuFx.buf);
     private static u32: Uint32Array = new Uint32Array(GpuFx.buf);
     private static verts: number = 0;
@@ -609,6 +613,8 @@ export default class GpuFx {
             this.vert(x - bx, y - by, z - bz, c, a);
         }
 
+        this.drawBoss();
+
         // gulls: two wings in a shallow V, flapping in bursts then gliding
         for (const b of this.birds) {
             const x: number = b.cx + Math.cos(b.a) * b.r;
@@ -671,6 +677,341 @@ export default class GpuFx {
             this.vert(x + hx * chord, y, z + hz * chord, col, 1);
             this.vert(x - hx * chord * 0.6, y, z - hz * chord * 0.6, col, 1);
             this.vert(tx, ty, tz, tip, 1);
+        }
+    }
+
+
+    // ---------------------------------------------------------------- the Hollow King (mockup)
+    // The boss's own effects: embers from the core, braziers, and the telegraphed attacks: a ground slam (dark circle
+    // that fills, then a shockwave), falling rocks on marked tiles, roots that grab you, thorn volleys, fireballs and
+    // spore clouds. The arena's mood (violet dusk, glowing core and fire) is GpuWorld's u_mood, eased from 'mood'.
+    static mood: number = 0; // 0 none, 1 arena, 2 enraged (eased)
+    static moodTarget: number = 0;
+    static shake: number = 0;
+    static bossAt: number[] | null = null; // x, ground y, z, yaw, phase
+    private static bossSeenAt: number = -10;
+    private static bossEmber: number = 0;
+    static enraged: boolean = false;
+    private static decals: { x: number; y: number; z: number; r: number; t: number; life: number; col: number; kind: number }[] = [];
+    private static drops: { x: number; y: number; z: number; t: number; wait: number }[] = [];
+    private static grabs: { x: number; y: number; z: number; t: number; life: number }[] = [];
+    private static shots: { x: number; y: number; z: number; tx: number; ty: number; tz: number; t: number; dur: number; kind: number }[] = [];
+    private static clouds: { x: number; y: number; z: number; t: number; life: number; next: number }[] = [];
+
+    static bossSeen(x: number, y: number, z: number, yaw: number, phase: number, seq: number, frame: number, frames: number): void {
+        this.bossAt = [x, y, z, yaw, phase];
+        this.bossSeenAt = this.time;
+        // the swing lands on the animation's middle frame
+        const key: number = -100;
+        const prev: number | undefined = this.lastFrame.get(key);
+        this.lastFrame.set(key, frame);
+        const hit: number = Math.max(1, (frames * 0.55) | 0);
+        if ((seq === 128 || seq === 132) && prev !== undefined && prev !== frame && frame === hit) {
+            const me: number[] | null = this.focus();
+            if (phase === 1) {
+                const [fx, fz] = this.ahead(320);
+                this.slam(fx, fz);
+            } else if (me && phase === 2) {
+                this.volley(me[0], me[1], me[2]);
+            } else if (me) {
+                this.fireball(me[0], me[1], me[2]);
+            }
+        }
+    }
+
+    // a point in front of the boss, n units out
+    private static ahead(n: number): number[] {
+        const b: number[] = this.bossAt!;
+        const a: number = (b[3] / 2048) * Math.PI * 2;
+        return [b[0] - Math.sin(a) * n, b[2] - Math.cos(a) * n];
+    }
+
+    // a dark circle that fills over 'dur' seconds where something is about to land
+    static telegraph(x: number, y: number, z: number, r: number, dur: number, col: number = 0x1e50e0): void {
+        this.decals.push({ x, y, z, r, t: 0, life: dur, col, kind: 0 });
+    }
+
+    static slam(x: number, z: number): void {
+        const y: number = this.bossAt ? this.bossAt[1] : this.focusY;
+        this.decals.push({ x, y, z, r: 520, t: 0, life: 0.6, col: 0x8cb4d2, kind: 1 });
+        this.decals.push({ x, y, z, r: 260, t: 0, life: 1.6, col: 0x141418, kind: 2 }); // scorch
+        this.shake = Math.max(this.shake, 1);
+        for (let i: number = 0; i < 60; i++) {
+            const a: number = Math.random() * Math.PI * 2;
+            const sp: number = 200 + Math.random() * 380;
+            this.spawn(x + Math.cos(a) * 60, y - 10, z + Math.sin(a) * 60, Math.cos(a) * sp, -60 - Math.random() * 90, Math.sin(a) * sp, 0.9 + Math.random() * 0.6, 16, 46, Math.random() < 0.5 ? 0x6c7c88 : 0x58646e, 0.55, 60);
+        }
+        for (let i: number = 0; i < 26; i++) {
+            const a: number = Math.random() * Math.PI * 2;
+            const sp: number = 120 + Math.random() * 260;
+            this.spawn(x, y - 20, z, Math.cos(a) * sp, -380 - Math.random() * 320, Math.sin(a) * sp, 1.1, 9 + Math.random() * 7, 7, Math.random() < 0.5 ? 0x4a4550 : 0x5e5a64, 1, 1100);
+        }
+    }
+
+    static rockfall(x: number, y: number, z: number, wait: number = 1.4): void {
+        this.telegraph(x, y, z, 120, wait, 0x1e64f0);
+        this.drops.push({ x, y, z, t: 0, wait });
+    }
+
+    static rootGrab(x: number, y: number, z: number, life: number = 3): void {
+        this.grabs.push({ x, y, z, t: 0, life });
+        for (let i: number = 0; i < 14; i++) {
+            const a: number = Math.random() * Math.PI * 2;
+            this.spawn(x + Math.cos(a) * 80, y - 6, z + Math.sin(a) * 80, Math.cos(a) * 60, -120 - Math.random() * 80, Math.sin(a) * 60, 0.7, 10, 22, 0x3a4a5a, 0.6, 200);
+        }
+    }
+
+    static volley(tx: number, ty: number, tz: number): void {
+        const [sx, sz] = this.ahead(140);
+        const sy: number = (this.bossAt ? this.bossAt[1] : ty) - 330;
+        for (let i: number = 0; i < 9; i++) {
+            const ox: number = (Math.random() - 0.5) * 260;
+            const oz: number = (Math.random() - 0.5) * 260;
+            this.shots.push({ x: sx + (Math.random() - 0.5) * 80, y: sy, z: sz, tx: tx + ox, ty: ty - 10, tz: tz + oz, t: -i * 0.07, dur: 0.55, kind: 0 });
+        }
+    }
+
+    static fireball(tx: number, ty: number, tz: number): void {
+        const [sx, sz] = this.ahead(160);
+        const sy: number = (this.bossAt ? this.bossAt[1] : ty) - 420;
+        this.shots.push({ x: sx, y: sy, z: sz, tx, ty: ty - 60, tz, t: 0, dur: 0.9, kind: 1 });
+    }
+
+    static sporeCloud(x: number, y: number, z: number, life: number = 5): void {
+        this.clouds.push({ x, y, z, t: 0, life, next: 0 });
+        this.decals.push({ x, y, z, r: 190, t: 0, life, col: 0x7a3c6e, kind: 3 });
+    }
+
+    private static stepBoss(dt: number): void {
+        const t: number = this.time;
+        const seen: boolean = t - this.bossSeenAt < 1;
+        this.moodTarget = seen ? (this.enraged ? 2 : 1) : 0;
+        this.mood += (this.moodTarget - this.mood) * Math.min(1, dt * 1.5);
+        this.shake = Math.max(0, this.shake - dt * 2.2);
+
+        // braziers: tall flickering flames, the odd violet spark
+        const br: Float32Array = this.points[LocKind.BRAZIER];
+        for (let i: number = 0; i < this.pointCount[LocKind.BRAZIER]; i++) {
+            const x: number = br[i * 3];
+            const y: number = br[i * 3 + 1];
+            const z: number = br[i * 3 + 2];
+            for (let k: number = 0; k < 2; k++) {
+                if (Math.random() < dt * 22) {
+                    this.spawn(x + (Math.random() - 0.5) * 50, y - 150, z + (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 20, -140 - Math.random() * 90, (Math.random() - 0.5) * 20, 0.45 + Math.random() * 0.25, 15, 3, Math.random() < 0.5 ? 0x1e8cff : 0x46c8ff, 1, -40);
+                }
+            }
+            if (Math.random() < dt * 3) {
+                this.spawn(x, y - 170, z, (Math.random() - 0.5) * 60, -200 - Math.random() * 120, (Math.random() - 0.5) * 60, 1.2, 4, 1.5, Math.random() < 0.4 ? 0xff70c0 : 0x30b0ff, 1, 20);
+            }
+        }
+
+        // the boss: embers off the burning core, more as he weakens
+        const b: number[] | null = this.bossAt;
+        if (b && seen) {
+            const phase: number = b[4];
+            const rate: number = phase === 1 ? 8 : phase === 2 ? 16 : 40;
+            this.bossEmber += dt * rate * (this.enraged ? 2 : 1);
+            const [cx, cz] = this.ahead(80);
+            while (this.bossEmber >= 1) {
+                this.bossEmber--;
+                const violet: boolean = phase === 3 && Math.random() < 0.35;
+                this.spawn(cx + (Math.random() - 0.5) * 60, b[1] - 460 + (Math.random() - 0.5) * 60, cz + (Math.random() - 0.5) * 60, (Math.random() - 0.5) * 60, -70 - Math.random() * 110, (Math.random() - 0.5) * 60, 1.2 + Math.random() * 0.9, phase === 3 ? 7 : 5, 1.5, violet ? 0xff70c0 : Math.random() < 0.5 ? 0x1e8cff : 0x46c8ff, 1, -15);
+            }
+            if (phase === 3 || this.enraged) {
+                // spores drifting through the whole arena
+                if (Math.random() < dt * 10) {
+                    const a: number = Math.random() * Math.PI * 2;
+                    const r: number = Math.random() * 900;
+                    this.spawn(b[0] + Math.cos(a) * r, b[1] - 40 - Math.random() * 200, b[2] + Math.sin(a) * r, (Math.random() - 0.5) * 20, -20 - Math.random() * 20, (Math.random() - 0.5) * 20, 3 + Math.random() * 2, 5, 3, Math.random() < 0.5 ? 0x9ce07a : 0xe07ad2, 0.8, -2);
+                }
+            }
+        }
+
+        for (let i: number = this.decals.length - 1; i >= 0; i--) {
+            const d = this.decals[i];
+            d.t += dt;
+            if (d.t >= d.life) {
+                this.decals.splice(i, 1);
+            }
+        }
+        for (let i: number = this.drops.length - 1; i >= 0; i--) {
+            const d = this.drops[i];
+            d.t += dt;
+            if (d.t >= d.wait + 0.45) {
+                // the rock lands: dust, chips, a little shake
+                this.shake = Math.max(this.shake, 0.55);
+                this.decals.push({ x: d.x, y: d.y, z: d.z, r: 220, t: 0, life: 0.4, col: 0x8cb4d2, kind: 1 });
+                for (let k: number = 0; k < 24; k++) {
+                    const a: number = Math.random() * Math.PI * 2;
+                    const sp: number = 100 + Math.random() * 200;
+                    this.spawn(d.x, d.y - 20, d.z, Math.cos(a) * sp, -100 - Math.random() * 300, Math.sin(a) * sp, 0.8, k < 10 ? 12 : 18, k < 10 ? 8 : 40, k < 10 ? 0x55505a : 0x6c7c88, k < 10 ? 1 : 0.5, k < 10 ? 1000 : 50);
+                }
+                this.drops.splice(i, 1);
+            }
+        }
+        for (let i: number = this.grabs.length - 1; i >= 0; i--) {
+            this.grabs[i].t += dt;
+            if (this.grabs[i].t >= this.grabs[i].life) {
+                this.grabs.splice(i, 1);
+            }
+        }
+        for (let i: number = this.shots.length - 1; i >= 0; i--) {
+            const s = this.shots[i];
+            s.t += dt;
+            if (s.t < 0) {
+                continue;
+            }
+            const k: number = s.t / s.dur;
+            const x: number = s.x + (s.tx - s.x) * k;
+            const z: number = s.z + (s.tz - s.z) * k;
+            const y: number = s.y + (s.ty - s.y) * k - Math.sin(k * Math.PI) * (s.kind ? 160 : 90);
+            if (s.kind === 1) {
+                // fireball trail
+                for (let q: number = 0; q < 3; q++) {
+                    this.spawn(x + (Math.random() - 0.5) * 30, y + (Math.random() - 0.5) * 30, z + (Math.random() - 0.5) * 30, 0, -30, 0, 0.35 + Math.random() * 0.2, 22, 4, Math.random() < 0.5 ? 0x1e8cff : 0x46c8ff, 1, 0);
+                }
+                if (Math.random() < 0.5) {
+                    this.spawn(x, y, z, 0, -20, 0, 0.5, 14, 3, 0xff70c0, 1, 0);
+                }
+            }
+            if (k >= 1) {
+                if (s.kind === 1) {
+                    this.shake = Math.max(this.shake, 0.5);
+                    this.decals.push({ x: s.tx, y: s.ty + 60, z: s.tz, r: 300, t: 0, life: 0.45, col: 0x46c8ff, kind: 1 });
+                    for (let q: number = 0; q < 40; q++) {
+                        const a: number = Math.random() * Math.PI * 2;
+                        const sp: number = 120 + Math.random() * 260;
+                        this.spawn(s.tx, s.ty, s.tz, Math.cos(a) * sp, -80 - Math.random() * 260, Math.sin(a) * sp, 0.6 + Math.random() * 0.4, 14, 3, q % 3 ? 0x1e8cff : 0x46c8ff, 1, 300);
+                    }
+                    this.sporeCloud(s.tx, s.ty + 60, s.tz, 4);
+                } else {
+                    for (let q: number = 0; q < 4; q++) {
+                        this.spawn(s.tx, s.ty, s.tz, (Math.random() - 0.5) * 120, -80 - Math.random() * 80, (Math.random() - 0.5) * 120, 0.4, 5, 3, 0x3c5a78, 1, 600);
+                    }
+                }
+                this.shots.splice(i, 1);
+            }
+        }
+        for (let i: number = this.clouds.length - 1; i >= 0; i--) {
+            const c = this.clouds[i];
+            c.t += dt;
+            if (c.t >= c.life) {
+                this.clouds.splice(i, 1);
+                continue;
+            }
+            if (c.t >= c.next) {
+                c.next = c.t + 0.08;
+                const a: number = Math.random() * Math.PI * 2;
+                const r: number = Math.random() * 170;
+                this.spawn(c.x + Math.cos(a) * r, c.y - 10, c.z + Math.sin(a) * r, 0, -40 - Math.random() * 30, 0, 1.4, 16, 34, Math.random() < 0.5 ? 0x8a4a96 : 0x5a9a6a, 0.45, -5);
+            }
+        }
+    }
+
+    // flat on the ground: a filled disc (fraction f of radius r) or a ring from r0 to r1
+    private static disc(x: number, y: number, z: number, r0: number, r1: number, col: number, a: number): void {
+        const n: number = 28;
+        for (let k: number = 0; k < n; k++) {
+            const a0: number = (k / n) * Math.PI * 2;
+            const a1: number = ((k + 1) / n) * Math.PI * 2;
+            const c0: number = Math.cos(a0);
+            const s0: number = Math.sin(a0);
+            const c1: number = Math.cos(a1);
+            const s1: number = Math.sin(a1);
+            if (r0 <= 0) {
+                this.vert(x, y, z, col, a);
+                this.vert(x + c0 * r1, y, z + s0 * r1, col, a);
+                this.vert(x + c1 * r1, y, z + s1 * r1, col, a);
+            } else {
+                this.vert(x + c0 * r0, y, z + s0 * r0, col, a);
+                this.vert(x + c0 * r1, y, z + s0 * r1, col, a);
+                this.vert(x + c1 * r1, y, z + s1 * r1, col, a);
+                this.vert(x + c0 * r0, y, z + s0 * r0, col, a);
+                this.vert(x + c1 * r1, y, z + s1 * r1, col, a);
+                this.vert(x + c1 * r0, y, z + s1 * r0, col, a);
+            }
+        }
+    }
+
+    private static drawBoss(): void {
+        for (const d of this.decals) {
+            const k: number = d.t / d.life;
+            const y: number = d.y - 4;
+            if (d.kind === 0) {
+                // telegraph: a rim that pulses, and a dark fill growing to meet it
+                const pulse: number = 0.55 + 0.45 * Math.sin(d.t * 14);
+                this.disc(d.x, y, d.z, d.r - 14, d.r, d.col, 0.9 * pulse);
+                this.disc(d.x, y, d.z, 0, d.r * Math.min(1, k), 0x10101c, 0.55);
+            } else if (d.kind === 1) {
+                // shockwave ring
+                const r: number = d.r * (0.15 + 0.85 * Math.sqrt(k));
+                this.disc(d.x, y - 2, d.z, r * 0.82, r, d.col, 0.85 * (1 - k));
+            } else if (d.kind === 2) {
+                this.disc(d.x, y, d.z, 0, d.r, d.col, 0.6 * (1 - k));
+            } else {
+                const f: number = Math.min(1, d.t * 3) * Math.min(1, (d.life - d.t) * 2);
+                this.disc(d.x, y, d.z, 0, d.r, d.col, 0.35 * f);
+            }
+        }
+        // falling rocks: a jagged lump dropping in after the warning
+        for (const d of this.drops) {
+            if (d.t < d.wait) {
+                continue;
+            }
+            const k: number = Math.min(1, (d.t - d.wait) / 0.45);
+            const y: number = d.y - 1400 * (1 - k * k) - 60;
+            const s: number = 85;
+            const cols: number[] = [0x5e5866, 0x4a4552, 0x3a3640, 0x6c6674];
+            const P: number[][] = [[0, -s, 0], [s, 0, 0], [0, 0, s], [-s, 0, 0], [0, 0, -s], [0, s * 0.8, 0]];
+            const F: number[][] = [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1], [5, 2, 1], [5, 3, 2], [5, 4, 3], [5, 1, 4]];
+            for (const [i, f] of F.entries()) {
+                for (const v of f) {
+                    this.vert(d.x + P[v][0], y + P[v][1], d.z + P[v][2], cols[i % 4], 1);
+                }
+            }
+        }
+        // grabbing roots: spikes bursting up in a ring, curling in
+        for (const g of this.grabs) {
+            const up: number = Math.min(1, g.t / 0.25) * Math.min(1, (g.life - g.t) / 0.3);
+            for (let i: number = 0; i < 9; i++) {
+                const a: number = (i / 9) * Math.PI * 2 + 0.3;
+                const r: number = 70 + (i % 3) * 18;
+                const bx: number = g.x + Math.cos(a) * r;
+                const bz: number = g.z + Math.sin(a) * r;
+                const h: number = (150 + (i % 4) * 30) * up;
+                const tx: number = g.x + Math.cos(a) * r * 0.25 + Math.sin(g.t * 3 + i) * 10;
+                const tz: number = g.z + Math.sin(a) * r * 0.25;
+                const w: number = 16;
+                const col: number = i % 2 ? 0x2a4a72 : 0x24425e;
+                this.vert(bx - Math.sin(a) * w, g.y, bz + Math.cos(a) * w, col, 1);
+                this.vert(bx + Math.sin(a) * w, g.y, bz - Math.cos(a) * w, col, 1);
+                this.vert(tx, g.y - h, tz, 0x3e7a5e, 1);
+                this.vert(bx - Math.cos(a) * w, g.y, bz - Math.sin(a) * w, col, 1);
+                this.vert(bx + Math.cos(a) * w, g.y, bz + Math.sin(a) * w, col, 1);
+                this.vert(tx, g.y - h, tz, 0x3e7a5e, 1);
+            }
+        }
+        // thorns in flight: long thin darts
+        for (const s of this.shots) {
+            if (s.t < 0 || s.kind !== 0) {
+                continue;
+            }
+            const k: number = s.t / s.dur;
+            const x: number = s.x + (s.tx - s.x) * k;
+            const z: number = s.z + (s.tz - s.z) * k;
+            const y: number = s.y + (s.ty - s.y) * k - Math.sin(k * Math.PI) * 90;
+            const dx: number = s.tx - s.x;
+            const dz: number = s.tz - s.z;
+            const dl: number = Math.hypot(dx, dz) || 1;
+            const hx: number = (dx / dl) * 80;
+            const hz: number = (dz / dl) * 80;
+            const dy: number = Math.cos(k * Math.PI) * -25;
+            this.vert(x + hx, y - dy, z + hz, 0x6a9ab4, 1);
+            this.vert(x - hx - hz * 0.2, y + dy, z - hz + hx * 0.2, 0x284a6a, 1);
+            this.vert(x - hx + hz * 0.2, y + dy, z - hz - hx * 0.2, 0x284a6a, 1);
+            this.vert(x + hx, y - dy, z + hz, 0x6a9ab4, 1);
+            this.vert(x - hx, y + dy - 16, z - hz, 0x284a6a, 1);
+            this.vert(x - hx, y + dy + 16, z - hz, 0x284a6a, 1);
         }
     }
 

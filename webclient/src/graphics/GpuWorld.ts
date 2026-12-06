@@ -116,6 +116,8 @@ uniform vec2 u_fogRange;
 uniform float u_night;
 uniform float u_dusk;
 uniform float u_grade;
+uniform vec4 u_mood; // custom (mockup): the boss arena's light: tint rgb, strength
+uniform vec3 u_moodFog;
 out vec4 o_col;
 
 vec3 grade(vec3 c, float k) {
@@ -219,6 +221,9 @@ void main() {
     float glow = smoothstep(0.65, 0.95, lum);
     c = mix(c, c * vec3(0.5, 0.6, 0.9) * 0.75 + c * glow * 0.6, u_night);
     c *= 1.0 + u_dusk * vec3(0.12, 0.02, -0.1);
+    // the boss arena: everything sinks into a violet dusk, but fire, embers and the burning core keep glowing
+    float hot = smoothstep(0.45, 0.7, c.r - c.b) * smoothstep(0.7, 0.9, c.r);
+    c = mix(c, mix(c * u_mood.rgb, min(c * 1.4 + 0.08, vec3(1.0)), hot), u_mood.a);
     float fog = smoothstep(u_fogRange.x, u_fogRange.y, v_dist);
     o_col = vec4(mix(clamp(c, 0.0, 1.0), u_fog, fog), v_col.a);
 }`;
@@ -1149,7 +1154,7 @@ export default class GpuWorld {
             throw new Error(gl.getProgramInfoLog(p) ?? 'link');
         }
         this.prog = p;
-        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_sway', 'u_tilt']) {
+        for (const name of ['u_yaw', 'u_off', 'u_cam', 'u_proj', 'u_fog', 'u_fogRange', 'u_night', 'u_dusk', 'u_grade', 'u_tex', 'u_detail', 'u_eye', 'u_water', 'u_terrain', 'u_time', 'u_sea', 'u_spots', 'u_spotCount', 'u_sway', 'u_tilt', 'u_mood', 'u_moodFog']) {
             this.u[name] = gl.getUniformLocation(p, name);
         }
     }
@@ -1171,7 +1176,15 @@ export default class GpuWorld {
             this.uploadWater(gl);
         }
 
-        const fog: [number, number, number] = [0.62 - 0.45 * night + 0.12 * dusk, 0.72 - 0.5 * night, 0.86 - 0.45 * night - 0.1 * dusk];
+        let fog: [number, number, number] = [0.62 - 0.45 * night + 0.12 * dusk, 0.72 - 0.5 * night, 0.86 - 0.45 * night - 0.1 * dusk];
+        // custom (mockup): the Hollow King's arena, violet dusk (or blood red once he's enraged); a shake on big hits
+        const mk: number = Math.min(1, GpuFx.mood);
+        const rage: number = Math.max(0, GpuFx.mood - 1);
+        const moodFog: number[] = [0.16 + 0.14 * rage, 0.1, 0.22 - 0.1 * rage];
+        fog = [fog[0] + (moodFog[0] - fog[0]) * mk, fog[1] + (moodFog[1] - fog[1]) * mk, fog[2] + (moodFog[2] - fog[2]) * mk];
+        const shake: number = GpuFx.shake * GpuFx.shake * 9;
+        x += Math.round((Math.random() - 0.5) * shake);
+        y += Math.round((Math.random() - 0.5) * shake);
 
         gl.enable(gl.SCISSOR_TEST);
         gl.scissor(x, y, w, h);
@@ -1193,10 +1206,12 @@ export default class GpuWorld {
         gl.uniform3f(u.u_fog, fog[0], fog[1], fog[2]);
         // fade out before the edge of the drawn area (25 tiles = 3200 by default, more with a longer view distance)
         const fogEnd = Pix3D.drawEdge;
-        gl.uniform2f(u.u_fogRange, fogEnd * 0.84, fogEnd);
+        gl.uniform2f(u.u_fogRange, fogEnd * (0.84 - 0.1 * mk), fogEnd);
         gl.uniform1f(u.u_night, night);
         gl.uniform1f(u.u_dusk, dusk);
         gl.uniform1f(u.u_grade, grade);
+        gl.uniform4f(u.u_mood, 0.66 + 0.25 * rage, 0.6 - 0.15 * rage, 0.86 - 0.3 * rage, mk * 0.85);
+        gl.uniform3f(u.u_moodFog, moodFog[0], moodFog[1], moodFog[2]);
         gl.uniform1i(u.u_tex, 1);
         gl.activeTexture(gl.TEXTURE1);
         gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.texArray);
