@@ -22,7 +22,7 @@ import World from '#/engine/World.js';
 // Nothing is saved: after a reload the boat is back at Driftwood Cove. A character found standing in the water
 // (a reload while sailing) is put on the nearest land.
 
-const MOOR = { x: 1465, z: 2015, angle: 0 }; // Driftwood Cove, the little bay south-east of the hearth camp (clear of the fishing spots); bow to the beach
+const MOOR = { x: 1502, z: 2022, angle: 3 }; // Driftwood Cove: the open beach straight south of the hearth camp (CAMP 1503,2056), bow west onto the sand. Re-place it if worldgen moves the cove
 
 type Sailing = { player: Player; x: number; z: number; angle: number };
 

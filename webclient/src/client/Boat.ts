@@ -467,7 +467,9 @@ export default class Boat {
             // out is always allowed, so a boat that's nosed in can always leave
             const sx = Math.sin(this.heading);
             const sz = Math.cos(this.heading);
-            const room = (x: number, z: number): number => Math.min(Boat.depth(f, x, z) - CLEAR, Boat.depth(f, x + sx * BOAT_BOW, z + sz * BOAT_BOW), Boat.depth(f, x - sx * BOAT_STERN, z - sz * BOAT_STERN));
+            // coming in to land, the bow may run up the beach (about a tile and a half) so the boat reaches its dock
+            const beach = this.landing && this.course.length === 1 ? 1.5 : 0;
+            const room = (x: number, z: number): number => Math.min(Boat.depth(f, x, z) - CLEAR, Boat.depth(f, x + sx * BOAT_BOW, z + sz * BOAT_BOW) + beach, Boat.depth(f, x - sx * BOAT_STERN, z - sz * BOAT_STERN));
             const here = room(this.x, this.z);
             const ok = (x: number, z: number): boolean => {
                 const r = room(x, z);
