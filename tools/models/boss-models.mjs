@@ -29,7 +29,7 @@ const LABEL = {
     rFoot: () => 25,
     lFoot: () => 31
 };
-const JOINTS = { 20: [22, -128, 0], 21: [-22, -128, 0], 26: [17, KNEE, -2], 22: [17, KNEE, -2], 29: [-17, KNEE, -2], 28: [-17, KNEE, -2], 10: [50, -214, 0], 13: [-50, -214, 0], 7: [54, ELBOW, 2], 14: [-54, ELBOW, 2], 4: [0, -152, 0], 1: [0, -234, -18], 16: [0, -152, 0] };
+const JOINTS = { 20: [32, -128, 0], 21: [-32, -128, 0], 26: [32, KNEE, -2], 22: [32, KNEE, -2], 29: [-32, KNEE, -2], 28: [-32, KNEE, -2], 10: [50, -214, 0], 13: [-50, -214, 0], 7: [54, ELBOW, 2], 14: [-54, ELBOW, 2], 4: [0, -152, 0], 1: [0, -234, -18], 16: [0, -152, 0] };
 
 const rgb = (r, g, b) => hsl(r, g, b);
 const C = {
@@ -172,17 +172,17 @@ function king(phase) {
     // ---- legs: stone pillars on root-bound knees, slab feet with root toes
     for (const s of [1, -1]) {
         const leg = s > 0 ? 'rLeg' : 'lLeg', foot = s > 0 ? 'rFoot' : 'lFoot';
-        b.rock([s * 22, -100, 0], [24, 30, 22], leg, bare, { sides: 6 }); // thigh
-        b.rock([s * 17, -66, -4], [16, 14, 16], leg, mossy(0.5)); // knee boulder
-        b.rock([s * 17, -36, 0], [18, 26, 17], leg, bare, { sides: 6 }); // shin
-        b.slab([s * 18, -7, -10], [24, 8, 30], foot, C.stone, C.stone3); // foot
-        for (const t of [-1, 0, 1]) b.spike([s * 18 + t * 10, -6, -34], [t * 0.3, 0.25, -1], 18, 4, foot, C.root, C.root2); // root toes
+        b.rock([s * 32, -100, 0], [24, 32, 23], leg, bare, { sides: 6 }); // thigh
+        b.rock([s * 32, -66, -5], [17, 14, 17], leg, mossy(0.5)); // knee boulder
+        b.rock([s * 32, -36, 0], [20, 27, 19], leg, bare, { sides: 6 }); // shin
+        b.slab([s * 33, -7, -10], [26, 8, 32], foot, C.stone, C.stone3); // foot
+        for (const t of [-1, 0, 1]) b.spike([s * 33 + t * 11, -6, -36], [t * 0.3, 0.25, -1], 18, 4, foot, C.root, C.root2); // root toes
         // roots twisting down the leg
-        b.tube([[s * 30, -130, 6], [s * 36, -96, -6], [s * 26, -66, -16], [s * 30, -34, -10], [s * 26, -4, 6]], [5, 5, 4, 4, 3], leg, C.root, 4, C.root2);
+        b.tube([[s * 42, -130, 6], [s * 52, -96, -6], [s * 40, -66, -18], [s * 48, -34, -10], [s * 42, -4, 8]], [5, 5, 4, 4, 3], leg, C.root, 4, C.root2);
     }
 
     // ---- hips and belly: a ring of root around rough stone
-    b.rock([0, -132, 2], [40, 18, 28], 'hips', bare);
+    b.rock([0, -134, 2], [52, 20, 30], 'hips', bare);
     b.tube([[-42, -140, -20], [0, -150, -30], [42, -140, -20]], [6, 7, 6], 'belly', C.root, 5, C.root2);
     b.rock([0, -160, 0], [34, 20, 26], 'belly', bare);
 

@@ -62,9 +62,9 @@ function sample(keys, frames) {
 
 // ---- the stance everything starts from: hunched, knees bent, arms out from the body, the maul's head low
 const STAND = pose({
-    legR: [-7, 0, -5], legL: [-7, 0, 5], kneeR: [13, 0, 0], kneeL: [13, 0, 0],
-    armR: [-6, 0, -14], armL: [-12, 0, 12], elbR: [-22, 0, 0], elbL: [4, 0, 0],
-    torso: [9, 0, 0], head: [8, 0, 0], move: [0, 6, 0]
+    legR: [-5, 0, -7], legL: [-5, 0, 7], kneeR: [9, 0, 0], kneeL: [9, 0, 0],
+    armR: [-4, 0, -11], armL: [-8, 0, 10], elbR: [-12, 0, 0], elbL: [4, 0, 0],
+    torso: [8, 0, 0], head: [7, 0, 0], move: [0, 3, 0]
 });
 const P = p => add(STAND, p);
 const breathe = (f, n, amp = 1) => {
@@ -173,6 +173,9 @@ const smart = (arr, v) => {
 function groupsOf(p) {
     const g = new Array(GROUPS).fill(null);
     for (const j of JOINTS) g[G[j]] = p[j].map(Math.round);
+    // poses are written with a right limb's z negative = out from the body (left limb: positive); the engine turns
+    // the other way round
+    for (const j of ['legR', 'legL', 'armR', 'armL']) g[G[j]][2] = -g[G[j]][2];
     return g;
 }
 function encodeFrame(id, p, delay) {

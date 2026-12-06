@@ -718,8 +718,8 @@ export default class GpuFx {
             if (seq === this.KING_SLAM) {
                 // where the maul's head comes down: ahead of him and off to his left hand
                 const a: number = (yaw / 2048) * Math.PI * 2;
-                const hx: number = x - Math.sin(a) * 390 - Math.cos(a) * 130;
-                const hz: number = z - Math.cos(a) * 390 + Math.sin(a) * 130;
+                const hx: number = x - Math.sin(a) * 434 - Math.cos(a) * 142;
+                const hz: number = z - Math.cos(a) * 434 + Math.sin(a) * 142;
                 this.bossTarget = this.block(hx, hz, 1);
                 this.warn(this.bossTarget, y, 3); // the maul lands 3 ticks after he starts to lift it
             } else if (seq === this.KING_THROW && me) {
