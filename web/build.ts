@@ -194,7 +194,24 @@ fs.cpSync('public/client', path.join(OUT, 'client'), { recursive: true, filter: 
 const page = await ejs.renderFile('view/client.ejs', { nodeid: 10, lowmem: 0, members: true, per_deployment_token: '' });
 const bootstrap = `const BUILD = ${JSON.stringify(BUILD)}, BUILD_LABEL = ${JSON.stringify(BUILD_LABEL)};\n` + fs.readFileSync('web/bootstrap.js', 'utf8');
 const html = page.replace('<title>2004Scape Game</title>', '<title>Wenmoor</title>').replace("from './client/client.js'", `from './client/client.js?v=${BUILD}'`).replace('new Client(', 'window.gameClient = new Client(').replace('</head>', '    <link rel="manifest" href="manifest.webmanifest">\n    <meta name="apple-mobile-web-app-capable" content="yes">\n    <!-- the game is already dark: stops phone browsers\' auto dark mode (Brave night mode, Chrome) from inverting grey item and skill icons to white -->\n    <meta name="color-scheme" content="dark">\n    <style>:root { color-scheme: dark; }</style>\n    <script>\n' + fs.readFileSync('web/fx.js', 'utf8') + '\n    </script>\n    <link rel="stylesheet" href="hud.css?v=' + BUILD + '">\n    <link rel="stylesheet" href="bot.css?v=' + BUILD + '">\n    <link rel="stylesheet" href="party.css?v=' + BUILD + '">\n    <link rel="stylesheet" href="boat.css?v=' + BUILD + '">\n</head>').replace(/<script type="module">/, `<script>\n${bootstrap}\n</script>\n    <script src="hud.js?v=${BUILD}"></script>\n    <script src="bot.js?v=${BUILD}"></script>\n    <script src="party.js?v=${BUILD}"></script>\n    <script src="boat.js?v=${BUILD}"></script>\n    <script type="module">`);
-fs.writeFileSync(path.join(OUT, 'index.html'), html);
+// link preview (chat apps, social sites) for the page. Crawlers need an absolute image URL: in the deploy workflow
+// it is built from the repository name, so forks get their own; local builds fall back to a relative one
+const [owner, repo] = (process.env.GITHUB_REPOSITORY ?? '').split('/');
+const siteUrl = owner && repo ? `https://${owner.toLowerCase()}.github.io/${repo}/` : '';
+const blurb = 'Wenmoor: a single-player RuneScape 2004 private server (RSPS) that runs entirely in your phone browser. No install, no account, no server.';
+const preview = [
+    `<meta name="description" content="${blurb}">`,
+    '<meta property="og:type" content="website">',
+    '<meta property="og:title" content="Wenmoor">',
+    `<meta property="og:description" content="${blurb}">`,
+    `<meta property="og:image" content="${siteUrl}og.jpg">`,
+    '<meta property="og:image:width" content="1200">',
+    '<meta property="og:image:height" content="630">',
+    ...(siteUrl ? [`<meta property="og:url" content="${siteUrl}">`] : []),
+    '<meta name="twitter:card" content="summary_large_image">'
+].map(line => '    ' + line + '\n').join('');
+fs.writeFileSync(path.join(OUT, 'index.html'), html.replace('</head>', preview + '</head>'));
+fs.copyFileSync('web/og.jpg', path.join(OUT, 'og.jpg'));
 fs.copyFileSync('web/manifest.webmanifest', path.join(OUT, 'manifest.webmanifest'));
 // mobile HUD (see web/hud.js)
 fs.copyFileSync('web/hud.js', path.join(OUT, 'hud.js'));
