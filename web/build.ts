@@ -198,7 +198,7 @@ const html = page.replace('<title>2004Scape Game</title>', '<title>Wenmoor</titl
 // it is built from the repository name, so forks get their own; local builds fall back to a relative one
 const [owner, repo] = (process.env.GITHUB_REPOSITORY ?? '').split('/');
 const siteUrl = owner && repo ? `https://${owner.toLowerCase()}.github.io/${repo}/` : '';
-const blurb = 'A cosy island skilling game that runs entirely in your phone browser. No install, no account.';
+const blurb = 'Wenmoor: a single-player RuneScape 2004 private server (RSPS) that runs entirely in your phone browser. No install, no account, no server.';
 const preview = [
     `<meta name="description" content="${blurb}">`,
     '<meta property="og:type" content="website">',

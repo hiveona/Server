@@ -1,12 +1,13 @@
 <div align="center">
 
-# Wenmoor
+# Wenmoor: a single-player RSPS that runs in your browser
 
-**A cosy island survival-and-skilling game that runs entirely in your phone's browser.**<br>
-No install, no account, no server. Fork it and you have your own island.
+**A RuneScape 2004 private server (Lost City / 2004Scape engine) turned into a mobile game with its own island.**<br>
+The whole server runs inside the browser, so it needs no hosting, no database and no login server.
+Fork it and you have your own RSPS live on GitHub Pages in minutes.
 
 <a href="https://hiveona.github.io/Server/"><img alt="Play now in your browser" src="https://img.shields.io/badge/%E2%96%B6%20Play%20now-in%20your%20browser-e8b04a?style=for-the-badge&labelColor=1d2733"></a>
-<a href="#make-it-yours"><img alt="Fork it" src="https://img.shields.io/badge/Fork%20it-make%20your%20own%20island-4fa36b?style=for-the-badge&logo=github&labelColor=1d2733"></a>
+<a href="#make-it-yours"><img alt="Fork it" src="https://img.shields.io/badge/Fork%20it-start%20your%20own%20RSPS-4fa36b?style=for-the-badge&logo=github&labelColor=1d2733"></a>
 <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-6b8cae?style=for-the-badge&labelColor=1d2733"></a>
 
 <br><br>
@@ -55,15 +56,28 @@ working while you're away.
   <img src="docs/media/moors-river.jpg" width="49%" alt="A river on the Highland Moors">
 </p>
 
+## Why RSPS developers fork this
+
+- **No server to host.** The full 2004 game server (world, NPCs, combat, skills, RuneScript runtime) runs in a Web
+  Worker. The unmodified 2004 client talks to it through a stand-in WebSocket. Your private server is just static
+  files: GitHub Pages hosts it for free, and saves live in the browser (IndexedDB).
+- **Plays on phones.** A touch HUD built for portrait screens (bag, bank, shops, dialogues, world map), on top of the
+  real 2004 client.
+- **A modern renderer for the 2004 client.** Optional WebGL2 world renderer: smooth terrain, water with foam,
+  swaying trees, far view, colour grading. Switch back to the classic software look in the options.
+- **A seeded island generator.** Terrain, areas, gates, camps and skill spots come from `tools/worldgen/Generate.ts`.
+  Change the seed and you have a new map.
+- **Bots and idle play built in.** Auto-play scripts for every skill and monster, offline progress while the tab is
+  closed, and a party of three characters with a shared bank.
+- **Plain RuneScript content.** New items, NPCs, shops, skills and bosses are `.rs2` scripts and config files in
+  `data/src/scripts/`, compiled by the usual Lost City pack tools.
+- **TypeScript all the way down**: engine (`src/engine/`), client (`webclient/`), tools (`tools/`).
+
 ## How it works
 
-The whole game world runs inside your browser, in a Web Worker. The 2004 client thinks it is talking to a server
-over a WebSocket, but that socket is a local stand-in. So the game is just static files: GitHub Pages hosts it for
-free, and saves live in your browser (IndexedDB).
-
-It is built on the open source [Lost City](https://github.com/LostCityRS) engine and web client (TypeScript), with
-content written in RuneScript. The island itself (terrain, areas, gates, camps and skill spots) comes from a seeded
-generator, so you can grow a whole new island from a different seed.
+The 2004 client thinks it is talking to a game server over a WebSocket, but that socket is a local stand-in for a
+world running in a Web Worker in the same page. Built on the open source [Lost City](https://github.com/LostCityRS)
+engine and web client (the 2004Scape project). The island, its places, names and content are original.
 
 ## Make it yours
 
@@ -93,6 +107,8 @@ npx serve dist/web   # play it at http://localhost:3000
   (`tools/worldgen/Generate.ts`). Use `--seed 2004` to get this island back.
 - **New items, monsters and skill spots**: plain config files and RuneScript in `data/src/scripts/`.
 - **New tasks for the auto-play**: `src/engine/AutoPlay.ts`.
+- **Go back to multiplayer**: the original Lost City server entry points (`src/app.ts`, `login.ts`, `friend.ts`) are
+  still in the repo next to the browser build.
 - **A different HUD or look**: `web/hud.js`, `web/hud.css` and the renderer in `web/fx.js`.
 
 The full map of where things live, the commands and the house rules is in [CLAUDE.md](CLAUDE.md) (it doubles as a
@@ -108,3 +124,6 @@ portrait layout first, and keep PRs small. Every PR is type checked, built and b
 ## License
 
 MIT, see [LICENSE](LICENSE). Based on [Lost City](https://github.com/LostCityRS) (MIT).
+
+Wenmoor is an unofficial fan project for learning and preservation. It is not affiliated with or endorsed by Jagex.
+RuneScape is a trademark of Jagex Ltd.
